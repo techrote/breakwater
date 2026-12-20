@@ -413,7 +413,8 @@ func _physics_process(delta: float) -> void:
 	var mouse_fire := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var key_fire := Input.is_action_pressed("pulse_fire")
 	var trigger := not menu and pilot=="" and (key_fire or mouse_fire)
-	run.step(gas,steer,brace,trigger)
+	var boost := not menu and pilot == "" and Input.is_key_pressed(KEY_F)
+	run.step(gas,steer,brace,trigger,boost)
 	if not menu and run.launched:
 		_pulse_step(trigger, key_fire and not mouse_fire)
 	if not menu:

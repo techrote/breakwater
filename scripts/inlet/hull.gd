@@ -8,6 +8,10 @@ const NAMES := ["INLET RUNNER", "LIGHT SKIFF", "RESCUE RUNNER"]
 const KEEL := [Vector2(-56,-7),Vector2(41,-7),Vector2(60,-11),
 	Vector2(48,1),Vector2(30,8),Vector2(18,10),Vector2(-48,10),Vector2(-56,6)]
 const G := 300.0
+const BOOST_REWET := 0.10
+const BOOST_COOLDOWN := 0.85
+const BOOST_SPEED := 88.0
+const BOOST_LIFT := 146.0
 var craft: int
 var helm := preload("res://scripts/inlet/helm.gd").new()
 var pilot := Pilot.new()
@@ -20,6 +24,12 @@ var last_air := 0.0
 var impact := 0.0
 var impact_point := Vector2.ZERO
 var nose_splash := 0.0
+var stern_supported := false
+var stern_boost_ready := false
+var stern_boost_count := 0
+var stern_boost_time := 0.0
+var _stern_contact_time := 0.0
+var _stern_boost_held := false
 var _cooldown := 0.0
 var _pads := PackedVector2Array()
 var _reference_draft := 0.0
@@ -59,12 +69,13 @@ func setup(id: int) -> void:
 	assert(configured)
 	_reference_draft = [6.8,5.8,6.35][id]
 
-func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool) -> void:
+func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := false) -> void:
 	impact = 0.0
 	nose_splash = 0.0
 	_cooldown = maxf(0.0, _cooldown - dt)
 	var w := 0.0
 	var slam := 0.0
+	var aft_support := 0
 	var forward := transform.x
 	var speed := linear_velocity.dot(forward)
 	var planing := smoothstep(40,190,speed)
@@ -88,6 +99,8 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool) -> void:
 		# A little horizontal reaction makes charging straight into a steep
 		# face expensive. The free surface never exerts tension.
 		apply_force(Vector2(slope*0.30,-1.0)*pressure*total_weight/float(_pads.size()),offset)
+		if pin.x < -18.0 * beam and fraction >= 0.62 and pressure >= 0.20:
+			aft_support += 1
 		if into > slam:
 			slam = into
 			impact_point = p
@@ -114,3 +127,29 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool) -> void:
 	var drag := (0.0008 + 0.0033 * wet) * (1.15 if hold else 1.0)
 	apply_central_force(Vector2(-linear_velocity.x*(0.065*wet + absf(linear_velocity.x)*drag),0.0)*mass)
 	apply_torque(-angular_velocity*inertia*wet*0.9)
+
+	_step_stern_boost(dt, boost, aft_support >= 2 and wet >= 0.19)
+
+# The launcher is one bounded impulse, not a force sustained in midair. It
+# stores no unserved key presses, so holding F across a landing does nothing.
+func _step_stern_boost(dt: float, pressed: bool, supported: bool) -> void:
+	stern_supported = supported
+	_stern_contact_time = minf(BOOST_REWET, _stern_contact_time + dt) if supported else 0.0
+	stern_boost_time = maxf(0.0, stern_boost_time - dt)
+	var pitch := wrapf(rotation, -PI, PI)
+	stern_boost_ready = _stern_contact_time >= BOOST_REWET and stern_boost_time <= 0.0 and absf(pitch) <= deg_to_rad(50.0)
+	var edge := pressed and not _stern_boost_held
+	_stern_boost_held = pressed
+	if not edge or not stern_boost_ready:
+		return
+
+	# A low stern mount gives forward thrust a small nose-up moment. Lift
+	# is an arcade assist through the centre so the kick doesn't bury the bow.
+	var forward_kick := clampf(300.0 - linear_velocity.x, 0.0, BOOST_SPEED)
+	var lift := minf(BOOST_LIFT + 34.0, maxf(0.0, linear_velocity.y + BOOST_LIFT))
+	apply_impulse(Vector2(forward_kick, 0.0) * mass, Vector2(-48.0 * beam, 7.0))
+	apply_central_impulse(Vector2(0.0, -lift) * mass)
+	stern_boost_count += 1
+	stern_boost_time = BOOST_COOLDOWN
+	_stern_contact_time = 0.0
+	stern_boost_ready = false

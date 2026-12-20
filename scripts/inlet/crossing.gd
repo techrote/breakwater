@@ -66,7 +66,7 @@ func _finish(reason: String) -> void:
 	if reason == "HOME":
 		stars = 1 + int(crew.aboard() == 2) + int(tick <= float(PAR[sea.route])*60.0)
 
-func step(gas: float, trim: float, brace: bool, moving_action := false) -> void:
+func step(gas: float, trim: float, brace: bool, moving_action := false, stern_boost := false) -> void:
 	if done != "": return
 	const DT := 1.0/60.0
 	var b := hull
@@ -79,7 +79,11 @@ func step(gas: float, trim: float, brace: bool, moving_action := false) -> void:
 	if b.position.x < START-35 and gas < 0.0: gas = 0.0
 	if b.position.x < START-45:
 		b.apply_central_force(Vector2.RIGHT*b.mass*clampf((START-45-b.position.x)*12.0 - b.linear_velocity.x*5.0,0,380))
-	b.sail(sea,DT,gas,trim,brace)
+	var boost_count := b.stern_boost_count
+	b.sail(sea,DT,gas,trim,brace,stern_boost)
+	if not launched and b.stern_boost_count != boost_count:
+		launched = true
+		tick += 1
 	crew.tick(DT,brace)
 	var before := crew.aboard()
 	crew.float_time(b.air_time)
