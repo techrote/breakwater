@@ -2,17 +2,20 @@ extends Node2D
 const Course := preload("res://scripts/inlet/crossing.gd")
 const Backdrop := preload("res://scripts/inlet/coast.gd")
 const BoatArt := preload("res://scripts/inlet/launch_art.gd")
+const Pulse := preload("res://scripts/inlet/ordnance.gd")
 const Water := preload("res://scripts/inlet/surf.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
 const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
 const Track := preload("res://scripts/inlet/helm.gd")
+const PER_SECTOR := 6
 const SLOT := "user://inlet-times.cfg"
 var sound := preload("res://scripts/inlet/sound.gd").new()
 var hud: HUD
 var coast: Backdrop
 var back: Water
 var spray: Water
+var pulse: Pulse
 var run: Course
 var route := 0
 var boat := 0
@@ -22,7 +25,10 @@ var frozen := false
 var assist := false
 var muted := false
 var pilot := ""
+var demo_run := false
 var zoomed := false
+var water_effects := true
+var show_help := false
 var timer := 0.0
 var records := ConfigFile.new()
 var _old_size := Vector2i.ZERO
@@ -43,6 +49,8 @@ var _last_write := 0
 var _finish_wait := 0.0
 var _camera_ready := false
 var _started := 0
+var _active_us := 0
+var _active_anchor := -1
 var _ticks := 0
 var _micros := 0
 
@@ -71,7 +79,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		var val := arg.get_slice("=",1)
 		match arg.get_slice("=",0):
-			"--course": route = clampi(val.to_int(),0,2)
+			"--course": route = clampi(val.to_int(),0,Sea.NAMES.size()-1)
 			"--launch": boat = clampi(val.to_int(),0,2)
 			"--helm": mode = clampi(val.to_int(),0,3)
 			"--demo":
@@ -79,6 +87,7 @@ func _ready() -> void:
 			"--capture": _record = true
 			"--quick": _quick = true
 			"--mute": muted = true
+			"--flat-water": water_effects = false
 	sound.set_muted(muted)
 	_build(pilot=="" and not _quick)
 
@@ -103,9 +112,13 @@ func _build(dock: bool) -> void:
 		run.queue_free()
 	assist = false
 	menu = dock
+	show_help = false
 	frozen = false
 	get_tree().paused = false
 	_finish_wait = 0
+	demo_run = pilot != ""
+	_active_us = 0
+	_active_anchor = -1
 	_camera_ready = false
 	_shake = 0
 	_ticks = 0
@@ -136,26 +149,71 @@ func _build(dock: bool) -> void:
 	spray.z_index = 4
 	run.add_child(spray)
 	spray.setup(run,true)
+	spray.set_water_effects(water_effects)
+	pulse = Pulse.new()
+	pulse.z_index = 8
+	run.add_child(pulse)
 	if _record and not menu:
 		_file = FileAccess.open("user://drive.csv",FileAccess.WRITE)
-		if _file: _file.store_line("tick,x,y,vx,vy,angle,omega,air,wet,impact,aboard,neutral,gain,step_us,elapsed_us,fps")
+		if _file: _file.store_line("tick,x,y,vx,vy,angle,omega,air,wet,impact,aboard,neutral,gain,step_us,elapsed_us,fps,wall_elapsed_us")
 	print("INLET ",route," ",boat," ",mode," ",pilot," ",menu)
 	_started = Time.get_ticks_usec()
 	_camera(1.0)
 	if not dock: sound.cue("start")
 
+# Old "rides" entries cannot distinguish demo takeovers from solo attempts.
+# Preserve that data on disk, but only use provenance-checked rides in the HUD.
+const SOLO_RECORDS := "solo_rides_v1"
+const CLEARANCES := "course_clearances_v1"
+
 func best() -> float:
-	return records.get_value("rides","%d_%d_%d"%[route,boat,mode],0.0)
+	return records.get_value(SOLO_RECORDS,"%d_%d_%d"%[route,boat,mode],0.0)
+
+func clearance(course: int) -> int:
+	return clampi(int(records.get_value(CLEARANCES,str(course),0)),0,3)
+
+func cleared_count() -> int:
+	var count := 0
+	for course in Sea.NAMES.size():
+		if clearance(course)>0: count += 1
+	return count
+
+func sector() -> int:
+	return route / PER_SECTOR
+
+func next_course() -> int:
+	for offset in range(1,Sea.NAMES.size()):
+		var candidate := posmod(route+offset,Sea.NAMES.size())
+		if clearance(candidate)==0: return candidate
+	return posmod(route+1,Sea.NAMES.size())
+
+func _sample_active_time(now: int) -> void:
+	if _active_anchor >= 0:
+		_active_us += maxi(0,now-_active_anchor)
+	_active_anchor = now
+
+func _eligible_for_best() -> bool:
+	return not demo_run and run.done=="HOME" and run.crew.aboard()==2
 
 func _end() -> void:
-	var elapsed := (Time.get_ticks_usec() - _started)*0.000001
+	var wall_elapsed := (Time.get_ticks_usec() - _started)*0.000001
+	var race_seconds := run.tick/60.0
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
-		"seconds":elapsed,"drive_us":_micros/maxi(_ticks,1)}))
+		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,
+		"shots":pulse.shot_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,
+		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
-	if run.done=="HOME" and run.crew.aboard()==2 and pilot=="" and (best()==0.0 or best()>run.tick/60.0):
-		records.set_value("rides","%d_%d_%d"%[route,boat,mode],run.tick/60.0)
-		if records.save(SLOT)!=OK: push_warning("Best time could not be saved.")
+	var save := false
+	if not demo_run and run.done=="HOME" and run.stars>clearance(route):
+		records.set_value(CLEARANCES,str(route),run.stars)
+		save = true
+	if _eligible_for_best() and (best()==0.0 or best()>race_seconds):
+		records.set_value(SOLO_RECORDS,"%d_%d_%d"%[route,boat,mode],race_seconds)
+		save = true
+	if save and records.save(SLOT)!=OK:
+		push_warning("Course record could not be saved.")
 	sound.cue("win" if run.done=="HOME" else "loss")
 	_finish_wait = 1.0
 
@@ -163,14 +221,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var choice: int = hud.click(event.position)
 		if choice: _key(choice)
+		elif not menu and not frozen and run.done=="": _key(KEY_X)
 	if event is InputEventKey and event.pressed and not event.echo: _key(event.keycode)
 
 func _pause(enable: bool) -> void:
+	if enable != frozen:
+		var now := Time.get_ticks_usec()
+		if enable and _active_anchor >= 0:
+			_sample_active_time(now)
+		_active_anchor = now if not enable and run.launched else -1
 	frozen = enable
 	get_tree().paused = enable
 	hud.queue_redraw()
 
 func _key(key: int) -> void:
+	if menu and (key in [KEY_I,KEY_F1] or (show_help and key==KEY_ESCAPE)):
+		show_help = not show_help
+		hud.queue_redraw()
+		return
+	if show_help: return
+	if key==KEY_V:
+		water_effects = not water_effects
+		spray.set_water_effects(water_effects)
+		hud.queue_redraw()
+		return
 	if key==KEY_M:
 		muted = not muted
 		sound.set_muted(muted)
@@ -182,19 +256,23 @@ func _key(key: int) -> void:
 			pilot = ""
 			_build(true)
 		return
-	if key==KEY_R:
+	if key==KEY_R and not menu:
+		if frozen or run.done!="": pilot = ""
 		_build(false)
 		return
 	if key==KEY_C: zoomed = not zoomed
 	if key==KEY_P and not menu and run.done=="":
 		_pause(not frozen)
 		return
+	if frozen: return
 	if menu:
 		sound.cue("switch")
 		match key:
-			KEY_1, KEY_2, KEY_3: route = key-KEY_1
-			KEY_LEFT: route = (route+2)%3
-			KEY_RIGHT: route = (route+1)%3
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: route = sector()*PER_SECTOR+key-KEY_1
+			KEY_Q: route = posmod(sector()*PER_SECTOR-PER_SECTOR,Sea.NAMES.size())
+			KEY_E: route = posmod(sector()*PER_SECTOR+PER_SECTOR,Sea.NAMES.size())
+			KEY_LEFT: route = posmod(route-1,Sea.NAMES.size())
+			KEY_RIGHT: route = posmod(route+1,Sea.NAMES.size())
 			KEY_TAB: boat = (boat+1)%3
 			KEY_H: mode = (mode+1)%4
 			KEY_ENTER, KEY_SPACE, KEY_W, KEY_UP, KEY_F, KEY_G:
@@ -210,13 +288,43 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
-	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE]:
-		pilot = ""
+		elif key == KEY_N and run.done=="HOME":
+			route = next_course()
+			pilot = ""
+			_build(true)
+	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X]:
+		if pilot != "":
+			pilot = ""
+			run.say("YOU HAVE THE HELM",1.2)
 		if key==KEY_SPACE: assist = not assist
 		elif key in [KEY_W,KEY_UP,KEY_S,KEY_DOWN]: assist = false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
+
+func _hit_emitter(id: int,point: Vector2) -> bool:
+	if run.hazards==null: return false
+	var broke := run.hazards.damage(id,point)
+	if broke:
+		run.say("EMITTER DISABLED",1.15)
+		sound.cue("break",0.68)
+	return broke
+
+# Mouse fires at the world cursor; X is the keyboard-only assisted option.
+# Aim correction is visual gameplay compensation for this game's pulse arc.
+func _pulse_step(firing: bool, assist_aim: bool) -> void:
+	var launch := run.hull.position+Vector2(34*run.hull.beam,-10).rotated(run.hull.rotation)
+	var target: Array = run.hazards.targets() if run.hazards!=null else []
+	var aim := get_global_mouse_position()
+	if assist_aim:
+		aim = launch + Vector2(110,-31).rotated(run.hull.rotation*0.32)
+		if not target.is_empty():
+			var bounds: Rect2 = target[0]["rect"]
+			aim = bounds.get_center()
+			aim.y -= minf(22.0,0.00021*launch.distance_squared_to(aim))
+	var shots := pulse.shot_count
+	pulse.step(launch,aim,firing,target,_hit_emitter)
+	if pulse.shot_count>shots: sound.cue("pulse",0.48)
 
 func _physics_process(delta: float) -> void:
 	if frozen or not run: return
@@ -243,15 +351,23 @@ func _physics_process(delta: float) -> void:
 		if assist: gas = 0.72
 		if pilot == "full": gas = 1.0
 		elif pilot == "care":
-			gas = 0.70
+			gas = run.hazards.care_throttle(run.hull.position.x) if run.hazards != null else 0.70
 			steer = clampf((-0.1-run.hull.rotation)*2.0-run.hull.angular_velocity*0.4,-1.0,1.0)
 			brace = true
 	var t := Time.get_ticks_usec()
 	var n := run.crew.aboard()
 	var old_gate := run.split
 	var rising := run.hull.air_time
-	run.step(gas,steer,brace)
+	var mouse_fire := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var key_fire := Input.is_action_pressed("pulse_fire")
+	var trigger := not menu and pilot=="" and (key_fire or mouse_fire)
+	var prior_marker: int = run.hazards.next if run.hazards!=null else 0
+	run.step(gas,steer,brace,trigger)
+	if not menu and run.launched:
+		_pulse_step(trigger, key_fire and not mouse_fire)
 	if not menu:
+		if run.hazards!=null and run.hazards.next>prior_marker and run.hazards.active>=0:
+			sound.cue(["shark_alert","gull_alert","beam_alert"][run.hazards.active],0.83)
 		if n>run.crew.aboard(): sound.cue("overboard")
 		if old_gate!=run.split: sound.cue("gate")
 		if run.hull.impact>0.32: sound.cue("splash",minf(run.hull.impact*0.8,1))
@@ -260,19 +376,20 @@ func _physics_process(delta: float) -> void:
 	spray.tick(delta)
 	var step := Time.get_ticks_usec()-t
 	if menu or not run.launched: return
+	_sample_active_time(t+step)
 	_ticks+=1
 	_micros+=step
 	var b := run.hull
 	if b.impact>0.64: _shake = minf(4.8,3.0*b.impact)
 	if _file:
-		_file.store_line("%d,%.4f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%d,%d,%.0f"%[
+		_file.store_line("%d,%.4f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%d,%d,%.0f,%d"%[
 			run.tick,b.position.x,b.position.y,b.linear_velocity.x,b.linear_velocity.y,b.rotation,b.angular_velocity,
-			b.air_time,b.wet,b.impact,run.crew.aboard(),b.helm.datum,b.helm.authority,step,t-_started,Engine.get_frames_per_second()])
+			b.air_time,b.wet,b.impact,run.crew.aboard(),b.helm.datum,b.helm.authority,step,_active_us,Engine.get_frames_per_second(),t-_started])
 	if run.done!="": _end()
 
 func _camera(dt: float) -> void:
 	var b := run.hull
-	var z := (1.75 if menu else (1.65 if zoomed else 1.28))
+	var z := (1.46 if menu else (1.42 if zoomed else 1.04))
 	var follow := 0.40 if menu else 0.36
 	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*6.0)
 	_zoom = lerpf(_zoom,z,alpha)

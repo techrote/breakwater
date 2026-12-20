@@ -5,7 +5,7 @@ extends Node
 const RATE := 22050
 const VOICES := 4
 const MESSAGES := ["start", "win", "loss"]
-const TAPS := ["splash", "overboard", "gate", "switch", "air"]
+const TAPS := ["splash", "overboard", "gate", "switch", "air", "shark_alert", "gull_alert", "beam_alert", "pulse", "break"]
 
 static var _bank := {}
 var _motor: AudioStreamPlayer
@@ -184,7 +184,8 @@ static func _bake() -> void:
 	_wash(samples, false)
 	_bank.water = _encode(samples, true)
 	var lengths := {"start":0.72, "win":1.36, "loss":1.22, "gate":0.48,
-		"overboard":0.86, "splash":0.76, "switch":0.09, "air":0.52}
+		"overboard":0.86, "splash":0.76, "switch":0.09, "air":0.52, "shark_alert":0.50, "gull_alert":0.55,
+		"beam_alert":0.81, "pulse":0.19, "break":0.35}
 	for id: String in lengths:
 		samples.resize(2 * roundi(RATE * float(lengths[id])))
 		samples.fill(0.0)
@@ -219,6 +220,20 @@ static func _bake() -> void:
 				_note(samples, 0.028, 0.11, 225, 45, 0.25, 0.4)
 				_note(samples, 0.16, 0.11, 390, 589, 0.12, 0.0, -0.38)
 				_note(samples, 0.30, 0.08, 476, 780, 0.09, 0.0, 0.35)
+			"shark_alert":
+				_note(samples,0.0,0.23,494,660,0.36,0.34)
+				_note(samples,0.21,0.28,780,730,0.38,0.22)
+			"gull_alert":
+				for i in 3:
+					_note(samples,float(i)*0.14,0.19,620+180*i,820+160*i,0.31,0.30,0.0,true)
+			"beam_alert":
+				_note(samples,0.0,0.80,144,328,0.37,0.40,0.0,true)
+				_note(samples,0.26,0.55,319,469,0.21,0.29,0.0,true)
+			"pulse":
+				_note(samples,0.0,0.18,524,166,0.34,0.42)
+			"break":
+				_note(samples,0.0,0.23,263,62,0.44,0.65)
+				_note(samples,0.095,0.23,547,132,0.23,0.38)
 			"air":
 				_note(samples, 0.0, 0.42, 318, 902, 0.19, 0.2, 0.0, true)
 				_note(samples, 0.085, 0.42, 634, 1372, 0.15, 0.15, 0.32, true)

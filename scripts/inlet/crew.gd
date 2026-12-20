@@ -25,73 +25,58 @@ class Part extends RigidBody2D:
 		draw_rect(Rect2(x, y, w, h), color)
 
 	func _draw() -> void:
-		var skin := Color("#ffc68e") if costume == 0 else Color("#b76949")
-		var coat := ORANGE if costume == 0 else GOLD
-		var shirt := MINT if costume == 0 else PINK
-		var pants := DENIM if costume == 0 else VIOLET
+		var helmet := Color("b8b5a2") if costume == 0 else Color("c79368")
+		var vest := Color("a68156") if costume == 0 else Color("628e88")
+		var shell := Color("637376") if costume == 0 else Color("746e61")
+		var trousers := Color("465256") if costume == 0 else Color("514f50")
+		var visor_light := Color("c8ede3") if costume == 0 else Color("ffd697")
+		var soot := Color("131d22")
 		if far:
-			skin = skin.darkened(0.26)
-			shirt = shirt.darkened(0.22)
-			pants = pants.darkened(0.22)
+			shell = shell.darkened(0.32)
+			trousers = trousers.darkened(0.30)
 		if kind == "face":
-			# An indignant retiree and a sun-visor regular.
-			_box(-5,-4,10,9, INK)
-			_box(-4,-4,8,8, skin)
-			_box(4,0,2,2, INK)
-			_box(3,0,2,1, skin)
-			_box(-5,-1,2,3, skin)
-			if costume == 0:
-				_box(-5,-4,3,4, FOAM)
-				_box(-4,-5,3,2, Color("#d4dce0"))
-				_box(-2,-5,5,2, skin)
-				_box(-4,-2,9,1, INK)
-				_box(-1,-2,5,3, INK)
-				_box(0,-2,2,1, MINT)
-				_box(-1,1,5,1, FOAM)
-				_box(-2,2,2,1, FOAM)
-			else:
-				_box(-6,-6,9,5, INK)
-				_box(-7,-3,4,6, INK)
-				_box(-8,-7,4,4, VIOLET)
-				_box(-5,-4,9,2, PINK)
-				_box(2,-3,5,1, GOLD)
-				_box(0,-1,4,2, FOAM)
-				_box(2,-1,1,2, INK)
-				_box(-6,-1,2,2, GOLD)
-			if startled:
-				_box(0,2,4,3, INK)
-				_box(1,2,2,1, FOAM)
-				_box(1,4,2,1, PINK)
-			else:
-				_box(1,2,3,1, INK)
+			# Open lower edge and squat respirator give an unmistakable
+			# silhouette without exaggerating features at low zoom.
+			_box(-5,-5,9,10,soot)
+			_box(-4,-6,7,3,helmet.darkened(0.25))
+			_box(-4,-5,8,3,helmet)
+			_box(-4,-4,2,6,helmet.darkened(0.21))
+			_box(4,-2,2,4,soot)
+			_box(-1,-3,6,4,soot)
+			_box(0,-2,4,1,visor_light)
+			_box(1,-1,3,1,visor_light.darkened(0.50))
+			_box(-1,1,5,2,shell.darkened(0.22))
+			_box(-5,0,2,3,shell)
+			_box(-4,1,1,1,visor_light.darkened(0.25))
+			_box(2,2,2,1,Color("efae79") if startled else soot)
 		elif kind == "vest":
-			_box(-5,-6,10,12, INK)
-			_box(-4,-5,8,9, coat)
-			_box(-4,-5,8,2, FOAM)
-			_box(-4,0,8,2, INK)
-			_box(1,0,2,2, FOAM)
-			_box(2,-5,1,5, INK)
-			_box(-4,4,8,2, pants)
-			_box(-5,-5,2,7, coat.darkened(0.25))
+			_box(-5,-6,10,12,soot)
+			_box(-4,-5,8,9,vest)
+			_box(-4,-5,8,1,vest.lightened(0.24))
+			_box(-4,-3,2,7,vest.darkened(0.20))
+			_box(-2,-3,4,2,vest.darkened(0.35))
+			_box(-4,0,8,2,soot)
+			_box(0,0,2,2,helmet)
+			_box(2,-5,1,5,soot)
+			_box(-4,4,8,2,trousers)
+			_box(2,-3,1,1,visor_light)
 		else:
 			var a := -0.5 * axis
 			var b := 0.5 * axis
 			var leg := kind == "thigh" or kind == "calf"
 			var wide := 5.3 if leg else 4.2
-			var fabric := skin
-			if kind == "thigh": fabric = pants
-			if kind == "sleeve": fabric = shirt
-			draw_line(a,b,INK,wide)
-			draw_circle(b,wide*0.5,INK)
+			var fabric := trousers if leg else shell
+			draw_line(a,b,soot,wide)
+			draw_circle(b,wide*0.5,soot)
 			draw_line(a,b,fabric,wide-1.6)
 			draw_circle(a,wide*0.35,fabric)
 			draw_circle(b,wide*0.35,fabric)
 			if kind == "calf":
-				draw_rect(Rect2(b.x-1.7,b.y-1.2,6.0,3.2),INK)
-				draw_rect(Rect2(b.x-0.9,b.y-1.2,4.0,1.5),shirt)
+				draw_rect(Rect2(b.x-1.7,b.y-1.2,6.0,3.2),soot)
+				draw_rect(Rect2(b.x-0.9,b.y-1.2,4.0,1.0),shell)
 			elif kind == "hand" and not far:
-				draw_circle(b + Vector2(-0.5,-1.6),1.0,skin)
-				draw_circle(b - axis*0.40,1.6,FOAM)
+				draw_circle(b + Vector2(-0.5,-1.6),1.0,shell.lightened(0.18))
+				draw_circle(b - axis*0.40,1.4,soot)
 
 
 class Rider:

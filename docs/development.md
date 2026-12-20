@@ -2,7 +2,7 @@
 
 ## What to keep
 
-The joke works when players can see the bad decision coming and still choose to floor it. Give them enough pitch control to time the landing in side view. Leave real capsizes, loose passengers bouncing on deck and the occasional lucky recovery possible. The original visual reference was rough inlet boating, especially a high bow followed by a sheet of white water across the passengers. No reference footage is required or bundled.
+The joke works when players can see the bad decision coming and still choose to floor it. Give them enough pitch control to time the landing in side view. Leave real capsizes, loose passengers bouncing on deck and the occasional lucky recovery possible. The original visual reference was rough inlet boating, especially a high bow followed by a sheet of white water across the passengers. No reference footage is required or bundled. The current artwork depicts an original industrial flood zone: oxidized utility craft and floodworks, cold signal lighting and restrained hazard colors.
 
 ## Where to work
 
@@ -31,10 +31,38 @@ The four evidence/helm folders hold 96 original runs. The first digit is course,
 
 Standalone headless verification repeated Blend with **24 byte-identical CSVs**, 16 home and eight capsizes. [Driving summary](../evidence/standalone.txt), [56 crew checks](../evidence/standalone-crew.txt), [dummy audio](../evidence/standalone-sound.txt). Compare exact traces on this platform first. Other builds may diverge. Fixed-step runs measure behaviour and do not establish rendering performance. The [original visible run](../evidence/original-play.txt) on a TITAN RTX reached home in 1,039 ticks with one held. The headless full pilot reached home in 1,046. SceneTree input timing and presentation differ. The README image is from the original session. No standalone visual or listening verdict is implied.
 
-## First follow-ups
+## Water lighting and chase view
 
-1. Check dock and results overlays at small sizes, especially takeover text near mute and how much of a wipeout the scorecard hides. Separate active timing from pauses. Keep demonstration takeovers out of personal bests.
-2. Play the sound mix on speakers. Dummy-driver checks only cover synthesis and routing. Check spray readability during hard bow landings.
-3. If adding courses, extend course selection, limits, route lengths, sea, palette, backdrop, tests and scoring together. The two unbuilt ideas were **Fowl Play** with laser sharks and acid-dropping gulls, and **Dock 51** with an alien tractor beam. Trigger readable hazards on first crossing distance markers. Preserve a safe line and make bracing or slowing down matter. No hazard routes were implemented in this snapshot.
+water_light.gdshader shades only the analytic sea profile: depth attenuation, animated caustic veins and grazing reflection. The mesh is under the hull; foreground crest and spray remain independent. No screen reads or texture taps. V or --flat-water selects the non-shader course palette. The physics trace does not depend on this setting. C switches between wide default and the close chase view. At small window sizes the HUD swaps single-pixel body text for antialiased text within the same control bounds.
+
+Graphical shader comparison (not headless):
+
+~~~powershell
+& $godot --path . --audio-driver Dummy --resolution 640x360 --script res://tests/inlet/water_light.gd -- --mute
+~~~
+
+The check captures all five frozen scenes with FX off/on, changes only shader time, and verifies that sky pixels are unchanged and disabling FX restores the original frame.
+
+## The 18-course tour
+
+All names, lengths, palette families, per-route wave profiles, pars and limits are in swell.gd. SCHEDULE in hazards.gd stores each ordered set of first-crossing markers. The original three and Fowl Play and Dock 51 keep their original sea profiles. The 13 extensions mix varied primary and counter-travelling wave trains, one or more storm bands with recovery gaps, and course-specific waterfront landmarks.
+
+| Sector | Courses |
+|---|---|
+| Flood Control | Palm Cut, Sunset Rip, Squall Line, Fowl Play, Dock 51, Still Reach |
+| Industrial Reaches | Rust Narrows, Cinder Ferry, Glass Sound, Gull Works, Echo Lock, Lost Mooring |
+| Outer Perimeter | Salt Circuit, Ion Basin, Black Cape, Fume Bank, Null Channel, Last Signal |
+
+Crossing a marker first starts a 66-tick warning in the forward strip. It is harmless until the 42-tick active window; thereafter the strip is clear. Slowing makes it possible to wait out the band, and bracing reduces exposure. The laser can also be cleared over its crest-level band. Hazard forces act through Rapier; nothing teleports the craft or adds hidden impassable walls. Each emitter has its own brief audio cue and a glowing weak point. Ordnance uses a fixed-tick arcade arc and swept hit testing; destroying an emitter ends its force for the attempt, with a bounded spark and wreck pass. No scenery collision or terrain destruction is implied. The G demo follows a lower-throttle line through the warnings and holds the brace. The F demo runs flat out. Stars reward a finish, both seat restraints and par time separately.
+
+Results use simulation ticks for the displayed/scored active race time. The capture's elapsed_us is active wall time, wall_elapsed_us is wall time since attempt setup; FINISH provides corresponding separate fields. Pause advances neither the simulation nor the active stopwatch. Legacy rides remain stored separately because old captures cannot prove demo takeovers were excluded.
+
+The verification launcher keeps the historical 24 original Blend trace comparisons and adds a separate controller matrix across 15 new courses, marker/avoidance and projectile checks, and UI/progression tests. For a graphical check at 480 × 270, open an isolated profile and invoke:
+
+~~~powershell
+& $godot --audio-driver Dummy --path . --fixed-fps 60 --disable-vsync --resolution 480x270 --script res://tests/inlet/visual_routes.gd
+~~~
+
+The probe selects Fowl Play and Dock 51 through the game scene, captures warnings/active hazards and a real full-throttle wipeout. PNGs are 640 × 360 logical viewport images, even at smaller window sizes. This is not a rendering benchmark.
 
 The evidence folder is excluded from Godot import. Its cast snapshots are historical and may require their contemporary scripts. Hash records refer to the original runs, with machine-specific paths shortened. Keep the active tests separate.

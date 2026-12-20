@@ -2,6 +2,9 @@ extends Node2D
 const Race := preload("res://scripts/inlet/crossing.gd")
 const Sea := preload("res://scripts/inlet/swell.gd")
 const SPRAY_LIMIT := 390
+const WATER_SHADER := preload("res://scripts/inlet/water_light.gdshader")
+const SURFACE_SAMPLES := 220
+const SURFACE_BOTTOM := 550.0
 var run: Race
 var left := 0.0
 var horizon := 190.0
@@ -17,21 +20,84 @@ var shine: Color
 var drops := PackedVector4Array()
 var spans := PackedVector2Array()
 var cursor := 0
+var _effects_enabled := true
+var _light_mesh: MeshInstance2D
+var _light_material: ShaderMaterial
+var _light_indices := PackedInt32Array()
 
 func setup(r: Race, front: bool) -> void:
 	run = r
 	foreground = front
-	var id := run.sea.route
-	foam = [Color("ecffed"),Color("fff2c4"),Color("dafcf0")][id]
-	crest = [Color("81efda"),Color("ffb584"),Color("85cfd3")][id]
-	surf = [Color("0dc8bc"),Color("b77188"),Color("437e95")][id]
-	blue = [Color("137fa4"),Color("505389"),Color("245570")][id]
-	deep = [Color("083966"),Color("282c5d"),Color("112b4a")][id]
-	shine = [Color("fffadb"),Color("ffef99"),Color("fdd9bc")][id]
+	var id: int = Sea.THEMES[run.sea.route]
+	foam = [Color("d2e3df"),Color("e4d9c4"),Color("d4e1e6"),Color("d1e0bf"),Color("c8dce2")][id]
+	crest = [Color("92b3b4"),Color("a8a193"),Color("88a9b8"),Color("9eb28c"),Color("7dabb4")][id]
+	surf = [Color("477a7e"),Color("5f676d"),Color("3d6079"),Color("55746a"),Color("464769")][id]
+	blue = [Color("345d63"),Color("484957"),Color("293f59"),Color("374e4c"),Color("33354d")][id]
+	deep = [Color("1d3a44"),Color("2d3040"),Color("182842"),Color("213639"),Color("202337")][id]
+	shine = [Color("d7e5ce"),Color("e8c295"),Color("cdd9dc"),Color("e3dab1"),Color("a2d9ce")][id]
 	rng.seed = 8279
 	if front:
 		drops.resize(SPRAY_LIMIT)
 		spans.resize(SPRAY_LIMIT)
+		_setup_lighting()
+
+func _setup_lighting() -> void:
+	_light_mesh = MeshInstance2D.new()
+	# Behind the hull, under the original foreground foam and spray.
+	# Same effective z as the earlier distant-water node, but later in tree order.
+	_light_mesh.z_index = -7
+	add_child(_light_mesh)
+	_light_material = ShaderMaterial.new()
+	_light_material.shader = WATER_SHADER
+	_light_material.set_shader_parameter("shoal", surf)
+	_light_material.set_shader_parameter("abyss", deep)
+	_light_material.set_shader_parameter("wave_light", crest)
+	_light_material.set_shader_parameter("sky_light", shine)
+	_light_material.set_shader_parameter("reflection_strength", [0.90, 1.12, 0.32, 0.74, 0.48][Sea.THEMES[run.sea.route]])
+	_light_mesh.material = _light_material
+	_light_mesh.visible = _effects_enabled
+	_light_indices.resize((SURFACE_SAMPLES - 1) * 6)
+	for i in SURFACE_SAMPLES - 1:
+		var k := i * 6
+		var v := i * 2
+		_light_indices[k] = v
+		_light_indices[k + 1] = v + 2
+		_light_indices[k + 2] = v + 1
+		_light_indices[k + 3] = v + 1
+		_light_indices[k + 4] = v + 2
+		_light_indices[k + 5] = v + 3
+
+func set_water_effects(enabled: bool) -> void:
+	_effects_enabled = enabled
+	if is_instance_valid(_light_mesh):
+		_light_mesh.visible = enabled
+	queue_redraw()
+
+func _light_water(outline: PackedVector2Array) -> void:
+	var points := PackedVector2Array()
+	var optical := PackedVector2Array()
+	points.resize(SURFACE_SAMPLES * 2)
+	optical.resize(points.size())
+	for i in SURFACE_SAMPLES:
+		var edge := outline[i]
+		# Set the first vertex one pixel below the surface. The old crisp crest
+		# remains the topmost visible edge and hides the subpixel join.
+		edge.y += 1.0
+		var slope := (outline[mini(i + 1, SURFACE_SAMPLES - 1)].y - outline[maxi(i - 1, 0)].y) / 6.0
+		points[i * 2] = edge
+		points[i * 2 + 1] = Vector2(edge.x, SURFACE_BOTTOM)
+		optical[i * 2] = Vector2(-slope, 0.0)
+		optical[i * 2 + 1] = Vector2(-slope, SURFACE_BOTTOM - edge.y)
+	var attrs := []
+	attrs.resize(Mesh.ARRAY_MAX)
+	attrs[Mesh.ARRAY_VERTEX] = points
+	attrs[Mesh.ARRAY_TEX_UV] = optical
+	attrs[Mesh.ARRAY_INDEX] = _light_indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, attrs, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	_light_mesh.mesh = mesh
+	_light_material.set_shader_parameter("water_clock", clock)
+	_light_material.set_shader_parameter("reflection_x", left + 483.0)
 
 func burst(p: Vector2,n: int,drift: float,speed: float,scale_factor := 1.0) -> void:
 	for k in mini(n,80):
@@ -116,22 +182,27 @@ func _water() -> void:
 	var sea := run.sea
 	var outline := PackedVector2Array()
 	var base := (floori(left/3)-2)*3
-	for i in 220:
+	for i in SURFACE_SAMPLES:
 		var x := float(base+i*3)
 		outline.append(Vector2(x,roundf(sea.height(x))))
 	var body := outline.duplicate()
 	body.append(Vector2(base+660,550))
 	body.append(Vector2(base-1,550))
-	draw_colored_polygon(body,Color(surf,0.58))
-	for l in 4:
-		var offset := [5,14,32,69][l] as int
-		var shade := surf.lerp(deep,[0.17,0.43,0.68,0.91][l])
-		for i in range(110):
-			var v := outline[i*2]
-			var y := v.y + offset + 3.0*sin(v.x*0.084+clock*2.4+l*2.3) + 4*l*sin(v.x*0.032-clock+2.0*l)
-			_rect(v.x,y,6,180,Color(shade,0.60 if l==0 else 0.88))
-			if sin(v.x*0.083+clock*1.2+l*2) > 0.49:
-				_rect(v.x,y,6,1,Color(crest,0.37-l*0.055))
+	if _effects_enabled:
+		_light_water(outline)
+		# A thin translucent tint remains in front of partly submerged riders.
+		draw_colored_polygon(body, Color(surf, 0.16))
+	else:
+		draw_colored_polygon(body,Color(surf,0.58))
+		for l in 4:
+			var offset := [5,14,32,69][l] as int
+			var shade := surf.lerp(deep,[0.17,0.43,0.68,0.91][l])
+			for i in range(110):
+				var v := outline[i*2]
+				var y := v.y + offset + 3.0*sin(v.x*0.084+clock*2.4+l*2.3) + 4*l*sin(v.x*0.032-clock+2.0*l)
+				_rect(v.x,y,6,180,Color(shade,0.60 if l==0 else 0.88))
+				if sin(v.x*0.083+clock*1.2+l*2) > 0.49:
+					_rect(v.x,y,6,1,Color(crest,0.37-l*0.055))
 	for i in range(1,219):
 		var v := outline[i]
 		var steep := v.y-outline[i-1].y
@@ -146,7 +217,7 @@ func _water() -> void:
 		var x := left + fposmod(j*123.6-left*(0.93+j%3*0.06)+clock*(6+j%7),680)-24
 		var y := sea.height(x)+15+fposmod(j*22.67 + 2.0*sin(j+clock),132)
 		var sheen := clampf(1.0-absf(x-left-492.0)/70,0,1)
-		_rect(x,y,1+j%12,1,Color(crest.lerp(shine,sheen),0.16+sheen*0.48))
+		_rect(x,y,1+j%12,1,Color(crest.lerp(shine,sheen),(0.16+sheen*0.48) * (0.37 if _effects_enabled else 1.0)))
 	# Persistent bubbly prop wash is purely visual.
 	var b := run.hull
 	var speed := b.linear_velocity.x

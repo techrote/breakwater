@@ -6,34 +6,30 @@ Get a little powerboat through a bad inlet with both passengers still holding on
 
 ## Play on Windows x64
 
-Open [project.godot](project.godot) in **Godot 4.7 stable** and press F5. The project includes the tested Rapier2D library. All artwork, type, spray and sound are generated in code. No CyberSand checkout, asset downloads or native build required.
+Double-click **Play Breakwater.cmd** with Godot 4.7 stable installed, or open **project.godot** in Godot and press F5. The project includes its tested Rapier2D library. No CyberSand checkout, asset downloads or native build required.
 
-Alternatively, from PowerShell in this folder, point the launcher at the **console** executable.
-
-~~~powershell
-$godot = 'C:\Tools\Godot_v4.7-stable_win64_console.exe'
-.\Breakwater.ps1 -Godot $godot
-~~~
-
-At the dock, press **F** for full throttle, then **G** on a fresh attempt for a more cautious crossing. Take over mid-demo with the driving controls. Try Palm Cut in the Inlet Runner first.
+The dock has 18 courses in three sectors, three hulls and four helm modes. Watch the F or G demo to learn a route. Demo takeovers never count toward solo records or clears.
 
 | At the dock | Key |
-|---|---|
-| Palm Cut / Sunset Rip / Squall Line | 1 / 2 / 3 or left and right |
-| Inlet Runner / Light Skiff / Rescue Runner | Tab |
-| Cycle Open, Level, Wet Line and Blend steering | H |
-| Launch | Enter |
+| --- | --- |
+| Change sector / select a route in that sector | Q / E, then 1–6 |
+| Move one route at a time | Left / right |
+| Cycle hull / helm | Tab / H |
+| Launch / watch fast / watch braced | Enter / F / G |
+| Field guide | I / F1 |
 
 | Under way | Key |
-|---|---|
+| --- | --- |
 | Throttle / reverse | W / S |
 | Bow up / down | A / D |
-| Brace passengers | Hold Shift |
-| Toggle cruise | Space |
-| Camera / mute / pause | C / M / P |
-| Retry / return to dock | R / Esc |
+| Brace passengers / cruise | Shift / Space |
+| Fire an assisted pulse / aim and fire | X / left mouse |
+| Close camera / water effects / mute | C / V / M |
+| Pause / retry / return to dock | P / R / Esc |
 
-Cross the finish upright enough to land in the water. You have 90 simulated seconds. **Held** counts seat restraints. Someone tumbling around the deck may still be dry. The game saves best eligible times in its own Godot user folder under Breakwater.
+**Fowl Play** has laser sharks and acid gulls; **Dock 51** has tractor beams. A first crossing sets off a warning before the strip activates. Ease off to let it clear, brace through it, or shoot the glowing emitter to disable it for the attempt. Some later routes combine all three hazards; you never have to shoot to finish.
+
+Clear all 18 channels, then chase three medals per course: reach home, keep both crew strapped in, and beat par. Active simulation time drives scoring. Best times require a solo run with both crew held. Older unverified bests stay on disk but are no longer ranked. At results, Enter retries, Tab returns to the dock, and N selects the next uncleared course after a finish.
 
 ## Continue development
 
@@ -43,6 +39,6 @@ Read the [development handoff](docs/development.md) for the physics model, known
 .\Breakwater.ps1 -Godot $godot -Verify
 ~~~
 
-This is an independent arcade game extracted from the December 2026 PixelBoats experiment. The in-game window still carries the original working title. Its ocean is analytic. CyberSand's pixel simulation, editor and native extension are outside this project.
+This is an independent arcade game extracted from the December 2026 PixelBoats experiment. Its ocean uses analytic waves with optional shader lighting; the original arcade physics are preserved. CyberSand's pixel simulation, editor and native extension are outside this project.
 
 See [credits and dependency provenance](NOTICES.md). No open-source license has been selected for original game code or art.

@@ -1,13 +1,14 @@
 extends Node2D
 
-# Original 640-wide postcard for the inlet course. These four strips have no
+# Four authored parallax strips for the flood zone. They have no
 # World occupancy. They are rasterized at setup, then sampled at integer offsets.
 # The water renderer owns the horizon and everything in front of the shore.
+const Sea := preload("res://scripts/inlet/swell.gd")
 const HORIZON := 296
 const WIDTH := 640
 const PLATES := [640, 1024, 1408, 2304]
 const DISTANCE := [0.0, 0.049, 0.176, 0.414]
-const LIGHTS := [Vector2i(629, -90), Vector2i(1843, -70)]
+const LIGHTS := [Vector2i(126, -74),Vector2i(629, -98),Vector2i(1843, -78)]
 const FLOCK := [Vector2i(-28, -1), Vector2i(-15, -6), Vector2i(0, 0), Vector2i(-12, 5)]
 enum {
 	ZENITH, SKY, HAZE, LOW_SKY, SUN, HALO, LIT, CLOUD, RIM, SHADE, WISP,
@@ -16,17 +17,25 @@ enum {
 }
 const PALETTES := [
 	[
-		"207dc5", "45c4e7", "93e4eb", "ffeec9", "fffad4", "fff5c6", "fff9df", "ffe8c7", "f1dcc7", "b6dfea", "a2e7f0",
-		"93ced9", "83bfd0", "66abc6", "f7e7c5", "f2b49d", "fff1d1", "91b9c1", "ffdf9b",
-		"428e84", "20616c", "795c5b", "71ae79", "426478", "9f7462", "ffefd2", "ef7359", "b84448", "214862", "ffffbd"
+		"0c1822","19313c","39535a","78837d","a6ada0","778782","60747b","435961","344952","263b46","60767b",
+		"344b51","455d60","243b44","525e60","837768","7e8b83","536c6c","d8a46c",
+		"3a514b","223b39","374541","6b7b65","293a40","66605b","8d9184","986747","584d43","111e27","edba84"
 	], [
-		"6558af", "ce789c", "ff996b", "ffe89b", "fffbac", "ffdb72", "ffda86", "ffb475", "eb7c69", "ad597e", "ffbd86",
-		"cf8186", "b97584", "845c82", "efa380", "eb8780", "ffdc97", "ad677d", "ffda76",
-		"8e5470", "55466c", "634160", "b96f6e", "474168", "9e5961", "ffca86", "e9654e", "96425e", "342e55", "fff1a4"
+		"1b1d2d","33323e","655052","988072","c6a784","9c7a63","685b63","504753","4b404e","362f3e","8b7067",
+		"564b52","625557","35323e","6d6261","9b7764","9a8371","655a60","e6b280",
+		"5f5151","40343a","554446","7b685c","3e393f","795e51","a19a84","a1694d","524041","201f29","e9ab72"
 	], [
-		"182948", "394d72", "607385", "ddab8c", "ffdd98", "feca8e", "a4a4a7", "6b7b91", "455674", "2b3b58", "70859e",
-		"6f7789", "53667e", "40516b", "84929f", "a88181", "beb1a6", "637587", "ffd177",
-		"384966", "213554", "493e52", "536075", "304259", "745568", "c6b1a4", "be6252", "663654", "16273e", "ffe7a2"
+		"0a1220","162333","263a4a","515d63","7e8d8e","69767d","4a5d6e","2a3f52","334a5c","192937","5b7079",
+		"293c47","354c57","1e2b3b","4f5d65","625552","6e7a7b","485d65","d6a671",
+		"30424e","1e2f3e","354454","526370","293b47","5e574f","849397","915f4e","59494a","111924","f4bb7b"
+	], [
+		"111d20","1c3432","3e594b","7b8567","a6a37d","7f8862","647a61","455e50","3b5246","263d37","6e8065",
+		"3c5448","476250","2c463b","596a54","857857","77876b","4f6b50","cfad67",
+		"3e5941","233c31","3a4c39","70895e","324738","6d644a","9c9b77","9b6852","555047","132322","dbc385"
+	], [
+		"080c16","151728","27263c","454056","9ca7ae","596471","404353","323448","3c4055","23283a","605f75",
+		"302f44","464957","252738","4d4b5c","736672","687581","415769","7dadab",
+		"414658","273643","424451","57767a","262e3a","585261","8996a0","965c6a","524652","111924","a9d7ca"
 	]
 ]
 
@@ -37,18 +46,20 @@ var _top := 0
 var _storm_glow: Texture2D
 var _rng := RandomNumberGenerator.new()
 var _theme := -1
+var _route := -1
 var _travel := 0.0
 var _waterline := 190
 var _time := 0.0
 
-func setup(theme: int) -> void:
-	theme = clampi(theme, 0, PALETTES.size() - 1)
-	if theme == _theme:
+func setup(route: int) -> void:
+	route = clampi(route,0,Sea.NAMES.size()-1)
+	if route == _route:
 		return
-	_theme = theme
+	_route = route
+	_theme = int(Sea.THEMES[route])
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_inks.clear()
-	for code: String in PALETTES[theme]:
+	for code: String in PALETTES[_theme]:
 		_inks.append(Color(code))
 	_plates.clear()
 	for i in PLATES.size():
@@ -76,12 +87,17 @@ func _raster(layer: int) -> Image:
 		_top = HORIZON - 118
 	_paper = Image.create(PLATES[layer], HORIZON + 18 - _top, false, Image.FORMAT_RGBA8)
 	_paper.fill(Color.TRANSPARENT)
-	_rng.seed = 16787 + layer
+	_rng.seed = 16787 + layer + (97*_route if _route>=5 else 0)
 	match layer:
 		0: _sky()
 		1: _clouds()
-		2: _city()
-		3: _inlet()
+		2:
+			if _theme >= 3: _special_skyline()
+			else: _city()
+		3:
+			if _theme >= 3: _special_shore()
+			else: _industrial_shore()
+			if _route>=5: _sector_landmarks()
 	return _paper
 
 # The plate edges crop building overhangs and clouds. No repeat seam on course.
@@ -104,15 +120,25 @@ func _sky() -> void:
 		var at := clampf((y - HORIZON + 204.0) / 68.0, 0.0, 3.0)
 		var i := mini(floori(at), 2)
 		_box(0, y, WIDTH, 1, _inks[i].lerp(_inks[i + 1], snappedf(at - i, 0.05)))
+	if _theme == 4:
+		for i in 72:
+			var x := _rng.randi_range(4, WIDTH - 6)
+			var y := _rng.randi_range(49, 235)
+			var c := _paper.get_pixel(x, y).lerp(_inks[CHALK], 0.35 + 0.48 * float(i % 7 == 0))
+			_box(x, y, 1 + int(i % 11 == 0), 1, c)
+		_disc(487, 179, 18, 18, _inks[SUN])
+		for crater: Vector3i in [Vector3i(482,175,4), Vector3i(496,182,3), Vector3i(493,169,2), Vector3i(477,186,3)]:
+			_disc(crater.x, crater.y, crater.z, maxi(1, crater.z - 1), _inks[HALO])
+		return
 	var sx := 483
-	var sy := HORIZON - int([100, 62, 39][_theme])
+	var sy := HORIZON - int([100, 62, 39, 95][_theme])
 	# Broad, flat bands of backlight, with a sharply stepped disc.
 	for radius: int in [79, 59, 42, 32, 26]:
 		for dy in range(-radius, mini(radius + 1, HORIZON + 18 - sy)):
 			var dx := roundi(sqrt(float(radius * radius - dy * dy)))
 			var tint := _paper.get_pixel(sx, sy + dy).lerp(_inks[HALO], 0.08 if _theme == 2 else 0.17)
 			_box(sx - dx, sy + dy, 2 * dx + 1, 1, tint)
-	var size := int([21, 26, 14][_theme])
+	var size := int([21, 26, 14, 17][_theme])
 	_disc(sx, sy, size, size, _inks[SUN])
 	for i in 4:
 		_box(sx - 28 - i * 3, sy + 9 + 4 * i, 30 + i * 11, 1 + (i >> 1), _inks[HALO])
@@ -123,6 +149,14 @@ func _sky() -> void:
 		_box(x, y, _rng.randi_range(12, 75), 1, c)
 
 func _clouds() -> void:
+	if _theme == 4:
+		for i in 35:
+			var x := _rng.randi_range(0, 1008)
+			var y := HORIZON - _rng.randi_range(9, 88)
+			var w := _rng.randi_range(15, 89)
+			_box(x, y, w, 1 + i % 3, Color(_inks[SHADE].lerp(_inks[RIM], i % 5 * 0.14), 0.58))
+			_box(x + 11, y + 3, w >> 1, 1, Color(_inks[WISP], 0.26))
+		return
 	# Broad stratus streaks behind the cumulus, more overcast on the storm run.
 	for i in 26:
 		var x := _rng.randi_range(0, 970)
@@ -197,6 +231,9 @@ func _city() -> void:
 		if _theme != 0:
 			_box(x + 2, HORIZON - h + 1, 2, 1, _inks[LIGHT])
 
+	for pos: int in [397,438,480,909,951,1078,1350]:
+		_wind_plant(pos,HORIZON-34-pos%13)
+
 func _tower(x: int, w: int, h: int) -> void:
 	var y := HORIZON - h
 	var tint := _inks[WALL] if x % 3 else _inks[PEACH]
@@ -244,43 +281,218 @@ func _tower(x: int, w: int, h: int) -> void:
 	elif not glazed:
 		_box(x + side, y - 4, w - side, 1, _inks[TRIM])
 
-func _inlet() -> void:
-	# The leeward marina gives way to the red light, causeway, then outer key.
-	# Landmarks are placed once over the three courses.
-	_marina(31, 5)
-	_jetty(-6, 211, 7)
-	_hut(82, 49)
-	_group_palms(148, 6)
-	_palm(105, 54, -15)
-	_palm(220, 32, 12)
-	_sail(415, 41, -1)
-	_sail(452, 27, 1)
-	_jetty(568, 195, 8)
-	_group_palms(690, 8)
-	_hut(665, 39)
-	_lighthouse(629, 83, true)
-	_palm(709, 44, 11)
-	_marina(825, 7)
-	_jetty(1017, 143, 6)
-	_hut(1040, 45)
-	_group_palms(1101, 6)
-	_palm(1053, 53, -13)
-	_palm(1139, 38, 5)
-	_causeway(1202, 303)
-	_sail(1389, 37, -1)
-	_sail(1464, 23, -1)
-	_jetty(1554, 131, 3)
-	_group_palms(1582, 5)
-	_jetty(1732, 255, 9)
-	_group_palms(1942, 7)
-	_marina(1894, 5)
-	_hut(1787, 41)
-	_hut(1861, 46)
-	_lighthouse(1843, 63, false)
-	_palm(1915, 60, 13)
-	_palm(1945, 39, -14)
-	_sail(2092, 46, -1)
-	_sail(2156, 28, 1)
+# Landmarks are scenery only. Keep warning colours for the runtime hazards.
+func _special_skyline() -> void:
+	for x in range(0, PLATES[2], 2):
+		var peak := maxf(0.0, sin(x * 0.014 + 0.5))
+		var h := 5 + roundi(22 * peak + 6 * sin(x * 0.029) + 3 * sin(x * 0.12))
+		_box(x, HORIZON - h, 2, h + 1, _inks[FAR])
+		_box(x, HORIZON - maxi(2, h / 3), 2, maxi(2, h / 3) + 1, _inks[BLUE])
+	if _theme == 4:
+		for x: int in [128, 343, 613, 890, 1150, 1296]:
+			var y := HORIZON - (37 + x % 18)
+			_box(x - 11, y + 5, 24, HORIZON - y - 5, _inks[BLUE])
+			_box(x - 12, y + 4, 26, 2, _inks[BALCONY])
+			_stroke(x, y + 4, 0, -13, _inks[FAR])
+			_box(x, y - 10, 2, 2, _inks[PEACH])
+			for dx in [-7, -1, 5]:
+				_box(x + dx, y + 12, 3, 2, _inks[LIGHT].lerp(_inks[BLUE], 0.55))
+
+func _special_shore() -> void:
+	if _theme == 3:
+		for island: Vector2i in [Vector2i(18,211),Vector2i(304,165),Vector2i(617,213),
+				Vector2i(930,258),Vector2i(1280,177),Vector2i(1488,267),Vector2i(1870,212)]:
+			_jetty(island.x, island.y, 10)
+			for dx in range(12, island.y - 9, 13):
+				_mangrove(island.x + dx, _rng.randi_range(17, 51))
+			_box(island.x + 12, HORIZON - 4, island.y - 24, 2, _inks[SHAFT])
+		_hut(82, 42)
+		_lighthouse(667, 68, true)
+		_hut(990, 37)
+		_lighthouse(1489, 75, false)
+		for x: int in [156, 523, 713, 1140, 1596, 1764]:
+			# Pairs of orange feet and pale beaks make the rookeries legible.
+			for j in 4:
+				var bx := x + j * 11 + _rng.randi_range(-2, 2)
+				var y := HORIZON - _rng.randi_range(13, 20)
+				_stroke(bx, y + 2, 1, 6, _inks[PIER])
+				_stroke(bx + 2, y + 2, 0, 6, _inks[PIER])
+				_disc(bx, y, 5, 3, _inks[CHALK])
+				_box(bx + 3, y - 5, 3, 6, _inks[CHALK])
+				_box(bx + 6, y - 4, 3, 1, _inks[LIGHT])
+	else:
+		for base: Vector3i in [Vector3i(2, 245, 44), Vector3i(395, 192, 53), Vector3i(731, 305, 39),
+				Vector3i(1134, 216, 59), Vector3i(1518, 284, 64), Vector3i(1915, 295, 42)]:
+			_jetty(base.x, base.y, 8)
+			_hangar(base.x + 6, base.y - 12, base.z)
+		for antenna: Vector2i in [Vector2i(180, 98), Vector2i(520, 104), Vector2i(931, 91), Vector2i(1311, 105), Vector2i(1735, 95), Vector2i(2105, 97)]:
+			_dish(antenna.x, HORIZON - antenna.y)
+
+func _mangrove(x: int, height: int) -> void:
+	var y := HORIZON - height
+	var bend := _rng.randi_range(-9, 9)
+	var base := HORIZON - 7
+	for direction: int in [-1, 1]:
+		for j in 3:
+			_stroke(x, base - 9, direction * (5 + j * 4), 11 - j, _inks[SHAFT])
+		_stroke(x, base, direction * (5 + height / 4), 4, _inks[INK])
+	_stroke(x, base, bend, -(base - y), _inks[SHAFT])
+	for i in 6:
+		var spread := _rng.randi_range(-15, 15)
+		var ry := _rng.randi_range(3, 7)
+		var cy := y + _rng.randi_range(-4, 6)
+		var cx := x + bend + spread
+		_disc(cx, cy, 5 + ry, ry, _inks[TREE])
+		_disc(cx + 2, cy - 2, 4 + ry, maxi(2, ry / 2), _inks[LEAF])
+		_box(cx, cy - ry, 3, 1, _inks[GREEN])
+
+func _hangar(x: int, width: int, height: int) -> void:
+	var floor_y := HORIZON - 7
+	var y := floor_y - height
+	for u in width:
+		var crown := roundi(9 * sin(float(u) / width * PI))
+		var shadow := _inks[WALL].lerp(_inks[BLUE], lerpf(0.15, 0.55, float(u) / width))
+		_box(x + u, y - crown, 1, height + crown, shadow)
+		_box(x + u, y - crown, 1, 2, _inks[PIER])
+		if u % 11 == 0: _box(x + u, y - crown + 2, 1, height + crown - 2, _inks[ROCK])
+	_box(x, y + 6, width, 1, _inks[BALCONY])
+	_box(x, floor_y - 3, width, 3, _inks[INK])
+	var door := x + width / 2
+	var span := width / 5
+	_box(door - span, floor_y - height / 2, span * 2, height / 2, _inks[INK])
+	_box(door - span, floor_y - height / 2, span * 2, 2, _inks[GLASS])
+	for dx in range(-span + 5, span - 2, 7):
+		_box(door + dx, floor_y - 7, 4, 2, _inks[LIGHT].lerp(_inks[INK], 0.45))
+	for dx: int in [7, width - 8]:
+		_box(x + dx, floor_y - 22, 2, 2, _inks[PAINT])
+
+func _dish(x: int, y: int) -> void:
+	_stroke(x - 4, HORIZON - 5, 4, y - HORIZON + 5, _inks[INK])
+	_stroke(x + 5, HORIZON - 5, -5, y - HORIZON + 5, _inks[ROCK])
+	for k in range(-25, 25):
+		var h := roundi(float(k * k) / 63.0 + float(k) * 0.45)
+		_box(x + k, y - h, 1, 3, _inks[TRIM] if k % 5 == 0 else _inks[GLASS])
+	_stroke(x, y, 9, -17, _inks[GLASS])
+	_box(x + 7, y - 19, 4, 3, _inks[LIGHT].lerp(_inks[GLASS], 0.35))
+
+func _industrial_shore() -> void:
+	# A working flood barrier: pilot piers, derelict gantries, beacon towers
+	# and wind plants. Distinct equipment on one continuous parallax plate.
+	for pad: Vector3i in [Vector3i(-8,225,0),Vector3i(293,92,1),Vector3i(552,222,0),
+			Vector3i(964,218,1),Vector3i(1290,165,2),Vector3i(1659,228,0),Vector3i(2004,234,2)]:
+		_jetty(pad.x,pad.y,7+2*pad.z)
+		var x := pad.x+20
+		_box(x,HORIZON-12,pad.y-41,7,_inks[INK])
+		_box(x,HORIZON-14,pad.y-41,2,_inks[BALCONY])
+		for rail in range(x+3,x+pad.y-44,9):
+			_box(rail,HORIZON-17,1,5,_inks[GLASS])
+			_box(rail,HORIZON-18,9,1,_inks[GLASS])
+		match pad.z:
+			0:
+				_gantry(x+24,48,62)
+				_gantry(x+101,59,72)
+				_service_block(x+152,35,26)
+			1:
+				_service_block(x,32,25)
+				_tank(x+38,20,34)
+				_tank(x+62,29,39)
+			2:
+				_service_block(x+20,50,29)
+				_gantry(x+74,55,53)
+	_signal_mast(126,75)
+	_signal_mast(629,99)
+	_signal_mast(1843,79)
+	_causeway(1188,264)
+
+func _sector_landmarks() -> void:
+	# Route-specific silhouettes on the near plate, in addition to palette,
+	# sea conditions and hazards. All of these structures are scenic.
+	var x := 228+(_route*73)%229
+	var mast := 57+(_route%7)*6
+	var y := HORIZON-mast
+	_jetty(x-30,119,10)
+	if _route in [7,9,13,15]:
+		for i in 3:
+			_tank(x+i*22,17+i*2,31+(_route+i*7)%24)
+			_box(x+i*22+5,HORIZON-29,7,2,_inks[LAMP])
+	elif _route in [8,10,16,17]:
+		for i in 2:
+			_signal_mast(x+i*69,mast+i*7)
+		_dish(x+35,y+8)
+		_box(x-18,HORIZON-18,119,7,_inks[ROCK])
+	elif _route in [11,14]:
+		for i in 3:
+			var foot := x+i*29
+			_stroke(foot,HORIZON-8,13,-mast+13,_inks[INK])
+			_stroke(foot+2,HORIZON-8,13,-mast+13,_inks[TRIM])
+		_stroke(x-3,y+9,102,19,_inks[WALL])
+		_box(x+84,y+23,14,4,_inks[LAMP])
+	else:
+		_gantry(x,mast,79)
+		_service_block(x+35,38,24)
+
+func _gantry(x: int,h: int,w: int) -> void:
+	var y := HORIZON-h
+	var floor_y := HORIZON-16
+	for anchor: int in [x,x+w]:
+		_box(anchor,y,5,floor_y-y,_inks[INK])
+		_box(anchor+1,y+2,1,floor_y-y-2,_inks[GLASS])
+		_box(anchor-3,floor_y-2,11,3,_inks[PIER])
+	_box(x-17,y,w+29,6,_inks[INK])
+	_box(x-15,y+1,w+24,1,_inks[BALCONY])
+	for k in range(-11,w+5,7):
+		_stroke(x+k,y+5,5,-4,_inks[ROCK])
+	_stroke(x+8,y+7,21,floor_y-y-9,_inks[BALCONY])
+	_stroke(x+w-8,y+7,-21,floor_y-y-9,_inks[BALCONY])
+	var hook := x+w-13
+	_box(hook,y+6,1,18,_inks[GLASS])
+	_box(hook-2,y+22,5,3,_inks[PEACH])
+	_box(x+w+7,y+1,2,1,_inks[LAMP])
+
+func _service_block(x: int,w: int,h: int) -> void:
+	var y := HORIZON-12-h
+	_box(x,y,w,h,_inks[WALL])
+	_box(x,y,w,2,_inks[TRIM])
+	_box(x+w-6,y+2,6,h-2,_inks[INK])
+	for seam in range(x+3,x+w-7,6):
+		_box(seam,y+3,1,h-3,_inks[GLASS])
+		if seam%3==1: _box(seam+1,y+5,3,1,_inks[LIGHT])
+	_box(x+7,y+h-9,w-19,9,_inks[INK])
+	_box(x+9,y+h-9,w-22,1,_inks[PIER])
+	_box(x+4,y-5,w/2,5,_inks[BLUE])
+	_stroke(x+w-10,y,4,-12,_inks[GLASS])
+
+func _tank(x: int,w: int,h: int) -> void:
+	var y := HORIZON-13-h
+	_disc(x+w/2,y+3,w/2,5,_inks[TRIM])
+	_box(x,y+3,w,h-3,_inks[WALL])
+	_box(x+w-5,y+5,5,h-5,_inks[INK])
+	_box(x+1,y+3,w-2,1,_inks[PEACH])
+	for ring in [h/3,2*h/3]:
+		_box(x,y+ring,w,1,_inks[GLASS])
+	for j in range(y+3,y+h-2,3):
+		_box(x+3,j,3,1,_inks[ROCK])
+
+func _signal_mast(x: int,h: int) -> void:
+	var y := HORIZON-h
+	_stroke(x-11,HORIZON-8,8,9-h,_inks[INK])
+	_stroke(x+11,HORIZON-8,-8,9-h,_inks[INK])
+	for j in range(7,h-12,7):
+		var reach := 3+8*j/h
+		_stroke(x-reach,y+j,reach*2,0,_inks[GLASS])
+		_stroke(x-reach,y+j,reach*2,5,_inks[ROCK])
+	_box(x-7,y-2,14,7,_inks[INK])
+	_box(x-5,y,10,2,_inks[LAMP])
+	_box(x-1,y-10,2,8,_inks[BALCONY])
+	_box(x,y-11,2,1,_inks[PAINT])
+
+func _wind_plant(x: int,y: int) -> void:
+	_box(x-1,y,2,HORIZON-y,_inks[GLASS])
+	_box(x-2,y-2,5,4,_inks[FAR])
+	for i in 3:
+		var angle := float(i)*TAU/3.0 + float(x%41)*0.05
+		_stroke(x,y,roundi(cos(angle)*13),roundi(sin(angle)*13),_inks[GLASS])
+
 
 func _jetty(x: int, width: int, height: int) -> void:
 	for offset in range(0, width, 3):
@@ -292,40 +504,6 @@ func _jetty(x: int, width: int, height: int) -> void:
 		_box(x + offset + 1, y - 1, 4, 1, _inks[PIER])
 		_box(x + offset + 3, y + 2, 4, 2, _inks[INK])
 	_box(x + 5, HORIZON, width - 10, 2, _inks[INK])
-
-func _group_palms(x: int, count: int) -> void:
-	for i in count:
-		var dx := x + (i - (count >> 1)) * 9
-		_palm(dx, _rng.randi_range(21, 34), _rng.randi_range(-7, 7))
-	for i in count * 4:
-		var dx := x + _rng.randi_range(-count * 5, count * 5)
-		var h := HORIZON - _rng.randi_range(6, 12)
-		_disc(dx, h - 2, 7, 5, _inks[LEAF])
-		_disc(dx, h, 8, 5, _inks[TREE])
-
-func _palm(x: int, height: int, bend: int) -> void:
-	var y := HORIZON - height
-	for k in range(0, height - 4):
-		var dx := x + roundi(bend * pow(1.0 - float(k) / height, 1.7))
-		_box(dx, y + k, 2 if height < 42 else 3, 1, _inks[SHAFT])
-		_box(dx, y + k, 1, 1, _inks[TREE])
-		if k % 5 == 0:
-			_box(dx - 1, y + k, 2, 1, _inks[INK])
-	# A crown of arching, split fronds. Break up the edges of each leaf.
-	for i in 8:
-		var side := -1 if i % 2 else 1
-		var length := roundi(height * _rng.randf_range(0.36, 0.51) * (0.75 if i < 2 else 1.0))
-		var up := _rng.randf_range(0.9, 1.1) - (i >> 1) * 0.26
-		for k in length:
-			var t := float(k) / length
-			var px := x + bend + k * side
-			var py := y + roundi(length * (-up * t * 1.9 + 1.19 * t * t))
-			var thick := 1 + roundi((0.15 + sin(t * PI)) * height * 0.088)
-			_box(px, py, 1, thick + (k % 3), _inks[TREE])
-			var lit := _inks[GREEN if i < 3 else LEAF]
-			_box(px, py, 1, maxi(1, thick - (k % 3)), lit)
-			if k % 3 == 0:
-				_stroke(px, py + 1, side, thick, _inks[TREE])
 
 func _hut(x: int, w: int) -> void:
 	var y := HORIZON - 19
@@ -371,33 +549,6 @@ func _lighthouse(x: int, height: int, red: bool) -> void:
 		_box(x + 1, top - 14 - k, 6 - k, 1, _inks[PAINT])
 	_box(x, top - 24, 1, 6, _inks[INK])
 	_box(x, top - 24, 4, 2, _inks[PAINT])
-
-func _marina(x: int, count: int) -> void:
-	for k in count:
-		_sail(x + 29 * k + _rng.randi_range(-4, 6), _rng.randi_range(21, 40), 0)
-	for off in range(-22, 29 * count, 10):
-		_box(x + off, HORIZON - 8, 2, 10, _inks[ROCK])
-		_box(x + off, HORIZON - 8, 2, 1, _inks[CHALK])
-	_box(x - 22, HORIZON - 5, count * 29 + 18, 2, _inks[PIER])
-
-func _sail(x: int, height: int, side: int) -> void:
-	var y := HORIZON - 5
-	var w := (height >> 1) - 3
-	_box(x, y - height, 1, height, _inks[ROCK])
-	_box(x - 3, y - height, 4, 2, _inks[PAINT])
-	_box(x - w, y, 2 * w, 2, _inks[CHALK])
-	_box(x - w + 2, y + 2, 2 * w - 5, 2, _inks[BLUE])
-	_box(x - w + 4, y + 4, 2 * w - 8, 1, _inks[ROCK])
-	_box(x - 4, y - 2, 8, 2, _inks[CHALK])
-	_stroke(x, y - height, -w + 2, height, _inks[BALCONY])
-	_stroke(x, y - height, w - 3, height, _inks[BALCONY])
-	if side != 0:
-		for k in range(1, height - 4):
-			var sail_w := roundi(w * float(k) / height)
-			var start := x + 2 if side == 1 else x - sail_w - 1
-			_box(start, y - height + k, sail_w, 1, _inks[CHALK])
-			if k < 6 or (k > 9 and k < 14):
-				_box(start, y - height + k, sail_w, 1, _inks[PAINT])
 
 func _causeway(x: int, length: int) -> void:
 	for offset in length:
@@ -460,10 +611,21 @@ func _draw() -> void:
 		draw_texture(_plates[i], Vector2(-_offset(i), top))
 		if i == 1 and _storm_glow != null:
 			_distant_thunder()
+	if _theme >= 3:
+		if _theme == 3: _gulls()
+		_drift_mist()
+		return
 	for light: Vector2i in LIGHTS:
 		var lx := light.x - _offset(3)
 		var pulse := cos(_time * 2.1 + light.x * 0.001)
 		if lx > -12 and lx < WIDTH + 12 and pulse > 0.83:
 			var length := roundi((pulse - 0.83) * 52.0)
 			draw_rect(Rect2i(lx - length, _waterline + light.y, length * 2 + 1, 1), _inks[LAMP])
-	_gulls()
+	_drift_mist()
+	if _theme == 0: _gulls()
+
+func _drift_mist() -> void:
+	for i in 12:
+		var x := int(fposmod(i*113.0+_time*(6+i%3)-_travel*0.11,790.0))-135
+		var y := _waterline - 6 - i%8
+		draw_rect(Rect2i(x,y,45+i*7,1),Color(_inks[HAZE],0.20+i%4*0.044))
