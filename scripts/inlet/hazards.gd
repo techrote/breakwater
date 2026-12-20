@@ -1,9 +1,20 @@
 extends Node2D
-## A run-local hazard lane. Crossing a marker consumes it even if the boat
-## backs up afterwards. Warnings and effects use simulation ticks, not wall time.
+## Route marks wake bodies, not hit zones. This node owns the run-local actors.
+const Actor := preload("res://scripts/inlet/enemy_actor.gd")
+const Sea := preload("res://scripts/inlet/swell.gd")
 const SHARK := 0
 const GULL := 1
 const BEAM := 2
+const TITLE := ["RAM SHARK", "ACID GULL", "TRACTOR CARRIER"]
+const TINT := [Color("ff776f"), Color("d9ff65"), Color("d89eff")]
+const WARM := [46, 51, 69]
+const COMMITTED := [58, 43, 82]
+const REST := [56, 72, 85]
+const CAP := [200.0, 205.0, 165.0]
+const WAKE_DISTANCE := 280.0
+const MAX_ACTORS := 3
+const MAX_DROPS := 5
+const ENEMY_MASK := 16
 const SCHEDULE := [
 	[], [], [],
 	[[610,SHARK], [1380,GULL], [2170,SHARK], [2740,GULL]],
@@ -22,205 +33,272 @@ const SCHEDULE := [
 	[[680,BEAM], [1540,SHARK], [2440,GULL], [3340,BEAM]],
 	[[730,SHARK], [1530,GULL], [2350,BEAM], [3340,SHARK], [3900,BEAM]],
 ]
-const WARN := 66
-const LIVE := 42
-const LEAD := 165.0
-const WIDTH := [125.0, 100.0, 146.0]
-const TITLE := ["LASER SHARK", "ACID GULLS", "TRACTOR BEAM"]
-const TINT := [Color("ff5b74"), Color("d9ff65"), Color("d89eff")]
-const INK := Color("181831")
-const Sea := preload("res://scripts/inlet/swell.gd")
-
+enum {APPROACH, WINDUP, COMMIT, RECOVER, DISABLED}
 var sea: Sea
 var marks: Array
 var next := 0
 var fired: Array[Vector2i] = []
 var active := -1
-var started := 0
 var clock := 0
-var left := 0.0
-var right := 0.0
+var warn_ticks := 0
+var live_ticks := 0
+var active_phase := APPROACH
 var contacts := 0
-var exposure := 0.0
-var hit := false
-var hp := 0
-var hit_flash := 0
-var warn_ticks := WARN
-var live_ticks := LIVE
-var now := 0
-var wrecks: Array[Vector3] = []
+var swats := 0
+var captures := 0
+var wrecks: Array[int] = []
+var last_loss_source := ""
+var event_kind := -1
+var event_phase := -1
+var _bodies: Dictionary = {}
+var _drops: Array[AcidDrop] = []
+
+class AcidDrop extends RigidBody2D:
+	var born := 0
+	var source := 0
+	func configure(point: Vector2, flow: float, tick: int, id: int) -> void:
+		position=point
+		linear_velocity=Vector2(flow,35)
+		gravity_scale=0.7
+		mass=0.20
+		continuous_cd=RigidBody2D.CCD_MODE_CAST_SHAPE
+		collision_layer=32
+		collision_mask=1
+		contact_monitor=true
+		max_contacts_reported=4
+		var shape:=CircleShape2D.new()
+		shape.radius=4.0
+		var node:=CollisionShape2D.new()
+		node.shape=shape
+		add_child(node)
+		born=tick
+		source=id
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO,5.5,Color("252633"))
+		draw_circle(Vector2.ZERO,3.8,Color("e4ff65"))
+		draw_circle(Vector2(-1,-2),1.4,Color("ffffce"))
 
 func setup(ocean: Sea) -> void:
-	sea = ocean
-	marks = SCHEDULE[sea.route]
-	z_index = 7
+	sea=ocean
+	marks=SCHEDULE[sea.route]
+	z_index=7
 
-# Practice starts at a chart marker without retroactively firing old encounters.
 func prime_before(x: float) -> void:
-	while next < marks.size() and float(marks[next][0]) < x:
-		next += 1
+	while next<marks.size() and float(marks[next][0])<x: next+=1
 
-static func risk(speed: float, held: bool) -> float:
-	return smoothstep(78.0, 153.0, absf(speed)) * (0.31 if held else 1.0)
-
-func advance(x: float, tick: int) -> String:
-	now = tick
-	hit_flash = maxi(0,hit_flash-1)
-	var warning := ""
-	while next < marks.size() and x >= float(marks[next][0]):
-		fired.append(Vector2i(next,tick))
-		active = int(marks[next][1])
-		warn_ticks = WARN
-		live_ticks = LIVE
-		if sea.route >= 5:
-			# Shoal hazards pulse briefly; beam fields take longer to charge
-			# and hold on station. The final sector gives less grace time.
-			warn_ticks = int([69,75,85][active]) - (9 if sea.route>=12 else 0)
-			live_ticks = int([38,29,51][active])
-		started = tick
-		left = float(marks[next][0])+LEAD
-		right = left + float(WIDTH[active])
-		next += 1
-		hit = false
-		hp = 1 if active == GULL else 2
-		warning = TITLE[active] + " - EASE / BRACE"
-	clock = tick - started
-	if clock >= warn_ticks + live_ticks:
-		active = -1
-	queue_redraw()
-	return warning
+func phase_label() -> String:
+	return ["TRACKING","WINDUP","COMMITTED","RECOVERING","DISABLED"][active_phase]
 
 func care_throttle(x: float) -> float:
-	return 0.26 if active >= 0 and x < right else 0.70
+	for row: Dictionary in _bodies.values():
+		var unit: Actor=row.body
+		if unit.kind!=GULL and unit.phase in [WINDUP,COMMIT] and unit.position.x>x-20.0 and unit.position.x<x+205.0:
+			return 0.38
+	return 0.70
 
-func affects(pos: Vector2) -> bool:
-	if active < 0 or clock < warn_ticks or pos.x < left or pos.x >= right:
-		return false
-	var height := sea.height(pos.x)
-	if active == SHARK:
-		return pos.y >= height-24.0
-	if active == GULL:
-		return pos.y >= height-77.0 and pos.y <= height+22.0
-	return pos.y >= height-130.0 and pos.y <= height+20.0
+func _place(index: int, tick: int) -> void:
+	var slot: Array=marks[index]
+	var x: float=float(slot[0])+float([70,90,122][int(slot[1])])
+	var kind: int=int(slot[1])
+	var y:=sea.height(x)+float([12,-78,-112][kind])
+	var unit:=Actor.new()
+	unit.setup_actor(kind,index,Vector2(x,y))
+	add_child(unit)
+	_bodies[index]={"body":unit,"home":Vector2(x,y),"phase_tick":tick,"aim":Vector2.ZERO,"impact":false,"payload":false,
+		"beam":false,"gone":false,"max_x":x,"deleted_at":-1,"born":tick}
+	fired.append(Vector2i(index,tick))
 
-func step(b: RigidBody2D, crew: Node, tick: int, brace: bool) -> String:
-	var warning := advance(b.position.x,tick)
-	if not affects(b.position):
-		return warning
-	var load := risk(b.linear_velocity.x,brace)
-	if load <= 0.0:
-		return warning
-	if not hit:
-		hit = true
-		contacts += 1
-		crew.impact(0.34 + load * [0.98,0.82,0.91][active])
-	exposure += load
-	var profile := sin(PI * clampf(float(clock-warn_ticks+1)/live_ticks,0.0,1.0))
-	match active:
-		SHARK:
-			b.apply_central_force(b.mass * Vector2(-92.0,-54.0) * load * profile)
-			b.apply_torque(-b.inertia * load * 0.9 * profile)
-		GULL:
-			b.apply_central_force(b.mass * Vector2(-78.0,26.0) * load * profile)
-		BEAM:
-			b.apply_central_force(b.mass * Vector2(-32.0,-190.0) * load * profile)
-			b.apply_torque(b.inertia * load * 1.9 * profile)
-	return warning
+func _phase(row: Dictionary, mode: int, tick: int) -> void:
+	var unit: Actor=row.body
+	unit.phase=mode
+	row.phase_tick=tick
+	if mode in [WINDUP,COMMIT]:
+		event_phase=mode
+		event_kind=unit.kind
 
-func _emitter_center() -> Vector2:
-	var mid := (left+right)*0.5
-	var y := sea.height(mid)
-	match active:
-		SHARK:
-			return Vector2(lerpf(left-30.0,right+12.0,clampf(float(clock)/(warn_ticks+live_ticks),0,1))+7,y-5)
-		GULL:
-			return Vector2(mid,y-77)
-		BEAM:
-			return Vector2(mid,y-108)
-	return Vector2.INF
+func _lose(crew: Node, amount: float, reason: String) -> void:
+	var n: int=crew.aboard()
+	crew.impact(amount)
+	if crew.aboard()<n:
+		last_loss_source=reason
 
-func targets() -> Array:
-	if active<0 or hp<=0: return []
-	var center := _emitter_center()
-	return [{"id": next-1, "rect": Rect2(center-Vector2(13,8),Vector2(26,16))}]
-
-func damage(id: int, point: Vector2) -> bool:
-	if active<0 or id!=next-1 or hp<=0: return false
-	hp -= 1
-	hit_flash = 9
-	if hp>0: return false
-	wrecks.append(Vector3(point.x,point.y,now))
-	active = -1
-	queue_redraw()
+func _disable(id: int, tick: int) -> bool:
+	if not _bodies.has(id): return false
+	var row: Dictionary=_bodies[id]
+	if row.deleted_at>=0: return false
+	var unit: Actor=row.body
+	row.beam=false
+	row.deleted_at=tick
+	unit.disable_body()
+	wrecks.append(id)
 	return true
 
-func _wrecks() -> void:
-	for wreck in wrecks:
-		var t := float(now)-wreck.z
-		if t>240: continue
-		for i in 5:
-			var dx := float(i-2)*(5.0+t*0.16)
-			var x := wreck.x+dx+t*0.16
-			var y := minf(sea.height(x)+t*0.035,wreck.y+t*t*0.012+float(i)*2.2)
-			_area(x,y,3+i%3,2,INK.lerp(Color("ad6b45"),maxf(0.0,1.0-t/180.0)))
+var _last_tick := 0
 
-func _area(x: float,y: float,w: float,h: float,c: Color) -> void:
-	draw_rect(Rect2(roundf(x), roundf(y), w, h),c)
+func damage(id: int, _point: Vector2) -> bool:
+	if not _bodies.has(id): return false
+	var row: Dictionary=_bodies[id]
+	if row.deleted_at>=0: return false
+	var unit: Actor=row.body
+	unit.health-=1
+	return unit.health<=0 and _disable(id,_last_tick)
 
-func _bird(x: float,y: float,bob: float,c: Color) -> void:
-	draw_polyline(PackedVector2Array([Vector2(x-15,y+bob),Vector2(x-7,y-5),Vector2(x,y),Vector2(x+7,y-5),Vector2(x+15,y+bob)]),INK,4.0)
-	draw_polyline(PackedVector2Array([Vector2(x-15,y+bob),Vector2(x-7,y-5),Vector2(x,y),Vector2(x+7,y-5),Vector2(x+15,y+bob)]),c,2.0)
-	_area(x+3,y,4,2,Color("ffcb6a"))
+func targets() -> Array:
+	var list: Array=[]
+	for id: int in _bodies:
+		var row: Dictionary=_bodies[id]
+		var unit: Actor=row.body
+		if row.deleted_at>=0: continue
+		list.append({"id":id,"body":unit,"rect":Rect2(unit.global_position-Vector2(11,8),Vector2(22,16))})
+	list.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.body.global_position.x<b.body.global_position.x)
+	return list
+
+func _spawn_drop(unit: Actor, tick: int) -> void:
+	if _drops.size()>=MAX_DROPS: return
+	var drop:=AcidDrop.new()
+	drop.configure(unit.position+Vector2(0,8),unit.linear_velocity.x*0.50,tick,unit.entity_id)
+	add_child(drop)
+	_drops.append(drop)
+
+func _sight(unit: Actor, b: RigidBody2D, socket: Vector2) -> bool:
+	var space:=get_world_2d().direct_space_state
+	var from:=unit.global_position+Vector2(0,8)
+	var to:=socket+Vector2(0,8)
+	var ray:=PhysicsRayQueryParameters2D.create(from,to,1, [unit.get_rid()])
+	var hit:=space.intersect_ray(ray)
+	return not hit.is_empty() and hit.collider==b
+
+func _boat_bow(b: RigidBody2D) -> Vector2:
+	return b.global_position+Vector2(48.0*float(b.get("beam")),-8).rotated(b.rotation)
+
+func _contact(unit: Actor, b: RigidBody2D, crew: Node, row: Dictionary, tick: int, brace: bool) -> void:
+	if row.impact or not unit.get_colliding_bodies().has(b): return
+	row.impact=true
+	contacts+=1
+	var nose:=_boat_bow(b)
+	# A swat is an actual collider contact ahead of the hull, not a field occupancy.
+	if unit.kind==GULL and unit.global_position.distance_to(nose)<36.0 and b.linear_velocity.y<22.0:
+		swats+=1
+		_disable(unit.entity_id,tick)
+		return
+	var closing: float=(b.linear_velocity-unit.linear_velocity).length()
+	if unit.kind!=GULL and closing>64:
+		_lose(crew,(0.30+clampf((closing-64.0)/164.0,0.0,0.85))*(0.39 if brace else 1.0),TITLE[unit.kind])
+
+func _drive(row: Dictionary, b: RigidBody2D, crew: Node, tick: int, brace: bool) -> void:
+	var unit: Actor=row.body
+	if row.deleted_at>=0:
+		if tick-int(row.deleted_at)>105: row.gone=true
+		return
+	var kind:=unit.kind
+	var home: Vector2=row.home
+	if tick-int(row.born)>640 or b.position.x>home.x+340.0:
+		row.gone=true
+		return
+	_contact(unit,b,crew,row,tick,brace)
+	if row.deleted_at>=0: return
+	var age:=tick-int(row.phase_tick)
+	var offset: Vector2=b.position-unit.position
+	match unit.phase:
+		APPROACH:
+			var lead:=clampf(b.position.x+100.0+maxf(b.linear_velocity.x,0)*0.22,home.x-88.0,home.x+72.0)
+			var y:=sea.height(lead)+float([12,-74,-105][kind])
+			unit.steer(Vector2(lead,y),CAP[kind]*0.63)
+			if absf(offset.x)<float([195,163,156][kind]) and offset.length()<245.0:
+				row.aim=b.position+Vector2(clampf(b.linear_velocity.x*0.40,-35.0,84.0),0)
+				_phase(row,WINDUP,tick)
+		WINDUP:
+			unit.phase_ratio=clampf(float(age)/WARM[kind],0,1)
+			var anchor:=home.lerp(row.aim,0.48)
+			anchor.y=sea.height(anchor.x)+float([9,-74,-105][kind])
+			unit.steer(anchor,CAP[kind]*0.63)
+			if age>=WARM[kind]: _phase(row,COMMIT,tick)
+		COMMIT:
+			unit.phase_ratio=clampf(float(age)/COMMITTED[kind],0,1)
+			var goal: Vector2=row.aim
+			match kind:
+				SHARK:
+					goal.x-=38.0
+					goal.y=sea.height(goal.x)-4.0
+					unit.steer(goal,200.0)
+				GULL:
+					goal.y=sea.height(goal.x)-22.0
+					unit.steer(goal,205.0)
+					if not row.payload and age>=11 and absf(unit.position.x-goal.x)<61.0:
+						row.payload=true
+						_spawn_drop(unit,tick)
+				BEAM:
+					goal.y=sea.height(goal.x)-99
+					unit.steer(goal,145.0)
+					var socket:=b.global_position+Vector2(-18,-4).rotated(b.rotation)
+					var delta:=unit.global_position-socket
+					var ray_clear:=delta.length()<156.0 and absf(delta.x)<74.0 and delta.y< -19.0 and _sight(unit,b,socket)
+					if ray_clear:
+						if not row.beam:
+							row.beam=true
+							contacts+=1
+							captures+=1
+						var force:=delta.normalized()*minf(166.0,maxf(0.0,delta.length()-32.0)*2.9)
+						b.apply_force(force*b.mass*(0.68 if brace else 1.0),socket-b.global_position)
+						unit.apply_central_force(-force*minf(b.mass,unit.mass)*0.52)
+					elif row.beam:
+						row.beam=false
+						_phase(row,RECOVER,tick)
+			if unit.phase==COMMIT and age>=COMMITTED[kind]:
+				row.beam=false
+				_phase(row,RECOVER,tick)
+		RECOVER:
+			unit.phase_ratio=clampf(float(age)/REST[kind],0,1)
+			var retreat:=home+Vector2(106,float([30,-50,-21][kind]))
+			unit.steer(retreat,CAP[kind]*0.63)
+			if age>=REST[kind]: row.gone=true
+
+func step(b: RigidBody2D, crew: Node, tick: int, brace: bool) -> String:
+	_last_tick=tick
+	last_loss_source=""
+	event_phase=-1
+	event_kind=-1
+	if _bodies.size()<MAX_ACTORS and next<marks.size() and b.position.x>=float(marks[next][0])-WAKE_DISTANCE:
+		_place(next,tick)
+		next+=1
+	var near:=INF
+	active=-1
+	for id: int in _bodies.keys():
+		var row: Dictionary=_bodies[id]
+		var unit: Actor=row.body
+		_drive(row,b,crew,tick,brace)
+		if row.gone:
+			unit.queue_free()
+			_bodies.erase(id)
+		elif row.deleted_at<0 and absf(unit.position.x-b.position.x)<near:
+			near=absf(unit.position.x-b.position.x)
+			active=unit.kind
+			active_phase=unit.phase
+			clock=tick-int(row.phase_tick)
+			warn_ticks=WARM[unit.kind]
+			live_ticks=COMMITTED[unit.kind]
+	for i: int in range(_drops.size()-1,-1,-1):
+		var drop:=_drops[i]
+		var touching:=drop.get_colliding_bodies().has(b)
+		if touching or tick-drop.born>=100 or drop.position.y>sea.height(drop.position.x)+19:
+			if touching:
+				contacts+=1
+				_lose(crew,0.92*(0.36 if brace else 1.0),"ACID DROP")
+			drop.queue_free()
+			_drops.remove_at(i)
+	queue_redraw()
+	if event_phase==WINDUP: return TITLE[event_kind]+" / WINDUP"
+	return ""
 
 func _draw() -> void:
-	_wrecks()
-	if active < 0:
-		return
-	var mid := (left+right)*0.5
-	var y := sea.height(mid)
-	var color: Color = TINT[active]
-	var firing := clock >= warn_ticks
-	# Both edges are marked. Slow outside the bracket; the timer is visible.
-	for edge: float in [left,right]:
-		_area(edge-1,y-40,3,45,INK)
-		_area(edge,y-39,1,40,color)
-		_area(edge-4,y-40,9,2,color)
-	for x in range(int(left),int(right),8):
-		_area(x,y+7,4,2,Color(color,0.75))
-	_area(mid-21,y-49,42,7,INK)
-	var fraction := 1.0 - float(clock)/warn_ticks if not firing else 1.0-float(clock-warn_ticks)/live_ticks
-	_area(mid-19,y-47,38*clampf(fraction,0.0,1.0),3,color)
-	var lumin := Color("fff6dc")
-	match active:
-		SHARK:
-			var fin := Vector2(lerpf(left-30.0,right+12.0,clampf(float(clock)/(warn_ticks+live_ticks),0,1)),y+2)
-			draw_colored_polygon(PackedVector2Array([fin+Vector2(-27,3),fin+Vector2(-9,-5),fin+Vector2(4,-18),fin+Vector2(11,-6),fin+Vector2(25,2),fin+Vector2(12,9),fin+Vector2(-9,10)]),INK)
-			_area(fin.x+12,fin.y-2,4,2,color)
-			_area(left,y-13,right-left,3 if firing else 1,Color(color,0.95 if firing else 0.42))
-			if firing: _area(left,y-12,right-left,1,lumin)
-		GULL:
-			for i in 3:
-				var x := mid+float(i-1)*28.0
-				_bird(x,y-79.0-float(i%2)*12, sin(float(clock+i*9)*0.23)*8,color)
-				if firing:
-					var phase := fposmod(float(clock-warn_ticks+i*7),19.0)/19.0
-					_area(x-1,lerpf(y-76,y,phase),3,6,color)
-					_area(x-8,y-3,16,3,Color(color,0.72))
-		BEAM:
-			var top := y-104.0
-			draw_colored_polygon(PackedVector2Array([Vector2(mid-14,top),Vector2(mid+14,top),Vector2(right,y),Vector2(left,y)]),Color(color,0.30 if firing else 0.09))
-			draw_line(Vector2(mid-14,top),Vector2(left,y),color,1)
-			draw_line(Vector2(mid+14,top),Vector2(right,y),color,1)
-			draw_colored_polygon(PackedVector2Array([Vector2(mid-27,top-2),Vector2(mid-12,top-13),Vector2(mid+10,top-13),Vector2(mid+26,top-2),Vector2(mid+15,top+4),Vector2(mid-16,top+4)]),INK)
-			_area(mid-11,top-12,19,5,color)
-			for i in 4:
-				_area(mid-19+i*11,top-1,5,2,lumin)
-			if firing:
-				for i in 5:
-					var level := fposmod(float(i*17+(clock-warn_ticks)*4),84.0)
-					var width := lerpf(14.0,(right-left)*0.45,level/84.0)
-					_area(mid-width,top+level,width*2,1,Color(color,0.66))
-	var mark := _emitter_center()
-	_area(mark.x-4,mark.y-2,8,5,INK)
-	_area(mark.x-3,mark.y-1,6,2,lumin if hit_flash>0 else color)
-	if hp>1: _area(mark.x-1,mark.y+2,2,1,lumin)
+	if sea==null: return
+	for row: Dictionary in _bodies.values():
+		var unit: Actor=row.body
+		if unit.kind!=BEAM or unit.phase not in [WINDUP,COMMIT]: continue
+		var source:=to_local(unit.global_position)+Vector2(0,7)
+		var hull: Node=get_parent().get("hull")
+		if not is_instance_valid(hull): continue
+		var dest:=to_local(hull.global_position+Vector2(-18,-4).rotated(hull.rotation)) if row.beam else to_local(row.aim)
+		var alpha:=0.76 if row.beam else 0.16+unit.phase_ratio*0.13
+		draw_line(source,dest,Color(TINT[BEAM],alpha),5.0 if row.beam else 1.0,true)
+		if row.beam: draw_line(source,dest,Color("ffeaff"),1.2,true)

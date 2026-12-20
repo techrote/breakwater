@@ -18,9 +18,10 @@ if ($Verify) {
         Write-Host "Test files in $profileRoot"
         Invoke-BreakwaterCheck @("--import")
         Invoke-BreakwaterCheck @("--quit-after","30")
-        foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","courses") {
+        foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","test_enemy_actors","test_rescue_trim","courses") {
             $options = @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/$test.gd")
             if ($test -in "test_ui","test_ordnance","test_practice") { $options += @("--","--mute") }
+            if ($test -eq "drive") { $options += @("--","--classic-helm") }
             Invoke-BreakwaterCheck $options
         }
         $reference = @(Get-ChildItem "$root/evidence/helm3/*.csv")

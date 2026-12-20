@@ -40,6 +40,7 @@ func prepare(route: int, craft: int, practice_start := 0) -> void:
 	sea.update(0.0,spawn)
 	hull = Hull.new()
 	hull.setup(craft)
+	hull.helm.rescue_pitch_curve = craft == 2 and not ("--classic-helm" in OS.get_cmdline_user_args())
 	hull.position = Vector2(spawn,(sea.height(spawn) if practice_start>0 else Sea.LEVEL)-3.0)
 	add_child(hull)
 	crew = Crew.new()
@@ -89,9 +90,9 @@ func step(gas: float, trim: float, brace: bool, moving_action := false) -> void:
 	var hazard_notice := ""
 	if hazards != null:
 		before = crew.aboard()
-		var kind := hazards.active
 		hazard_notice = hazards.step(b,crew,tick,brace)
-		if kind >= 0: _loss_if_changed(before,Hazards.TITLE[kind])
+		if not hazards.last_loss_source.is_empty():
+			_loss_if_changed(before,hazards.last_loss_source)
 	var deg := absf(wrapf(rad_to_deg(b.rotation),-180.0,180.0))
 	peak = maxf(peak,deg)
 	fastest = maxf(fastest,b.linear_velocity.x)
@@ -121,7 +122,7 @@ func step(gas: float, trim: float, brace: bool, moving_action := false) -> void:
 		split += 1
 		split_ticks.append(tick)
 		if toast_time<=0.0: say(["OUTER BAR","HALFWAY","LAST SET"][split-1],0.85)
-	if not hazard_notice.is_empty(): say(hazard_notice,hazards.warn_ticks/60.0)
+	if not hazard_notice.is_empty() and crew.aboard()==before: say(hazard_notice,0.85)
 	if _over > 1.2 or b.position.y > 420:
 		_finish("CAPSIZED")
 	elif b.position.x >= sea.finish and deg < 65.0 and b.wet > 0.08:

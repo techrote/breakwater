@@ -71,8 +71,15 @@ func step(origin: Vector2, aim_world: Vector2, firing: bool, targets: Array, on_
 		for target: Dictionary in targets:
 			var id: int = target["id"]
 			if destroyed.has(id): continue
-			var bounds: Rect2 = target["rect"]
-			var hit := _sweep(p.previous, p.position, bounds)
+			var hit := Vector2.INF
+			if is_instance_valid(target.get("body")):
+				var ray:=PhysicsRayQueryParameters2D.create(p.previous,p.position,16)
+				ray.hit_from_inside=true
+				var collision:=get_world_2d().direct_space_state.intersect_ray(ray)
+				if not collision.is_empty() and collision.collider==target.body: hit=collision.position
+			else:
+				# Standalone pure ordnance geometry fixture only; production targets carry bodies.
+				hit=_sweep(p.previous,p.position,target.rect)
 			if hit == Vector2.INF: continue
 			var d := p.previous.distance_squared_to(hit)
 			if d >= closest: continue

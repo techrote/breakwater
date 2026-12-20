@@ -32,7 +32,7 @@ func _begin() -> void:
 	await _capture("dock51-dock")
 	game._key(KEY_4)
 	game._key(KEY_TAB)
-	game._key(KEY_F)
+	game._key(KEY_G)
 	set_meta("run",true)
 
 func _capture(name: String) -> void:
@@ -53,8 +53,8 @@ func _process(_dt: float) -> bool:
 	if craft.done.is_empty() and hz.active >= 0:
 		var id: String = ["shark","gulls","beam"][hz.active]
 		var key := ""
-		if hz.clock >= hz.WARN+8: key = id+"-live"
-		elif hz.clock >= 22 and hz.clock < hz.WARN: key = id+"-warning"
+		if hz.active_phase==2 and hz.clock>=7: key = id+"-live"
+		elif hz.active_phase==1 and hz.clock>=11: key = id+"-warning"
 		if not key.is_empty() and not saved.has(key): _snap(key)
 	elif craft.done != "" and game._finish_wait <= 0.0:
 		_done()
@@ -72,11 +72,11 @@ func _done() -> void:
 	if route==3:
 		game._key(KEY_TAB)
 		game._key(KEY_5)
-		game._key(KEY_F)
+		game._key(KEY_G)
 		route = 4
 		pending = false
 	else:
-		var required := ["last-signal-dock","field-guide","fowl-dock","dock51-dock","shark-warning","shark-live","gulls-warning","gulls-live","beam-warning","beam-live","fowl-capsized"]
+		var required := ["last-signal-dock","field-guide","fowl-dock","dock51-dock","shark-warning","shark-live","gulls-warning","gulls-live","beam-warning","beam-live",key]
 		var ok := true
 		for capture: String in required:
 			if not saved.get(capture,false):

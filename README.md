@@ -28,7 +28,7 @@ The dock has 18 courses in three sectors, three hulls and four helm modes. Watch
 | Close camera / water effects / mute | C / V / M |
 | Pause / retry / return to dock | P / R / Esc |
 
-**Fowl Play** has laser sharks and acid gulls; **Dock 51** has tractor beams. A first crossing sets off a warning before the strip activates. Ease off to let it clear, brace through it, or shoot the glowing emitter to disable it for the attempt. Some later routes combine all three hazards; you never have to shoot to finish. Watch the capacitor and leave time to cool between bursts. The result card identifies the first restraint loss when one was recorded.
+**Fowl Play** has ramming sharks and diving gulls; **Dock 51** has physical tractor carriers. A route marker wakes the opponent. Its body, actual contact and line of sight decide what happens, not a timed strip. Read the windup, give the body room, or use a pulse on the actor itself. A genuine rising bow contact can swat a diving gull. Try Rescue Runner for the new near-vertical pitch limit; shallow and ordinary angles still steer normally. Rockets are the next prototype, not in this build. Read the [Rapier-first roadmap and hourly handoff](docs/rapier-roadmap-and-hourly-handoff.md).
 
 Clear all 18 channels, then chase three medals per course: reach home, keep both crew strapped in, and beat par. Active simulation time drives scoring. Best times require a solo run with both crew held. Older unverified bests stay on disk but are no longer ranked. New solo bests add checkpoint split comparisons. Camera, sound and water settings are remembered separately from route records. At results, Enter retries, Tab returns to the dock, and N selects the next uncleared course after a finish.
 

@@ -37,7 +37,7 @@ func setup(id: int) -> void:
 	linear_damp = 0.018
 	can_sleep = false
 	collision_layer = 1
-	collision_mask = 2 | 4 | 8
+	collision_mask = 2 | 4 | 8 | 16 | 32
 	var solid := CollisionPolygon2D.new()
 	solid.build_mode = CollisionPolygon2D.BUILD_SOLIDS
 	var verts := PackedVector2Array()

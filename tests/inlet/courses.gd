@@ -9,7 +9,6 @@ var careful_only := false
 var cases: Array[Vector3i] = []
 var stage: Run
 var trial: Vector3i
-var peak_exposure: Dictionary = {}
 
 func check(ok: bool, why: String) -> void:
 	if not ok:
@@ -37,33 +36,13 @@ func _initialize() -> void:
 	_next.call_deferred()
 
 func _check_lane(route: int) -> void:
-	var s := Sea.new(route)
-	var lane := Hazard.new()
-	lane.setup(s)
-	var now := 0
-	var last_x := Run.START
-	for marker: Array in lane.marks:
-		var x := float(marker[0])
-		check(x>last_x+300 and x+300<s.finish,"marker ordering or finish clearance")
-		last_x = x
-		now += 120
-		check(lane.advance(x-1.0,now).is_empty(),"no early trigger")
-		check(not lane.advance(x,now+1).is_empty(),"warning on first crossing")
-		check(lane.active==int(marker[1]),"expected hazard type")
-		var at := Vector2(lane.left+8.0,s.height(lane.left+8.0))
-		check(not lane.affects(at),"telegraph is harmless")
-		lane.advance(x-20.0,now+2)
-		check(lane.advance(x+3.0,now+3).is_empty(),"backtracking cannot retrigger")
-		lane.advance(x+10,now+1+lane.warn_ticks)
-		check(lane.affects(at),"active hazard in strip")
-		check(not lane.affects(Vector2(lane.left-1,at.y)) and not lane.affects(Vector2(lane.right,at.y)),"unobstructed safe sides")
-		if lane.active==Hazard.SHARK:
-			check(not lane.affects(at-Vector2(0,30)),"jump lane above laser")
-		lane.advance(x+10,now+1+lane.warn_ticks+lane.live_ticks)
-		check(not lane.affects(at),"safe after sweep")
-	check(lane.fired.size()==lane.marks.size(),"each course marker fires once")
-	check(Hazard.risk(65,false)==0 and Hazard.risk(160,true)<Hazard.risk(160,false),"slowing and bracing lower severity")
-	lane.free()
+	var s:=Sea.new(route)
+	var last_x:=Run.START
+	for marker: Array in Hazard.SCHEDULE[route]:
+		var x:=float(marker[0])
+		check(x>last_x+300 and x+300<s.finish,"actor spawn ordering or finish clearance")
+		check(int(marker[1]) in [Hazard.SHARK,Hazard.GULL,Hazard.BEAM],"registered native enemy kind")
+		last_x=x
 
 func _next() -> void:
 	if cases.is_empty():
@@ -87,21 +66,15 @@ func _physics_process(_dt: float) -> bool:
 	if stage.done.is_empty(): return false
 	var marker_count: int = lane.fired.size() if lane!=null else 0
 	var contacts: int = lane.contacts if lane!=null else 0
-	var exposure: float = lane.exposure if lane!=null else 0.0
+	var swats: int = lane.swats if lane!=null else 0
 	print("COURSE ",trial," ",stage.done," ticks ",stage.tick," held ",stage.crew.aboard(),
 		" stars ",stage.stars," markers ",marker_count," contacts ",contacts,
-		" exposure ",snappedf(exposure,0.01)," speed ",stage.fastest," x ",b.position.x)
+		" swats ",swats," speed ",stage.fastest," x ",b.position.x)
 	if trial.y == 0:
 		if care:
 			check(stage.done=="HOME" and stage.crew.aboard()==2,"careful Inlet Runner can finish with both on course %d"%trial.x)
 			check(marker_count==Hazard.SCHEDULE[trial.x].size(),"safe line visits every marker")
-			if not careful_only and trial.x in [3,4]:
-				check(exposure < float(peak_exposure.get(trial.x,0.0)),"safe line reduces exposure")
 			check(stage.stars>=2,"clean finish unlocks cleanliness star")
-		else:
-			peak_exposure[trial.x] = exposure
-			if trial.x in [3,4]:
-				check(contacts>0,"ordinary high-speed workload hits hazards")
 	stage.queue_free()
 	stage = null
 	_next.call_deferred()

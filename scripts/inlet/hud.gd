@@ -230,9 +230,9 @@ func _draw() -> void:
 		_bar(270,41,roundi(89*heat),4,thermal)
 		_bar(337,40,1,6,PAPER)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
-	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.clock < r.hazards.warn_ticks
+	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:
-		notice = Hazard.TITLE[r.hazards.active]+" / EASE OR BRACE"
+		notice = Hazard.TITLE[r.hazards.active]+" / WINDUP"
 	if not show_results and r.hazards != null and r.hazards.active >= 0:
 		var hazard_id: int = r.hazards.active
 		var window: int = r.hazards.warn_ticks if warning else r.hazards.warn_ticks+r.hazards.live_ticks

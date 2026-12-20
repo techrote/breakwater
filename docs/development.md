@@ -1,5 +1,7 @@
 # Development handoff · 20 December 2026
 
+> This records the original tour. Its timed-strip description is historical; consult [Rapier-first handoff](rapier-roadmap-and-hourly-handoff.md) for the successor implementation.
+
 ## What to keep
 
 The joke works when players can see the bad decision coming and still choose to floor it. Give them enough pitch control to time the landing in side view. Leave real capsizes, loose passengers bouncing on deck and the occasional lucky recovery possible. The original visual reference was rough inlet boating, especially a high bow followed by a sheet of white water across the passengers. No reference footage is required or bundled. The current artwork depicts an original industrial flood zone: oxidized utility craft and floodworks, cold signal lighting and restrained hazard colors.

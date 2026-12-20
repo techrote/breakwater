@@ -230,7 +230,7 @@ func _end() -> void:
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
 		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
-		"shots":pulse.shot_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,
+		"shots":pulse.shot_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
 	var save := false
@@ -413,14 +413,13 @@ func _physics_process(delta: float) -> void:
 	var mouse_fire := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var key_fire := Input.is_action_pressed("pulse_fire")
 	var trigger := not menu and pilot=="" and (key_fire or mouse_fire)
-	var prior_marker: int = run.hazards.next if run.hazards!=null else 0
 	run.step(gas,steer,brace,trigger)
 	if not menu and run.launched:
 		_pulse_step(trigger, key_fire and not mouse_fire)
 	if not menu:
-		if run.hazards!=null and run.hazards.next>prior_marker and run.hazards.active>=0:
-			sound.cue(["shark_alert","gull_alert","beam_alert"][run.hazards.active],0.83)
-		elif run.hazards!=null and run.hazards.active>=0 and run.hazards.clock==run.hazards.warn_ticks:
+		if run.hazards!=null and run.hazards.event_phase==1 and run.hazards.event_kind>=0:
+			sound.cue(["shark_alert","gull_alert","beam_alert"][run.hazards.event_kind],0.83)
+		elif run.hazards!=null and run.hazards.event_phase==2:
 			sound.cue("field_live",0.66)
 		if n>run.crew.aboard(): sound.cue("overboard")
 		if old_gate!=run.split:
