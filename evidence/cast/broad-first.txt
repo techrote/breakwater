@@ -1,0 +1,13 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.stable.official, safeguards balanced)
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+PHYSICS ENGINE 2D: Rapier2D v0.35.2
+0 0 ticks 2200 x 359.4 v 434.13 omega 77.95 idle_w 0.41 idle_err 0.04 peak_run 0.28 stretch 0.00 shocks 11 top 2.27 aboard 0 splash 2 first_loss 428
+0 1 ticks 2200 x -135.4 v 498.76 omega 144.76 idle_w 0.42 idle_err 0.05 peak_run 0.34 stretch 0.00 shocks 13 top 2.21 aboard 0 splash 2 first_loss 416
+0 2 ticks 2200 x -3816.9 v 421.78 omega 64.26 idle_w 0.40 idle_err 0.04 peak_run 0.39 stretch 0.00 shocks 5 top 2.03 aboard 0 splash 2 first_loss 399
+1 0 ticks 2200 x -590.8 v 2477.35 omega 561.98 idle_w 0.43 idle_err 0.03 peak_run 0.23 stretch 0.00 shocks 11 top 2.07 aboard 0 splash 2 first_loss 386
+1 1 ticks 2200 x -4315.1 v 352.39 omega 46.46 idle_w 0.42 idle_err 0.03 peak_run 0.57 stretch 0.00 shocks 3 top 2.42 aboard 0 splash 2 first_loss 451
+1 2 ticks 2200 x -2637.4 v 658.43 omega 144.52 idle_w 0.42 idle_err 0.03 peak_run 0.35 stretch 0.00 shocks 10 top 2.68 aboard 0 splash 2 first_loss 361
+2 0 ticks 2200 x -3376.7 v 452.62 omega 46.69 idle_w 1.24 idle_err 0.08 peak_run 0.27 stretch 0.00 shocks 5 top 1.99 aboard 0 splash 2 first_loss 410
+2 1 ticks 2200 x -3834.0 v 413.21 omega 94.84 idle_w 1.44 idle_err 0.10 peak_run 0.60 stretch 0.00 shocks 5 top 2.04 aboard 0 splash 2 first_loss 395
+2 2 ticks 2200 x -3002.5 v 411.00 omega 47.45 idle_w 1.20 idle_err 0.08 peak_run 0.44 stretch 0.00 shocks 10 top 2.38 aboard 0 splash 2 first_loss 374

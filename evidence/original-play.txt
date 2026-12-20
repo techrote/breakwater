@@ -1,0 +1,6 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 581.80 - Compatibility - Using Device: NVIDIA - NVIDIA TITAN RTX
+
+PHYSICS ENGINE 2D: Rapier2D v0.35.2
+INLET 0 0 3  true
+INLET 0 0 3 full false

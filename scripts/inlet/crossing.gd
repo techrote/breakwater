@@ -1,0 +1,100 @@
+extends Node2D
+const Sea := preload("res://scripts/inlet/swell.gd")
+const Hull := preload("res://scripts/inlet/hull.gd")
+const Crew := preload("res://scripts/inlet/crew.gd")
+var sea: Sea
+var hull: Hull
+var crew: Crew
+var tick := 0
+var done := ""
+var max_air := 0.0
+var airtime := 0.0
+var impacts := 0
+var peak := 0.0
+var worst := 0.0
+var fastest := 0.0
+var braced := false
+var launched := false
+var toast := ""
+var toast_time := 0.0
+var distance := 0.0
+var split := 0
+var stars := 0
+var splash := PackedVector2Array()
+var _over := 0.0
+var _was_aboard := 2
+const START := 138.0
+const PAR := [21.0,26.0,33.0]
+
+func prepare(route: int, craft: int) -> void:
+	sea = Sea.new(route)
+	sea.update(0.0,START)
+	hull = Hull.new()
+	hull.setup(craft)
+	hull.position = Vector2(START,Sea.LEVEL-3.0)
+	add_child(hull)
+	crew = Crew.new()
+	add_child(crew)
+	crew.setup(hull,hull.seats,sea.height)
+
+func say(s: String, duration := 1.5) -> void:
+	toast = s
+	toast_time = duration
+
+func _finish(reason: String) -> void:
+	done = reason
+	if reason == "HOME":
+		stars = 1 + int(crew.aboard() == 2) + int(tick <= float(PAR[sea.route])*60.0)
+
+func step(gas: float, trim: float, brace: bool) -> void:
+	if done != "": return
+	const DT := 1.0/60.0
+	var b := hull
+	if launched or absf(gas) + absf(trim) > 0.0:
+		launched = true
+		tick += 1
+	sea.update(tick * DT,b.position.x)
+	braced = brace
+	toast_time = maxf(0.0,toast_time-DT)
+	if b.position.x < START-35 and gas < 0.0: gas = 0.0
+	if b.position.x < START-45:
+		b.apply_central_force(Vector2.RIGHT*b.mass*clampf((START-45-b.position.x)*12.0 - b.linear_velocity.x*5.0,0,380))
+	b.sail(sea,DT,gas,trim,brace)
+	crew.tick(DT,brace)
+	crew.float_time(b.air_time)
+	splash = crew.splash_positions()
+	if not launched: return
+	distance = clampf((b.position.x-START) / (sea.finish-START),0,1)
+	var deg := absf(wrapf(rad_to_deg(b.rotation),-180.0,180.0))
+	peak = maxf(peak,deg)
+	fastest = maxf(fastest,b.linear_velocity.x)
+	max_air = maxf(b.air_time,max_air)
+	if b.air_time>0: airtime += DT
+	if b.impact > 0.28:
+		var n := crew.aboard()
+		crew.impact(b.impact)
+		impacts += 1
+		worst = maxf(b.impact,worst)
+		if n == crew.aboard() and toast_time <= 0.0:
+			if b.last_air > 0.28 and b.impact < 1.03: say("BUTTER LANDING",1.0)
+			elif b.impact >= 1.0 and brace: say("GOOD GRIP",0.75)
+	if deg >= 112.0:
+		_over += DT
+		if _over > 0.24: crew.release_all()
+	else:
+		_over = 0.0
+	if crew.aboard() < _was_aboard:
+		say("ONE WAY TICKET" if crew.aboard()==1 else "PRIVATE CHARTER",1.8)
+		_was_aboard = crew.aboard()
+	if split < 3 and distance > 0.25*float(split+1):
+		split += 1
+		if toast_time<=0.0: say(["OUTER BAR","HALFWAY","LAST SET"][split-1],0.85)
+	if _over > 1.2 or b.position.y > 420:
+		_finish("CAPSIZED")
+	elif b.position.x >= sea.finish and deg < 65.0 and b.wet > 0.08:
+		_finish("HOME")
+	elif tick >= 60*90:
+		_finish("TOWED")
+
+func _exit_tree() -> void:
+	if is_instance_valid(crew): crew.dispose()

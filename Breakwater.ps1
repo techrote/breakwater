@@ -1,0 +1,38 @@
+param([string]$Godot = "godot", [switch]$Verify, [string[]]$Flags = @())
+$ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
+$engine = (Get-Command $Godot -CommandType Application | Select-Object -First 1).Source
+function Invoke-BreakwaterCheck([string[]]$Options) {
+    $lines = & $engine --headless --path $root @Options 2>&1
+    $status = $LASTEXITCODE
+    $lines | Out-Host
+    if ($status -ne 0 -or ($lines -match "SCRIPT ERROR|ERROR:") -or !($lines -match "Rapier2D v0.35.2")) {
+        throw "Godot failed or expected Rapier backend missing. Use the Godot 4.7 console executable."
+    }
+}
+if ($Verify) {
+    $profileRoot = Join-Path ([IO.Path]::GetTempPath()) ("breakwater-" + [guid]::NewGuid())
+    $prior = $env:APPDATA
+    try {
+        $env:APPDATA = (New-Item -ItemType Directory -Path $profileRoot).FullName
+        Write-Host "Test files in $profileRoot"
+        Invoke-BreakwaterCheck @("--import")
+        Invoke-BreakwaterCheck @("--quit-after","30")
+        foreach ($test in "test_crew","soundcheck","check","drive") {
+            Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/$test.gd")
+        }
+        $reference = @(Get-ChildItem "$root/evidence/helm3/*.csv")
+        $actual = @(Get-ChildItem $profileRoot -Recurse -Filter *.csv)
+        if ($reference.Count -ne 24 -or $actual.Count -ne 24) { throw "Incomplete driving matrix" }
+        foreach ($trace in $reference) {
+            $path = ($actual | Where-Object Name -eq $trace.Name).FullName
+            if (!$path -or (Get-FileHash $path).Hash -ne (Get-FileHash $trace.FullName).Hash) {
+                throw "Trace differs from Windows baseline at $($trace.Name)"
+            }
+        }
+        Write-Host "All 24 Blend traces match."
+    } finally { $env:APPDATA = $prior }
+} else {
+    if (!(Test-Path "$root/.godot/extension_list.cfg")) { Invoke-BreakwaterCheck @("--import") }
+    & $engine --path $root -- @Flags
+}

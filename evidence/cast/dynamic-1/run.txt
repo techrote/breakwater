@@ -1,0 +1,14 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.stable.official, safeguards balanced)
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+PHYSICS ENGINE 2D: Rapier2D v0.35.2
+0 0 HOME tick 1046 first 283 aboard 1 splash 1 max_w 25.588 max_v 277.508 max_pin 0.022
+0 1 CAPSIZED tick 1024 first 269 aboard 0 splash 2 max_w 32.188 max_v 335.529 max_pin 0.076
+0 2 HOME tick 820 first 239 aboard 1 splash 1 max_w 36.712 max_v 295.146 max_pin 0.043
+1 0 CAPSIZED tick 506 first 262 aboard 0 splash 2 max_w 39.179 max_v 330.673 max_pin 0.003
+1 1 CAPSIZED tick 424 first 248 aboard 0 splash 2 max_w 48.969 max_v 340.411 max_pin 0.202
+1 2 HOME tick 1076 first 258 aboard 0 splash 2 max_w 27.437 max_v 344.741 max_pin 0.001
+2 0 CAPSIZED tick 589 first 279 aboard 0 splash 2 max_w 39.861 max_v 243.546 max_pin 0.001
+2 1 CAPSIZED tick 528 first 261 aboard 0 splash 2 max_w 21.781 max_v 308.931 max_pin 0.001
+2 2 CAPSIZED tick 575 first 236 aboard 0 splash 2 max_w 30.449 max_v 284.041 max_pin 0.000
+CHECKS 131760 failures 0 losses 16

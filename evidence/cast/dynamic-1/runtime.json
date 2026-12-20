@@ -1,0 +1,42 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "8B35661A6B598B416EEF853F3E36510FB46E037461023BF8D0A0A3082FCFC9F4",
+    "Path": "godot/scripts/inlet/coast.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "D8E84EA15EF5882DC5031851C3CC8D1053ECB09763214916A30CC616CFC39349",
+    "Path": "godot/scripts/inlet/crew.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "4AB3DE0C566475FE738DB8F08A319B01AC004744C259C93E35A5982995217E2A",
+    "Path": "godot/scripts/inlet/crossing.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "2647149DAC3DB841CF4F74E5540698E8F59D96261203EF0D8E5A835F75855A16",
+    "Path": "godot/scripts/inlet/helm.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "FE1111DCFAE944724EEF68E9007BF3A8D91BA10E1229ED6D7D002BADE48F8EBF",
+    "Path": "godot/scripts/inlet/hull.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "BB4BBEDF8AD7557018B195F4FF37ED078DFE97E4C787C73F4A2E5B0AF3332926",
+    "Path": "godot/scripts/inlet/launch_art.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "0F586795F43EE1E7B462F75269385853DD43C7582757E1856B9C67A1C195456F",
+    "Path": "godot/scripts/inlet/surf.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "8826405D64F6E22CE2CCECEA9A161DBF83CF1A5F60FDABF2AFCFC3B63F138E45",
+    "Path": "godot/scripts/inlet/swell.gd"
+  }
+]

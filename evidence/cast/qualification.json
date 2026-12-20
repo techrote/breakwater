@@ -1,0 +1,32 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "5422E6DD75E3D8D5B94C13953A7F51963ABE4525D15F9226ABCC02E037D14E69",
+    "Path": "test_crew.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "D8E84EA15EF5882DC5031851C3CC8D1053ECB09763214916A30CC616CFC39349",
+    "Path": "dynamic-1/crew.gd"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "D8055FB8C7E7F5010D7439EC69BE051554055DAE55A265F8647BD7301C34161C",
+    "Path": "Godot_v4.7-stable_win64_console.exe"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "DA9EBCC6C89403A07CDF45CFB893C13473EC6658AF5B84BA35AFBE29809E5E14",
+    "Path": "godot/addons/cybersand_native/bin/cybersand_native.windows.x86_64.dll"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "8643A3178A1EB6FF66E298F4792D6B0DB0811E0A7B5F6C4C277FC578B1BFFD22",
+    "Path": "godot/addons/godot-rapier2d/bin/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "D8CAC9FDB9D7E0C2DFAD26E372474EBF000E374BDCBAF8C2890A91E7DA674183",
+    "Path": "crew-qualified.log"
+  }
+]

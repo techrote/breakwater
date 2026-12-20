@@ -1,0 +1,19 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.stable.official, safeguards balanced)
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+[92mPHYSICS ENGINE 2D: Rapier2D v0.35.2[39m[0m
+driver Dummy
+ready time us 181651
+engine: peak 0.8641 rms 0.3251 mean -0.0000 clipped 0 loop 22050
+water: peak 0.7925 rms 0.1840 mean -0.0000 clipped 0 loop 44100
+start: peak 0.8031 rms 0.1839 mean 0.0000 clipped 0 loop 0
+win: peak 0.8530 rms 0.1958 mean -0.0000 clipped 0 loop 0
+loss: peak 0.8463 rms 0.2244 mean 0.0001 clipped 0 loop 0
+gate: peak 0.5864 rms 0.1493 mean -0.0000 clipped 0 loop 0
+overboard: peak 0.6774 rms 0.2152 mean -0.0000 clipped 0 loop 0
+splash: peak 0.9462 rms 0.1134 mean -0.0001 clipped 0 loop 0
+switch: peak 0.3407 rms 0.0998 mean 0.0000 clipped 0 loop 0
+air: peak 0.3282 rms 0.0901 mean -0.0000 clipped 0 loop 0
+per-frame mixer us 2.8374
+cached setup us 94
+ERRORS 0

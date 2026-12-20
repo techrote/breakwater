@@ -1,0 +1,112 @@
+extends RigidBody2D
+
+const Profile := preload("res://scripts/pixelboat_profile.gd")
+const Pilot := preload("res://scripts/pixelboat_controller.gd")
+const Sea := preload("res://scripts/inlet/swell.gd")
+const MODELS := [&"pixelboat_motor", &"pixelboat_skiff", &"pixelboat_rescue"]
+const NAMES := ["INLET RUNNER", "LIGHT SKIFF", "RESCUE RUNNER"]
+const KEEL := [Vector2(-56,-7),Vector2(41,-7),Vector2(60,-11),
+	Vector2(48,1),Vector2(30,8),Vector2(18,10),Vector2(-48,10),Vector2(-56,6)]
+const G := 300.0
+var craft: int
+var pilot := Pilot.new()
+var beam := 1.0
+var seats: Array[Vector2] = []
+var wet := 0.0
+var grip := 1.0
+var air_time := 0.0
+var last_air := 0.0
+var impact := 0.0
+var impact_point := Vector2.ZERO
+var nose_splash := 0.0
+var _cooldown := 0.0
+var _pads := PackedVector2Array()
+var _reference_draft := 0.0
+
+func setup(id: int) -> void:
+	craft = id
+	var src := Profile.vessel_parameters(MODELS[id])
+	beam = float(src.scale.x)
+	mass = float(src.mass)*8.0
+	inertia = mass * (1100.0 * beam * beam + 31.0)
+	gravity_scale = G / float(ProjectSettings.get_setting("physics/2d/default_gravity",980.0))
+	angular_damp_mode = DAMP_MODE_REPLACE
+	linear_damp_mode = DAMP_MODE_REPLACE
+	angular_damp = 0.60
+	linear_damp = 0.018
+	can_sleep = false
+	collision_layer = 1
+	collision_mask = 2 | 4 | 8
+	var solid := CollisionPolygon2D.new()
+	solid.build_mode = CollisionPolygon2D.BUILD_SOLIDS
+	var verts := PackedVector2Array()
+	for v: Vector2 in KEEL: verts.append(v * Vector2(beam,1))
+	solid.polygon = verts
+	add_child(solid)
+	seats = [Vector2(-26*beam,-13), Vector2(24*beam,-13)]
+	for i in 13:
+		var x := -50.0 + i * 8.5
+		_pads.append(Vector2(x*beam,10.0 - 0.0057*pow(maxf(x-14.0,0.0),2.0)))
+	var settings := Profile.boat_defaults()
+	settings.throttle_slew = 2.25 if id == 0 else 3.0
+	settings.steering_torque = float(src.torque)
+	settings.brace_damping = 2.0
+	settings.thrust_multiplier = [2.35, 2.05, 1.55][id]
+	# Keep the same pilot slew, 55% reverse and dry-prop rule as the Workshop.
+	# Convert its force units below. Only the arcade hull interprets these units.
+	var configured := pilot.configure(settings,float(src.thrust))
+	assert(configured)
+	_reference_draft = [6.8,5.8,6.35][id]
+
+func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool) -> void:
+	impact = 0.0
+	nose_splash = 0.0
+	_cooldown = maxf(0.0, _cooldown - dt)
+	var w := 0.0
+	var slam := 0.0
+	var forward := transform.x
+	var speed := linear_velocity.dot(forward)
+	var planing := smoothstep(40,190,speed)
+	var total_weight := mass*G
+	for pin: Vector2 in _pads:
+		var offset := pin.rotated(rotation)
+		var p := position + offset
+		var water := sea.height(p.x)
+		var depth := p.y - water
+		if depth <= 0.0: continue
+		var slope := clampf((sea.height(p.x+4)-sea.height(p.x-4))*0.125,-1.0,1.0)
+		var v := linear_velocity + Vector2(-offset.y,offset.x)*angular_velocity
+		var into := v.y - sea.velocity(p.x) - slope*v.x
+		var fraction := smoothstep(0.0,3.4,depth)
+		w += fraction
+		var sub := minf(depth,21.0)/_reference_draft
+		var planing_lift := planing * (0.34 + pin.x*0.0035) * maxf(forward.x,0.0)
+		var pressure := clampf(sub + fraction*(into*0.022 + planing_lift),0.0,7.0)
+		# A little horizontal reaction makes charging straight into a steep
+		# face expensive. The free surface never exerts tension.
+		apply_force(Vector2(slope*0.30,-1.0)*pressure*total_weight/float(_pads.size()),offset)
+		if into > slam:
+			slam = into
+			impact_point = p
+		if pin.x > 30.0:
+			nose_splash = maxf(nose_splash,depth + maxf(0.0,into)*0.07)
+	var old_wet := wet
+	wet = w / _pads.size()
+	if wet < 0.055:
+		air_time += dt
+	else:
+		if _cooldown <= 0 and (air_time > 0.06 or (old_wet < 0.32 and slam > 120.0) or slam > 220.0):
+			last_air = air_time
+			impact = maxf((slam + maxf(0.0,linear_velocity.y)*0.36)/281.0,air_time*0.7)
+			if impact > 0.28: _cooldown = 0.34
+		air_time = 0.0
+	var prop := position + Vector2(-52.0*beam,11.0).rotated(rotation)
+	grip = smoothstep(0.0,4.0,prop.y-sea.height(prop.x))
+	var thrust := pilot.advance({"move":Vector2(trim,-gas),"boat":{"brace":hold}},rotation,
+		Vector2(-52.0*beam,6.0),grip,dt,angular_velocity,inertia,speed,mass)
+	var drive_scale := 7.5
+	apply_central_force(Vector2(thrust.force) * drive_scale)
+	apply_torque(float(thrust.propulsion_torque)*drive_scale + float(thrust.steering_torque)*22.0 + float(thrust.brace_torque))
+	var drag := (0.0008 + 0.0033 * wet) * (1.15 if hold else 1.0)
+	apply_central_force(Vector2(-linear_velocity.x*(0.065*wet + absf(linear_velocity.x)*drag),0.0)*mass)
+	apply_torque(-angular_velocity*inertia*wet*0.9)

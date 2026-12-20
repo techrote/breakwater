@@ -1,0 +1,19 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.stable.official, safeguards balanced)
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+[92mPHYSICS ENGINE 2D: Rapier2D v0.35.2[39m[0m
+CAST deck idle 0.00002157918607 motion 0.01002050098032 splashes 0
+CAST water (120.3259, 205.3228) head (113.4427, 199.7206) velocity (-0.024518, 1.877818) omega -0.00277134636417
+CAST final 60-tick travel 0.02864428795874
+CAST water (279.1049, 205.3446) head (285.2588, 198.8592) velocity (0.548412, 1.869544) omega 0.06033036112785
+CAST final 60-tick travel 0.71429663896561
+CAST bow centre velocity 150.633424720464
+CAST velocity (149.6609, 241.4076) head (152.9924, 255.6633)
+CAST flight brace false lift 7.89352560043335 residual px -0.0045743433393 peak omega 9.00938415527344 hip error 0.00137263268698 losses 40/52
+CAST bow centre velocity 150.633424720464
+CAST velocity (149.6609, 241.4076) head (152.9924, 255.6633)
+CAST flight brace false lift 7.89352560043335 residual px -0.0045743433393 peak omega 9.00938415527344 hip error 0.00137263268698 losses 40/52
+CAST bow centre velocity 161.649214371242
+CAST velocity (165.4865, 228.8192) head (156.9113, 228.8639)
+CAST flight brace true lift 2.00619053840637 residual px 0.01460916974793 peak omega 6.49728679656982 hip error 0.00028105414822 losses 64/76
+CAST checks 56 failures 0

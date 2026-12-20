@@ -1,0 +1,28 @@
+Initialize godot-rust (API v4.7.stable.official, runtime v4.7.stable.official, safeguards balanced)
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+PHYSICS ENGINE 2D: Rapier2D v0.35.2
+DRIVE 00-full HOME 1046 x 2820.1 pitch 40.5 peak speed 201.4 air 0.77 slam 1.18 aboard 1
+DRIVE 00-care HOME 1269 x 2821.4 pitch 25.9 peak speed 162.6 air 0.57 slam 1.04 aboard 2
+DRIVE 00-lean HOME 1000 x 2820.1 pitch 43.0 peak speed 229.4 air 0.77 slam 1.10 aboard 1
+DRIVE 00-save HOME 1041 x 2822.2 pitch 33.8 peak speed 210.4 air 0.73 slam 1.14 aboard 1
+DRIVE 01-full CAPSIZED 1020 x 2846.9 pitch 179.8 peak speed 213.1 air 0.83 slam 1.16 aboard 0
+DRIVE 01-care HOME 1233 x 2822.2 pitch 29.6 peak speed 189.4 air 0.85 slam 1.19 aboard 2
+DRIVE 02-full HOME 811 x 2821.0 pitch 57.2 peak speed 246.4 air 0.80 slam 1.09 aboard 1
+DRIVE 02-care HOME 1011 x 2820.4 pitch 21.7 peak speed 208.2 air 0.72 slam 1.15 aboard 2
+DRIVE 10-full CAPSIZED 506 x 1151.5 pitch 170.2 peak speed 190.8 air 0.97 slam 1.07 aboard 0
+DRIVE 10-care HOME 1911 x 3400.9 pitch 44.3 peak speed 160.5 air 0.90 slam 1.30 aboard 2
+DRIVE 10-lean CAPSIZED 397 x 950.9 pitch 179.8 peak speed 190.8 air 0.47 slam 1.05 aboard 0
+DRIVE 10-save HOME 1623 x 3400.9 pitch 57.8 peak speed 196.7 air 1.13 slam 1.50 aboard 0
+DRIVE 11-full CAPSIZED 422 x 1218.8 pitch 171.4 peak speed 222.6 air 1.55 slam 1.25 aboard 0
+DRIVE 11-care HOME 1919 x 3402.7 pitch 50.5 peak speed 165.0 air 1.12 slam 1.34 aboard 1
+DRIVE 12-full HOME 1077 x 3455.2 pitch 48.2 peak speed 263.2 air 1.32 slam 1.43 aboard 0
+DRIVE 12-care HOME 1552 x 3402.0 pitch 35.6 peak speed 188.1 air 1.05 slam 1.40 aboard 2
+DRIVE 20-full CAPSIZED 589 x 1289.9 pitch 165.3 peak speed 189.2 air 1.42 slam 1.32 aboard 0
+DRIVE 20-care HOME 2637 x 3840.8 pitch 41.7 peak speed 158.3 air 1.12 slam 1.55 aboard 1
+DRIVE 20-lean CAPSIZED 561 x 1302.8 pitch 160.3 peak speed 200.4 air 1.42 slam 1.44 aboard 0
+DRIVE 20-save HOME 1989 x 3840.5 pitch 71.5 peak speed 197.0 air 1.30 slam 1.41 aboard 0
+DRIVE 21-full CAPSIZED 529 x 1302.4 pitch 179.9 peak speed 211.1 air 1.57 slam 1.39 aboard 0
+DRIVE 21-care HOME 3054 x 3841.6 pitch 61.5 peak speed 159.0 air 1.45 slam 1.77 aboard 0
+DRIVE 22-full CAPSIZED 574 x 1452.9 pitch 179.5 peak speed 246.3 air 1.58 slam 1.31 aboard 0
+DRIVE 22-care HOME 1899 x 3841.8 pitch 43.7 peak speed 186.8 air 1.12 slam 1.33 aboard 1
