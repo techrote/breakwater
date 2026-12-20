@@ -9,6 +9,7 @@ const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
 const Track := preload("res://scripts/inlet/helm.gd")
 const PER_SECTOR := 6
+const OPTIONS := "user://breakwater-options.cfg"
 const SLOT := "user://inlet-times.cfg"
 var sound := preload("res://scripts/inlet/sound.gd").new()
 var hud: HUD
@@ -23,6 +24,10 @@ var mode := 3
 var menu := true
 var frozen := false
 var assist := false
+var careful_cruise := false
+var practice_run := false
+var practice_slot := 0
+var _reference_splits: Array = []
 var muted := false
 var pilot := ""
 var demo_run := false
@@ -76,6 +81,7 @@ func _ready() -> void:
 	hud.ui = self
 	top.add_child(hud)
 	if FileAccess.file_exists(SLOT): records.load(SLOT)
+	_load_options()
 	for arg in OS.get_cmdline_user_args():
 		var val := arg.get_slice("=",1)
 		match arg.get_slice("=",0):
@@ -90,6 +96,20 @@ func _ready() -> void:
 			"--flat-water": water_effects = false
 	sound.set_muted(muted)
 	_build(pilot=="" and not _quick)
+
+func _load_options() -> void:
+	var opts := ConfigFile.new()
+	if opts.load(OPTIONS)!=OK: return
+	water_effects = bool(opts.get_value("display","water",true))
+	zoomed = bool(opts.get_value("display","close_camera",false))
+	muted = bool(opts.get_value("audio","muted",false))
+
+func _save_options() -> void:
+	var opts := ConfigFile.new()
+	opts.set_value("display","water",water_effects)
+	opts.set_value("display","close_camera",zoomed)
+	opts.set_value("audio","muted",muted)
+	if opts.save(OPTIONS)!=OK: push_warning("Play options could not be saved.")
 
 func _exit_tree() -> void:
 	get_tree().paused = false
@@ -111,6 +131,8 @@ func _build(dock: bool) -> void:
 		remove_child(run)
 		run.queue_free()
 	assist = false
+	careful_cruise = false
+	if dock: practice_run = false
 	menu = dock
 	show_help = false
 	frozen = false
@@ -133,7 +155,8 @@ func _build(dock: bool) -> void:
 	run = Course.new()
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
-	run.prepare(route,boat)
+	run.prepare(route,boat,practice_slot if practice_run else 0)
+	_reference_splits = records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	for near: bool in [false,true]:
 		var art := BoatArt.new()
@@ -164,10 +187,14 @@ func _build(dock: bool) -> void:
 # Old "rides" entries cannot distinguish demo takeovers from solo attempts.
 # Preserve that data on disk, but only use provenance-checked rides in the HUD.
 const SOLO_RECORDS := "solo_rides_v1"
+const SPLIT_RECORDS := "solo_splits_v1"
 const CLEARANCES := "course_clearances_v1"
 
+func _record_key() -> String:
+	return "%d_%d_%d"%[route,boat,mode]
+
 func best() -> float:
-	return records.get_value(SOLO_RECORDS,"%d_%d_%d"%[route,boat,mode],0.0)
+	return records.get_value(SOLO_RECORDS,_record_key(),0.0)
 
 func clearance(course: int) -> int:
 	return clampi(int(records.get_value(CLEARANCES,str(course),0)),0,3)
@@ -193,7 +220,7 @@ func _sample_active_time(now: int) -> void:
 	_active_anchor = now
 
 func _eligible_for_best() -> bool:
-	return not demo_run and run.done=="HOME" and run.crew.aboard()==2
+	return not demo_run and not practice_run and run.done=="HOME" and run.crew.aboard()==2
 
 func _end() -> void:
 	var wall_elapsed := (Time.get_ticks_usec() - _started)*0.000001
@@ -201,16 +228,18 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,
+		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":pulse.shot_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,
 		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
 	var save := false
-	if not demo_run and run.done=="HOME" and run.stars>clearance(route):
+	if not demo_run and not practice_run and run.done=="HOME" and run.stars>clearance(route):
 		records.set_value(CLEARANCES,str(route),run.stars)
 		save = true
 	if _eligible_for_best() and (best()==0.0 or best()>race_seconds):
-		records.set_value(SOLO_RECORDS,"%d_%d_%d"%[route,boat,mode],race_seconds)
+		records.set_value(SOLO_RECORDS,_record_key(),race_seconds)
+		records.set_value(SPLIT_RECORDS,_record_key(),run.split_ticks.duplicate())
 		save = true
 	if save and records.save(SLOT)!=OK:
 		push_warning("Course record could not be saved.")
@@ -242,11 +271,13 @@ func _key(key: int) -> void:
 	if show_help: return
 	if key==KEY_V:
 		water_effects = not water_effects
+		_save_options()
 		spray.set_water_effects(water_effects)
 		hud.queue_redraw()
 		return
 	if key==KEY_M:
 		muted = not muted
+		_save_options()
 		sound.set_muted(muted)
 		hud.queue_redraw()
 		return
@@ -260,7 +291,9 @@ func _key(key: int) -> void:
 		if frozen or run.done!="": pilot = ""
 		_build(false)
 		return
-	if key==KEY_C: zoomed = not zoomed
+	if key==KEY_C:
+		zoomed = not zoomed
+		_save_options()
 	if key==KEY_P and not menu and run.done=="":
 		_pause(not frozen)
 		return
@@ -275,6 +308,15 @@ func _key(key: int) -> void:
 			KEY_RIGHT: route = posmod(route+1,Sea.NAMES.size())
 			KEY_TAB: boat = (boat+1)%3
 			KEY_H: mode = (mode+1)%4
+			KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
+				practice_slot = posmod(practice_slot+(-1 if key==KEY_BRACKETLEFT else 1),4)
+				hud.queue_redraw()
+				return
+			KEY_B:
+				practice_run = true
+				pilot = ""
+				_build(false)
+				return
 			KEY_ENTER, KEY_SPACE, KEY_W, KEY_UP, KEY_F, KEY_G:
 				pilot = "full" if key==KEY_F else ("care" if key==KEY_G else "")
 				_build(false)
@@ -292,12 +334,19 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
-	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X]:
+	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z]:
 		if pilot != "":
 			pilot = ""
 			run.say("YOU HAVE THE HELM",1.2)
-		if key==KEY_SPACE: assist = not assist
-		elif key in [KEY_W,KEY_UP,KEY_S,KEY_DOWN]: assist = false
+		if key==KEY_SPACE:
+			assist = not assist
+			careful_cruise = false
+		elif key==KEY_Z:
+			careful_cruise = not careful_cruise
+			assist = false
+		elif key in [KEY_W,KEY_UP,KEY_S,KEY_DOWN]:
+			assist = false
+			careful_cruise = false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
@@ -322,9 +371,11 @@ func _pulse_step(firing: bool, assist_aim: bool) -> void:
 			var bounds: Rect2 = target[0]["rect"]
 			aim = bounds.get_center()
 			aim.y -= minf(22.0,0.00021*launch.distance_squared_to(aim))
+	var was_hot := pulse.locked
 	var shots := pulse.shot_count
 	pulse.step(launch,aim,firing,target,_hit_emitter)
 	if pulse.shot_count>shots: sound.cue("pulse",0.48)
+	if pulse.locked and not was_hot: sound.cue("pulse_hot",0.55)
 
 func _physics_process(delta: float) -> void:
 	if frozen or not run: return
@@ -349,6 +400,7 @@ func _physics_process(delta: float) -> void:
 		gas = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
 		steer = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		if assist: gas = 0.72
+		if careful_cruise: gas = 0.36
 		if pilot == "full": gas = 1.0
 		elif pilot == "care":
 			gas = run.hazards.care_throttle(run.hull.position.x) if run.hazards != null else 0.70
@@ -368,8 +420,16 @@ func _physics_process(delta: float) -> void:
 	if not menu:
 		if run.hazards!=null and run.hazards.next>prior_marker and run.hazards.active>=0:
 			sound.cue(["shark_alert","gull_alert","beam_alert"][run.hazards.active],0.83)
+		elif run.hazards!=null and run.hazards.active>=0 and run.hazards.clock==run.hazards.warn_ticks:
+			sound.cue("field_live",0.66)
 		if n>run.crew.aboard(): sound.cue("overboard")
-		if old_gate!=run.split: sound.cue("gate")
+		if old_gate!=run.split:
+			sound.cue("gate")
+			if not demo_run and not practice_run and run.split>0 and run.split<=_reference_splits.size():
+				var diff := (run.tick-int(_reference_splits[run.split-1]))/60.0
+				run.split_delta_text = "SPLIT %+.2FS"%diff
+				if run.hazards==null or run.hazards.active<0:
+					run.say(run.split_delta_text,0.95)
 		if run.hull.impact>0.32: sound.cue("splash",minf(run.hull.impact*0.8,1))
 		if rising<0.25 and run.hull.air_time>=0.25: sound.cue("air")
 		if not run.splash.is_empty(): sound.cue("splash",0.65)
@@ -393,7 +453,8 @@ func _camera(dt: float) -> void:
 	var follow := 0.40 if menu else 0.36
 	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*6.0)
 	_zoom = lerpf(_zoom,z,alpha)
-	_x = lerpf(_x,b.position.x-(260 if menu else 234)/_zoom,alpha)
+	var anchor := 260.0 if menu else 234.0-clampf(b.linear_velocity.x/6.0,-21.0,39.0)
+	_x = lerpf(_x,b.position.x-anchor/_zoom,alpha)
 	_y = lerpf(_y,Sea.LEVEL+(b.position.y-Sea.LEVEL)*follow-(215 if menu else 224)/_zoom,alpha)
 	_camera_ready = true
 	_shake = maxf(0.0,_shake-dt*17.0)

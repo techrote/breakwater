@@ -16,20 +16,21 @@ The dock has 18 courses in three sectors, three hulls and four helm modes. Watch
 | Move one route at a time | Left / right |
 | Cycle hull / helm | Tab / H |
 | Launch / watch fast / watch braced | Enter / F / G |
+| Pick a practice leg / start practice (no records) | [ / ], then B |
 | Field guide | I / F1 |
 
 | Under way | Key |
 | --- | --- |
 | Throttle / reverse | W / S |
 | Bow up / down | A / D |
-| Brace passengers / cruise | Shift / Space |
+| Brace passengers / cruise / careful cruise | Shift / Space / Z |
 | Fire an assisted pulse / aim and fire | X / left mouse |
 | Close camera / water effects / mute | C / V / M |
 | Pause / retry / return to dock | P / R / Esc |
 
-**Fowl Play** has laser sharks and acid gulls; **Dock 51** has tractor beams. A first crossing sets off a warning before the strip activates. Ease off to let it clear, brace through it, or shoot the glowing emitter to disable it for the attempt. Some later routes combine all three hazards; you never have to shoot to finish.
+**Fowl Play** has laser sharks and acid gulls; **Dock 51** has tractor beams. A first crossing sets off a warning before the strip activates. Ease off to let it clear, brace through it, or shoot the glowing emitter to disable it for the attempt. Some later routes combine all three hazards; you never have to shoot to finish. Watch the capacitor and leave time to cool between bursts. The result card identifies the first restraint loss when one was recorded.
 
-Clear all 18 channels, then chase three medals per course: reach home, keep both crew strapped in, and beat par. Active simulation time drives scoring. Best times require a solo run with both crew held. Older unverified bests stay on disk but are no longer ranked. At results, Enter retries, Tab returns to the dock, and N selects the next uncleared course after a finish.
+Clear all 18 channels, then chase three medals per course: reach home, keep both crew strapped in, and beat par. Active simulation time drives scoring. Best times require a solo run with both crew held. Older unverified bests stay on disk but are no longer ranked. New solo bests add checkpoint split comparisons. Camera, sound and water settings are remembered separately from route records. At results, Enter retries, Tab returns to the dock, and N selects the next uncleared course after a finish.
 
 ## Continue development
 

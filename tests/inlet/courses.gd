@@ -4,6 +4,8 @@ const Sea := preload("res://scripts/inlet/swell.gd")
 const Hazard := preload("res://scripts/inlet/hazards.gd")
 const PAR := [33.0,39.0]
 var failures := 0
+var cap := 0.70
+var careful_only := false
 var cases: Array[Vector3i] = []
 var stage: Run
 var trial: Vector3i
@@ -20,6 +22,8 @@ func _initialize() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--start="): start = clampi(arg.get_slice("=",1).to_int(),3,Sea.NAMES.size()-1)
 		if arg.begins_with("--stop="): stop = clampi(arg.get_slice("=",1).to_int(),4,Sea.NAMES.size())
+		if arg.begins_with("--cap="): cap = clampf(arg.get_slice("=",1).to_float(),0.50,0.70)
+		if arg=="--care-only": careful_only = true
 	check(Sea.NAMES.size()==18 and Sea.NAMES.size()==Sea.LENGTHS.size(), "missing courses")
 	check(Sea.THEMES.size()==18 and Sea.BRIEFS.size()==18, "missing course art or brief")
 	check(Hazard.SCHEDULE.size()==18 and Sea.PAR.size()==18 and Sea.LIMITS.size()==18,"missing course rules")
@@ -28,7 +32,7 @@ func _initialize() -> void:
 		if r<5: check(Run.PAR[r]==PAR[r-3],"original expansion par preserved")
 		check(Run.PAR[r]<Sea.LIMITS[r],"course par before deadline")
 		for b in (3 if r in [3,4] else 1):
-			for style in 2:
+			for style in ([1] if careful_only else [0,1]):
 				cases.append(Vector3i(r,b,style))
 	_next.call_deferred()
 
@@ -50,12 +54,12 @@ func _check_lane(route: int) -> void:
 		check(not lane.affects(at),"telegraph is harmless")
 		lane.advance(x-20.0,now+2)
 		check(lane.advance(x+3.0,now+3).is_empty(),"backtracking cannot retrigger")
-		lane.advance(x+10,now+1+Hazard.WARN)
+		lane.advance(x+10,now+1+lane.warn_ticks)
 		check(lane.affects(at),"active hazard in strip")
 		check(not lane.affects(Vector2(lane.left-1,at.y)) and not lane.affects(Vector2(lane.right,at.y)),"unobstructed safe sides")
 		if lane.active==Hazard.SHARK:
 			check(not lane.affects(at-Vector2(0,30)),"jump lane above laser")
-		lane.advance(x+10,now+1+Hazard.WARN+Hazard.LIVE)
+		lane.advance(x+10,now+1+lane.warn_ticks+lane.live_ticks)
 		check(not lane.affects(at),"safe after sweep")
 	check(lane.fired.size()==lane.marks.size(),"each course marker fires once")
 	check(Hazard.risk(65,false)==0 and Hazard.risk(160,true)<Hazard.risk(160,false),"slowing and bracing lower severity")
@@ -75,10 +79,10 @@ func _physics_process(_dt: float) -> bool:
 	if not is_instance_valid(stage): return false
 	var b := stage.hull
 	var care := trial.z == 1
-	var gas := 0.70 if care else 1.0
+	var gas := cap if care else 1.0
 	var trim := clampf((-0.10-b.rotation)*2.0-b.angular_velocity*0.40,-1,1) if care else 0.0
 	var lane := stage.hazards
-	if care and lane!=null: gas = lane.care_throttle(b.position.x)
+	if care and lane!=null: gas = minf(cap,lane.care_throttle(b.position.x))
 	stage.step(gas,trim,care)
 	if stage.done.is_empty(): return false
 	var marker_count: int = lane.fired.size() if lane!=null else 0
@@ -91,7 +95,7 @@ func _physics_process(_dt: float) -> bool:
 		if care:
 			check(stage.done=="HOME" and stage.crew.aboard()==2,"careful Inlet Runner can finish with both on course %d"%trial.x)
 			check(marker_count==Hazard.SCHEDULE[trial.x].size(),"safe line visits every marker")
-			if trial.x in [3,4]:
+			if not careful_only and trial.x in [3,4]:
 				check(exposure < float(peak_exposure.get(trial.x,0.0)),"safe line reduces exposure")
 			check(stage.stars>=2,"clean finish unlocks cleanliness star")
 		else:

@@ -28,6 +28,8 @@ class Spark:
 var _pulses: Array[Pulse] = []
 var _sparks: Array[Spark] = []
 var _cooldown := 0
+var heat := 0.0
+var locked := false
 var _noise := RandomNumberGenerator.new()
 var shot_count := 0
 var hit_count := 0
@@ -38,7 +40,12 @@ func _ready() -> void:
 # A target row is {"id": int, "rect": Rect2}; callback returns true if it broke.
 func step(origin: Vector2, aim_world: Vector2, firing: bool, targets: Array, on_hit: Callable) -> void:
 	_cooldown = maxi(_cooldown - 1, 0)
-	if firing and _cooldown == 0 and _pulses.size() < MAX_SHOTS:
+	if firing:
+		if locked: heat = maxf(0.0,heat-0.015)
+	else:
+		heat = maxf(0.0,heat-0.021)
+	if locked and heat<=0.24: locked = false
+	if firing and not locked and _cooldown == 0 and _pulses.size() < MAX_SHOTS:
 		var heading := (aim_world - origin).normalized()
 		if heading.length_squared() < 0.01: heading = Vector2(1.0, -0.32).normalized()
 		var p := Pulse.new()
@@ -47,6 +54,8 @@ func step(origin: Vector2, aim_world: Vector2, firing: bool, targets: Array, on_
 		p.velocity = heading * 660.0
 		_pulses.append(p)
 		shot_count += 1
+		heat = minf(1.0,heat+0.22)
+		locked = heat>=1.0
 		_cooldown = COOLDOWN
 		_burst(origin, 3, false)
 	var destroyed := {}

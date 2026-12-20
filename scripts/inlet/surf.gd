@@ -23,7 +23,10 @@ var cursor := 0
 var _effects_enabled := true
 var _light_mesh: MeshInstance2D
 var _light_material: ShaderMaterial
-var _light_indices := PackedInt32Array()
+var _wave_image: Image
+var _wave_texture: ImageTexture
+var _sampled_outline := PackedVector2Array()
+var _wind := 0.5
 
 func setup(r: Race, front: bool) -> void:
 	run = r
@@ -53,19 +56,44 @@ func _setup_lighting() -> void:
 	_light_material.set_shader_parameter("abyss", deep)
 	_light_material.set_shader_parameter("wave_light", crest)
 	_light_material.set_shader_parameter("sky_light", shine)
-	_light_material.set_shader_parameter("reflection_strength", [0.90, 1.12, 0.32, 0.74, 0.48][Sea.THEMES[run.sea.route]])
+	var theme: int = Sea.THEMES[run.sea.route]
+	_wind = [0.44, 0.61, 1.0, 0.58, 0.68][theme]
+	_light_material.set_shader_parameter("wind", _wind)
+	_light_material.set_shader_parameter("reflection_strength", [0.90, 1.14, 0.38, 0.72, 0.45][theme])
+	_wave_image = Image.create(SURFACE_SAMPLES, 1, false, Image.FORMAT_RGBAF)
+	_wave_texture = ImageTexture.create_from_image(_wave_image)
+	_light_material.set_shader_parameter("wave_profile", _wave_texture)
 	_light_mesh.material = _light_material
 	_light_mesh.visible = _effects_enabled
-	_light_indices.resize((SURFACE_SAMPLES - 1) * 6)
-	for i in SURFACE_SAMPLES - 1:
-		var k := i * 6
+	var points := PackedVector2Array()
+	var optical := PackedVector2Array()
+	var indices := PackedInt32Array()
+	points.resize(SURFACE_SAMPLES * 2)
+	optical.resize(points.size())
+	indices.resize((SURFACE_SAMPLES - 1) * 6)
+	for i in SURFACE_SAMPLES:
+		var x := float(i * 3)
 		var v := i * 2
-		_light_indices[k] = v
-		_light_indices[k + 1] = v + 2
-		_light_indices[k + 2] = v + 1
-		_light_indices[k + 3] = v + 1
-		_light_indices[k + 4] = v + 2
-		_light_indices[k + 5] = v + 3
+		points[v] = Vector2(x, 0.0)
+		points[v + 1] = Vector2(x, SURFACE_BOTTOM)
+		optical[v] = Vector2(i, 0.0)
+		optical[v + 1] = Vector2(i, 1.0)
+		if i == SURFACE_SAMPLES - 1: break
+		var k := i * 6
+		indices[k] = v
+		indices[k + 1] = v + 2
+		indices[k + 2] = v + 1
+		indices[k + 3] = v + 1
+		indices[k + 4] = v + 2
+		indices[k + 5] = v + 3
+	var attrs := []
+	attrs.resize(Mesh.ARRAY_MAX)
+	attrs[Mesh.ARRAY_VERTEX] = points
+	attrs[Mesh.ARRAY_TEX_UV] = optical
+	attrs[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, attrs, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	_light_mesh.mesh = mesh
 
 func set_water_effects(enabled: bool) -> void:
 	_effects_enabled = enabled
@@ -74,28 +102,19 @@ func set_water_effects(enabled: bool) -> void:
 	queue_redraw()
 
 func _light_water(outline: PackedVector2Array) -> void:
-	var points := PackedVector2Array()
-	var optical := PackedVector2Array()
-	points.resize(SURFACE_SAMPLES * 2)
-	optical.resize(points.size())
-	for i in SURFACE_SAMPLES:
-		var edge := outline[i]
-		# Set the first vertex one pixel below the surface. The old crisp crest
-		# remains the topmost visible edge and hides the subpixel join.
-		edge.y += 1.0
-		var slope := (outline[mini(i + 1, SURFACE_SAMPLES - 1)].y - outline[maxi(i - 1, 0)].y) / 6.0
-		points[i * 2] = edge
-		points[i * 2 + 1] = Vector2(edge.x, SURFACE_BOTTOM)
-		optical[i * 2] = Vector2(-slope, 0.0)
-		optical[i * 2 + 1] = Vector2(-slope, SURFACE_BOTTOM - edge.y)
-	var attrs := []
-	attrs.resize(Mesh.ARRAY_MAX)
-	attrs[Mesh.ARRAY_VERTEX] = points
-	attrs[Mesh.ARRAY_TEX_UV] = optical
-	attrs[Mesh.ARRAY_INDEX] = _light_indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, attrs, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
-	_light_mesh.mesh = mesh
+	if outline != _sampled_outline:
+		for i in SURFACE_SAMPLES:
+			var height := outline[i].y
+			var before := outline[maxi(i - 2, 0)].y
+			var after := outline[mini(i + 2, SURFACE_SAMPLES - 1)].y
+			# Rounded crest + one pixel overlap puts the crisp foam above the mesh.
+			var slope := (before - after) / 12.0
+			var curl := clampf((before + after - 2.0 * height) * 0.25, -1.0, 1.0)
+			_wave_image.set_pixel(i, 0, Color(height + 1.0, slope, curl, 1.0))
+		_wave_texture.update(_wave_image)
+		_sampled_outline = outline
+		_light_mesh.position.x = outline[0].x
+		_light_material.set_shader_parameter("wave_origin", outline[0].x)
 	_light_material.set_shader_parameter("water_clock", clock)
 	_light_material.set_shader_parameter("reflection_x", left + 483.0)
 
@@ -208,11 +227,29 @@ func _water() -> void:
 		var steep := v.y-outline[i-1].y
 		var ripple := sin(v.x*0.197+clock*3) + 0.6*cos(v.x*0.38-clock)
 		var froth := clampf((Sea.LEVEL-v.y-3.0)*0.12+ripple*0.76,0.0,2.7)
-		_rect(v.x,v.y-1,3,2+roundf(absf(steep)),crest)
-		if froth>0.14:
-			_rect(v.x,v.y-1-roundf(froth),3,2+roundf(froth),foam)
-			_rect(v.x+4,v.y+4+roundf(ripple*2),3,1,Color(foam,0.62))
-		if ripple< -0.45: _rect(v.x-2,v.y+9+roundf(steep)*3,6,1,Color(shine,0.34))
+		if _effects_enabled:
+			var curl := clampf((outline[maxi(i - 3, 0)].y + outline[mini(i + 3, 219)].y - 2.0 * v.y) * 0.16, 0.0, 1.0)
+			var facing := 1.0 - smoothstep(-3.0, 1.0, steep)
+			var trim := 0.36 + 0.34 * facing + 0.28 * curl
+			_rect(v.x, v.y-1, 3, 2+roundf(absf(steep)), crest.lerp(foam, trim * 0.35))
+			if froth + curl * 0.78 > 0.53:
+				var cap := roundf(froth * 0.72 + curl)
+				_rect(v.x, v.y-cap-1, 3, 2+cap, Color(foam, 0.76 + 0.22 * curl))
+				_rect(v.x+4, v.y+4+roundf(ripple*2), 3, 1, Color(foam, 0.31 + 0.38 * facing))
+			if curl > 0.40 and (i + int(clock * 9.0)) % 4 == 0:
+				# Wind blows tiny specks away from a breaking crest. Recompute
+				# from world location and clock rather than creating particles.
+				var flight := fposmod(clock * (2.1 + _wind) + v.x * 0.127, 1.0)
+				_rect(v.x - 4.0 - (8.0 + 12.0 * _wind) * flight, v.y - 2.0 - 8.0 * flight,
+					2, 1, Color(foam, (1.0 - flight) * (0.34 + 0.48 * _wind)))
+			if ripple < -0.45 and facing > 0.42:
+				_rect(v.x-2, v.y+8+roundf(steep)*2, 5, 1, Color(shine, 0.22 * facing))
+		else:
+			_rect(v.x,v.y-1,3,2+roundf(absf(steep)),crest)
+			if froth>0.14:
+				_rect(v.x,v.y-1-roundf(froth),3,2+roundf(froth),foam)
+				_rect(v.x+4,v.y+4+roundf(ripple*2),3,1,Color(foam,0.62))
+			if ripple< -0.45: _rect(v.x-2,v.y+9+roundf(steep)*3,6,1,Color(shine,0.34))
 	for j in 183:
 		var x := left + fposmod(j*123.6-left*(0.93+j%3*0.06)+clock*(6+j%7),680)-24
 		var y := sea.height(x)+15+fposmod(j*22.67 + 2.0*sin(j+clock),132)

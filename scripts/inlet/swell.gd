@@ -23,24 +23,47 @@ const BRIEFS := [
 	"TRACTOR / LASER / ACID", "FINAL RUN / FIVE CONTACTS"
 ]
 const LIMITS := [90, 90, 90, 95, 105, 80, 90, 95, 100, 100, 105, 95, 115, 120, 125, 125, 130, 135]
-const PAR := [21.0, 26.0, 33.0, 33.0, 39.0, 23.0, 28.0, 29.0, 33.0, 34.0, 37.0, 31.0, 40.0, 44.0, 43.0, 44.0, 48.0, 52.0]
+const PAR := [21.0, 26.0, 33.0, 33.0, 39.0, 22.0, 26.0, 27.0, 30.0, 29.0, 32.0, 28.0, 34.0, 36.0, 40.0, 40.0, 43.0, 47.0]
 const AMPLITUDE := [14.5, 21.0, 26.0, 16.0, 19.0, 10.0, 13.0, 15.0, 15.0, 14.0, 16.5, 17.8, 15.8, 16.0, 20.5, 18.2, 17.0, 19.5]
 # Expansion-only authored ocean rows, keyed by route - 5:
-# primary spacing, travel rate, phase, cross sea weight, set phase, swell-bar centre, width.
+# primary spacing, travel rate, phase, cross sea weight, set phase.
 const OPEN_WATER := [
-	[0.0180, 1.36, 0.30, 0.19, 0.00, 0.57, 0.19], # Still Reach: low rolling swell
-	[0.0245, 1.81, 1.25, 0.31, 1.30, 0.48, 0.10], # Rust Narrows: compact bars
-	[0.0215, 1.79, 2.04, 0.41, 2.70, 0.68, 0.12], # Cinder Ferry: late crossing swell
-	[0.0175, 1.47, 3.50, 0.26, 3.40, 0.56, 0.09], # Glass Sound: stretched crests
-	[0.0240, 1.89, 4.70, 0.30, 0.85, 0.41, 0.11], # Gull Works: shallow short sets
-	[0.0251, 2.05, 5.17, 0.32, 4.10, 0.69, 0.08], # Echo Lock: exposed closing reach
-	[0.0220, 1.96, 0.75, 0.45, 5.60, 0.54, 0.13], # Lost Mooring: crossed crests
-	[0.0237, 1.83, 2.32, 0.33, 1.85, 0.59, 0.09], # Salt Circuit: staggered sets
-	[0.0212, 2.00, 6.01, 0.24, 5.10, 0.52, 0.10], # Ion Basin: open rolling basin
-	[0.0218, 2.06, 3.03, 0.36, 2.12, 0.73, 0.12], # Black Cape: stormward point
-	[0.0250, 2.10, 4.43, 0.30, 4.50, 0.39, 0.11], # Fume Bank: compressed midcourse
-	[0.0230, 2.07, 2.62, 0.40, 3.36, 0.57, 0.08], # Null Channel: two opposed trains
-	[0.0238, 2.18, 5.40, 0.37, 0.35, 0.68, 0.11]  # Last Signal: exposed open-water finish
+	[0.0180, 1.36, 0.30, 0.19, 0.00], # Still Reach: low rolling swell
+	[0.0245, 1.81, 1.25, 0.31, 1.30], # Rust Narrows: compact bars
+	[0.0215, 1.79, 2.04, 0.41, 2.70], # Cinder Ferry: late crossing swell
+	[0.0175, 1.47, 3.50, 0.26, 3.40], # Glass Sound: stretched crests
+	[0.0240, 1.89, 4.70, 0.30, 0.85], # Gull Works: shallow short sets
+	[0.0251, 2.05, 5.17, 0.32, 4.10], # Echo Lock: exposed closing reach
+	[0.0220, 1.96, 0.75, 0.45, 5.60], # Lost Mooring: crossed crests
+	[0.0237, 1.83, 2.32, 0.33, 1.85], # Salt Circuit: staggered sets
+	[0.0212, 2.00, 6.01, 0.24, 5.10], # Ion Basin: open rolling basin
+	[0.0218, 2.06, 3.03, 0.36, 2.12], # Black Cape: stormward point
+	[0.0250, 2.10, 4.43, 0.30, 4.50], # Fume Bank: compressed midcourse
+	[0.0230, 2.07, 2.62, 0.40, 3.36], # Null Channel: two opposed trains
+	[0.0238, 2.18, 5.40, 0.37, 0.35]  # Last Signal: exposed open-water finish
+]
+# Eight authored sectors per route, linearly indexed by u; smooth entry/exit
+# at each station keeps the arrival timing clean and the visible face continuous.
+# Each row represents one route, not one preset shared by a difficulty band.
+const SWELL_STATIONS := [
+	[0.20,0.29,0.42,0.37,0.31,0.25,0.29,0.22,0.10], # Still Reach: one broad low roll
+	[0.19,0.31,0.88,0.50,0.22,0.77,0.48,0.27,0.09], # Rust Narrows: two pinches
+	[0.18,0.31,0.38,0.35,0.23,0.48,0.91,0.63,0.10], # Cinder Ferry: incoming late cross
+	[0.20,0.51,0.68,0.56,0.31,0.59,0.74,0.61,0.15], # Glass Sound: long paired crests
+	[0.18,0.74,0.49,0.76,0.51,0.74,0.46,0.23,0.14], # Gull Works: foamy fast triplet
+	[0.16,0.31,0.68,0.36,0.67,0.45,0.27,1.00,0.19], # Echo Lock: rough exit after calm lock
+	[0.19,0.30,0.49,0.85,1.00,0.80,0.54,0.31,0.11], # Lost Mooring: wide crossed field
+	[0.17,0.85,0.29,0.93,0.31,0.96,0.34,0.90,0.15], # Salt Circuit: shoal–shelter cycles
+	[0.15,0.31,0.36,1.05,0.28,1.02,0.30,0.38,0.15], # Ion Basin: twin compact surge walls
+	[0.22,0.35,0.41,0.49,0.22,0.32,0.72,1.13,0.30], # Black Cape: long exposed final rounding
+	[0.13,0.77,0.47,0.95,0.50,0.99,0.53,0.88,0.16], # Fume Bank: increasingly short chop trains
+	[0.15,0.67,1.06,0.72,0.19,0.68,1.10,0.76,0.19], # Null Channel: split storm belts
+	[0.17,0.66,0.36,0.85,0.36,1.01,0.69,1.12,0.25]  # Last Signal: escalating three-belt run
+]
+const SEA_STYLE := [
+	"INNER SHELTER","CROSS SWELLS","HEAVY BAR","LOW ROLL","BASIN SETS","LOW SLOW ROLL",
+	"TWIN BAR PINCH","LATE CROSS SEAS","LONG TWIN SETS","CHOP TRIPLET","EXIT BAR","CROSSED FIELD",
+	"SHOALS AND SHELTER","TWIN SURGES","OUTER ROUNDING","SHORT CHOP TRAINS","SPLIT STORM BELTS","RISING OUTER SETS"
 ]
 const STEP := 3
 const RANGE := 1120
@@ -75,20 +98,17 @@ func energy(x: float) -> float:
 	return 0.075 + maxf(0.30,sets) * entry * fade
 
 func _open_water_energy(x: float, u: float) -> float:
-	var p: Array = OPEN_WATER[route-5]
-	var centre: float = p[5]
-	var width: float = p[6]
-	var phase: float = p[4]
-	var entry := smoothstep(180.0, 590.0, x)
-	var fade := 1.0 - smoothstep(0.88, 1.015, u)
-	# Two travelling set envelopes and a local bar. Compact natural recovery
-	# gaps get preserved even at the upper end of the difficulty curve.
-	var sets := 0.59 + 0.24 * sin(u * (18.0 + float(route%4)*2.1) + phase)
-	sets += 0.12 * sin(u * 43.0 - phase * 0.85)
-	var bar := 1.0 - smoothstep(width * 0.28, width, absf(u-centre))
-	var lull := 1.0 - smoothstep(0.014, 0.072, absf(u-centre+width+0.08))
-	sets = (sets + 0.29 * bar) * (1.0 - 0.29 * lull)
-	return 0.075 + clampf(sets, 0.18, 1.13) * entry * fade
+	var stations: Array = SWELL_STATIONS[route-5]
+	var at := clampf(u, 0.0, 1.0) * 8.0
+	var i := mini(floori(at), 7)
+	var local := smoothstep(0.0, 1.0, at - i)
+	var swell := lerpf(stations[i], stations[i+1], local)
+	var entry := smoothstep(170.0, 515.0, x)
+	var fade := 1.0 - smoothstep(0.93, 1.018, u)
+	# Small group modulations are subordinate to the authored stretches.
+	# Calm stations cannot become harder than crests by a mere phase change.
+	var pulse := 0.90 + 0.10 * sin(u * (24.0 + float(route%4)*2.25) + float(OPEN_WATER[route-5][4]))
+	return 0.075 + swell * pulse * entry * fade
 
 func sample(x: float, t: float) -> float:
 	if route >= 5:

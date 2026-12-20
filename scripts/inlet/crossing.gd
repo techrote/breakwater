@@ -22,18 +22,25 @@ var toast_time := 0.0
 var distance := 0.0
 var split := 0
 var stars := 0
+var loss_cause := ""
+var first_loss_tick := -1
+var split_ticks: Array[int] = []
+var split_delta_text := ""
 var splash := PackedVector2Array()
 var _over := 0.0
 var _was_aboard := 2
 const START := 138.0
 const PAR := Sea.PAR
 
-func prepare(route: int, craft: int) -> void:
+func prepare(route: int, craft: int, practice_start := 0) -> void:
 	sea = Sea.new(route)
-	sea.update(0.0,START)
+	var spawn := lerpf(START,sea.finish,clampi(practice_start,0,3)*0.25)
+	distance = (spawn-START)/(sea.finish-START)
+	split = clampi(practice_start,0,3)
+	sea.update(0.0,spawn)
 	hull = Hull.new()
 	hull.setup(craft)
-	hull.position = Vector2(START,Sea.LEVEL-3.0)
+	hull.position = Vector2(spawn,(sea.height(spawn) if practice_start>0 else Sea.LEVEL)-3.0)
 	add_child(hull)
 	crew = Crew.new()
 	add_child(crew)
@@ -41,11 +48,17 @@ func prepare(route: int, craft: int) -> void:
 	if not Hazards.SCHEDULE[route].is_empty():
 		hazards = Hazards.new()
 		hazards.setup(sea)
+		if practice_start>0: hazards.prime_before(spawn)
 		add_child(hazards)
 
 func say(s: String, duration := 1.5) -> void:
 	toast = s
 	toast_time = duration
+
+func _loss_if_changed(before: int, reason: String) -> void:
+	if first_loss_tick<0 and crew.aboard()<before:
+		first_loss_tick = tick
+		loss_cause = reason
 
 func _finish(reason: String) -> void:
 	done = reason
@@ -67,12 +80,18 @@ func step(gas: float, trim: float, brace: bool, moving_action := false) -> void:
 		b.apply_central_force(Vector2.RIGHT*b.mass*clampf((START-45-b.position.x)*12.0 - b.linear_velocity.x*5.0,0,380))
 	b.sail(sea,DT,gas,trim,brace)
 	crew.tick(DT,brace)
+	var before := crew.aboard()
 	crew.float_time(b.air_time)
+	_loss_if_changed(before,"LONG AIRTIME")
 	splash = crew.splash_positions()
 	if not launched: return
 	distance = clampf((b.position.x-START) / (sea.finish-START),0,1)
 	var hazard_notice := ""
-	if hazards != null: hazard_notice = hazards.step(b,crew,tick,brace)
+	if hazards != null:
+		before = crew.aboard()
+		var kind := hazards.active
+		hazard_notice = hazards.step(b,crew,tick,brace)
+		if kind >= 0: _loss_if_changed(before,Hazards.TITLE[kind])
 	var deg := absf(wrapf(rad_to_deg(b.rotation),-180.0,180.0))
 	peak = maxf(peak,deg)
 	fastest = maxf(fastest,b.linear_velocity.x)
@@ -81,6 +100,7 @@ func step(gas: float, trim: float, brace: bool, moving_action := false) -> void:
 	if b.impact > 0.28:
 		var n := crew.aboard()
 		crew.impact(b.impact)
+		_loss_if_changed(n,"HARD LANDING")
 		impacts += 1
 		worst = maxf(b.impact,worst)
 		if n == crew.aboard() and toast_time <= 0.0:
@@ -88,16 +108,20 @@ func step(gas: float, trim: float, brace: bool, moving_action := false) -> void:
 			elif b.impact >= 1.0 and brace: say("STRAPS HELD",0.75)
 	if deg >= 112.0:
 		_over += DT
-		if _over > 0.24: crew.release_all()
+		if _over > 0.24:
+			before = crew.aboard()
+			crew.release_all()
+			_loss_if_changed(before,"HULL INVERSION")
 	else:
 		_over = 0.0
 	if crew.aboard() < _was_aboard:
 		say("CREW OVERBOARD" if crew.aboard()==1 else "NO CREW HELD",1.8)
 		_was_aboard = crew.aboard()
-	if split < 3 and distance > 0.25*float(split+1):
+	while split < 3 and distance > 0.25*float(split+1):
 		split += 1
+		split_ticks.append(tick)
 		if toast_time<=0.0: say(["OUTER BAR","HALFWAY","LAST SET"][split-1],0.85)
-	if not hazard_notice.is_empty(): say(hazard_notice,Hazards.WARN/60.0)
+	if not hazard_notice.is_empty(): say(hazard_notice,hazards.warn_ticks/60.0)
 	if _over > 1.2 or b.position.y > 420:
 		_finish("CAPSIZED")
 	elif b.position.x >= sea.finish and deg < 65.0 and b.wet > 0.08:

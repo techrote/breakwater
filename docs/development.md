@@ -66,3 +66,13 @@ The verification launcher keeps the historical 24 original Blend trace compariso
 The probe selects Fowl Play and Dock 51 through the game scene, captures warnings/active hazards and a real full-throttle wipeout. PNGs are 640 × 360 logical viewport images, even at smaller window sizes. This is not a rendering benchmark.
 
 The evidence folder is excluded from Godot import. Its cast snapshots are historical and may require their contemporary scripts. Hash records refer to the original runs, with machine-specific paths shortened. Keep the active tests separate.
+
+## Second polish pass
+
+* Practice uses one of four chart positions and skips markers already behind the launch point. It has no medal, clear, time or split eligibility. The slower Z cruise and standard Space cruise are mutually exclusive; manual forward or reverse cancels both. The chase camera looks farther ahead as boat speed gains.
+* Score debrief records the first actual loss of a restraint, before later releases or capsizes can obscure it. Personal-best split times use the same fixed step clock and only compare saved solo, both-held results. Display and mute options have their own configuration file.
+* New hazards vary by kind and sector in warning/active duration. Visual and audio alert and activation cues are distinct. Pulse heat limits sustained firing, with a cooldown and hit flash; a short burst can still disable an emitter.
+* Expansion coast stations and wave envelopes are individually authored. The original three courses retain numeric driving fixtures, and the first five retain their sea profiles. Expansion pars invite a faster line than the first release without requiring shooting.
+* The water shader uses a persistent indexed quad strip and a narrow analytic crest data row, rather than remeshing on every draw. Close water has directional sky reflection and wind-driven foam, with exact flat-mode fallback coverage.
+
+Graphical checks: tests/inlet/visual_polish.gd visits actual course selection and practice starts on Cinder Ferry, Ion Basin and Last Signal; add -- --compact to check a 360 × 260 window. The ordinary verification suite checks course, crew, solo score, practice exclusion, heat/cooldown and the 24 baseline traces. For paced validation, tests/inlet/courses.gd accepts --start=5 --cap=0.60 --care-only after Godot's separating --.

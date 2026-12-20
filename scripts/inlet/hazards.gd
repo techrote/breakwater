@@ -44,6 +44,9 @@ var contacts := 0
 var exposure := 0.0
 var hit := false
 var hp := 0
+var hit_flash := 0
+var warn_ticks := WARN
+var live_ticks := LIVE
 var now := 0
 var wrecks: Array[Vector3] = []
 
@@ -52,15 +55,28 @@ func setup(ocean: Sea) -> void:
 	marks = SCHEDULE[sea.route]
 	z_index = 7
 
+# Practice starts at a chart marker without retroactively firing old encounters.
+func prime_before(x: float) -> void:
+	while next < marks.size() and float(marks[next][0]) < x:
+		next += 1
+
 static func risk(speed: float, held: bool) -> float:
 	return smoothstep(78.0, 153.0, absf(speed)) * (0.31 if held else 1.0)
 
 func advance(x: float, tick: int) -> String:
 	now = tick
+	hit_flash = maxi(0,hit_flash-1)
 	var warning := ""
 	while next < marks.size() and x >= float(marks[next][0]):
 		fired.append(Vector2i(next,tick))
 		active = int(marks[next][1])
+		warn_ticks = WARN
+		live_ticks = LIVE
+		if sea.route >= 5:
+			# Shoal hazards pulse briefly; beam fields take longer to charge
+			# and hold on station. The final sector gives less grace time.
+			warn_ticks = int([69,75,85][active]) - (9 if sea.route>=12 else 0)
+			live_ticks = int([38,29,51][active])
 		started = tick
 		left = float(marks[next][0])+LEAD
 		right = left + float(WIDTH[active])
@@ -69,7 +85,7 @@ func advance(x: float, tick: int) -> String:
 		hp = 1 if active == GULL else 2
 		warning = TITLE[active] + " - EASE / BRACE"
 	clock = tick - started
-	if clock >= WARN + LIVE:
+	if clock >= warn_ticks + live_ticks:
 		active = -1
 	queue_redraw()
 	return warning
@@ -78,7 +94,7 @@ func care_throttle(x: float) -> float:
 	return 0.26 if active >= 0 and x < right else 0.70
 
 func affects(pos: Vector2) -> bool:
-	if active < 0 or clock < WARN or pos.x < left or pos.x >= right:
+	if active < 0 or clock < warn_ticks or pos.x < left or pos.x >= right:
 		return false
 	var height := sea.height(pos.x)
 	if active == SHARK:
@@ -99,7 +115,7 @@ func step(b: RigidBody2D, crew: Node, tick: int, brace: bool) -> String:
 		contacts += 1
 		crew.impact(0.34 + load * [0.98,0.82,0.91][active])
 	exposure += load
-	var profile := sin(PI * clampf(float(clock-WARN+1)/LIVE,0.0,1.0))
+	var profile := sin(PI * clampf(float(clock-warn_ticks+1)/live_ticks,0.0,1.0))
 	match active:
 		SHARK:
 			b.apply_central_force(b.mass * Vector2(-92.0,-54.0) * load * profile)
@@ -116,7 +132,7 @@ func _emitter_center() -> Vector2:
 	var y := sea.height(mid)
 	match active:
 		SHARK:
-			return Vector2(lerpf(left-30.0,right+12.0,clampf(float(clock)/(WARN+LIVE),0,1))+7,y-5)
+			return Vector2(lerpf(left-30.0,right+12.0,clampf(float(clock)/(warn_ticks+live_ticks),0,1))+7,y-5)
 		GULL:
 			return Vector2(mid,y-77)
 		BEAM:
@@ -131,6 +147,7 @@ func targets() -> Array:
 func damage(id: int, point: Vector2) -> bool:
 	if active<0 or id!=next-1 or hp<=0: return false
 	hp -= 1
+	hit_flash = 9
 	if hp>0: return false
 	wrecks.append(Vector3(point.x,point.y,now))
 	active = -1
@@ -162,7 +179,7 @@ func _draw() -> void:
 	var mid := (left+right)*0.5
 	var y := sea.height(mid)
 	var color: Color = TINT[active]
-	var firing := clock >= WARN
+	var firing := clock >= warn_ticks
 	# Both edges are marked. Slow outside the bracket; the timer is visible.
 	for edge: float in [left,right]:
 		_area(edge-1,y-40,3,45,INK)
@@ -171,12 +188,12 @@ func _draw() -> void:
 	for x in range(int(left),int(right),8):
 		_area(x,y+7,4,2,Color(color,0.75))
 	_area(mid-21,y-49,42,7,INK)
-	var fraction := 1.0 - float(clock)/WARN if not firing else 1.0-float(clock-WARN)/LIVE
+	var fraction := 1.0 - float(clock)/warn_ticks if not firing else 1.0-float(clock-warn_ticks)/live_ticks
 	_area(mid-19,y-47,38*clampf(fraction,0.0,1.0),3,color)
 	var lumin := Color("fff6dc")
 	match active:
 		SHARK:
-			var fin := Vector2(lerpf(left-30.0,right+12.0,clampf(float(clock)/(WARN+LIVE),0,1)),y+2)
+			var fin := Vector2(lerpf(left-30.0,right+12.0,clampf(float(clock)/(warn_ticks+live_ticks),0,1)),y+2)
 			draw_colored_polygon(PackedVector2Array([fin+Vector2(-27,3),fin+Vector2(-9,-5),fin+Vector2(4,-18),fin+Vector2(11,-6),fin+Vector2(25,2),fin+Vector2(12,9),fin+Vector2(-9,10)]),INK)
 			_area(fin.x+12,fin.y-2,4,2,color)
 			_area(left,y-13,right-left,3 if firing else 1,Color(color,0.95 if firing else 0.42))
@@ -186,7 +203,7 @@ func _draw() -> void:
 				var x := mid+float(i-1)*28.0
 				_bird(x,y-79.0-float(i%2)*12, sin(float(clock+i*9)*0.23)*8,color)
 				if firing:
-					var phase := fposmod(float(clock-WARN+i*7),19.0)/19.0
+					var phase := fposmod(float(clock-warn_ticks+i*7),19.0)/19.0
 					_area(x-1,lerpf(y-76,y,phase),3,6,color)
 					_area(x-8,y-3,16,3,Color(color,0.72))
 		BEAM:
@@ -200,10 +217,10 @@ func _draw() -> void:
 				_area(mid-19+i*11,top-1,5,2,lumin)
 			if firing:
 				for i in 5:
-					var level := fposmod(float(i*17+(clock-WARN)*4),84.0)
+					var level := fposmod(float(i*17+(clock-warn_ticks)*4),84.0)
 					var width := lerpf(14.0,(right-left)*0.45,level/84.0)
 					_area(mid-width,top+level,width*2,1,Color(color,0.66))
 	var mark := _emitter_center()
 	_area(mark.x-4,mark.y-2,8,5,INK)
-	_area(mark.x-3,mark.y-1,6,2,color)
+	_area(mark.x-3,mark.y-1,6,2,lumin if hit_flash>0 else color)
 	if hp>1: _area(mark.x-1,mark.y+2,2,1,lumin)

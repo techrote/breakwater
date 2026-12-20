@@ -19,7 +19,7 @@ func expect(v: bool, msg: String) -> void:
 		push_error(msg)
 func _check(start: int) -> void:
 	print("ready time us ", Time.get_ticks_usec()-start)
-	expect(stage._bank.size()==15,"bank")
+	expect(stage._bank.size()==17,"bank")
 	expect(stage.get_child_count()==7,"voice pool")
 	for id in stage._bank:
 		var track: AudioStreamWAV=stage._bank[id]

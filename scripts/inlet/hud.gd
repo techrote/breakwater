@@ -18,6 +18,7 @@ var ui: Node
 var font := Type.new()
 var targets := {}
 var ui_font: Font = ThemeDB.fallback_font
+const TRACK_START := 138.0 # Same launch origin used by crossing.gd.
 const DOCK_DEMO_LABELS := ["F/G  DEMO RUN","WASD TAKE OVER"]
 const DOCK_DEMO_X := 436
 const DOCK_MUTE_X := 555
@@ -30,9 +31,9 @@ func _text(x: int,y: int,text: String,c:=PAPER,k:=1,bold:=false) -> void:
 	# Single-pixel bitmap strokes can vanish when a small window downsamples.
 	# The vector fallback stays inside the same logical text budget.
 	if k==1 and (get_window().size.x < 640 or get_window().size.y < 360):
-		var actual_width := ui_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		var actual_width := ui_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 		draw_set_transform(Vector2(x,y),0.0,Vector2(minf(1.0,text.length()*6.0/maxf(1.0,actual_width)),1.0))
-		draw_string(ui_font,Vector2(0,8),text,HORIZONTAL_ALIGNMENT_LEFT,-1,10,c)
+		draw_string(ui_font,Vector2(0,9),text,HORIZONTAL_ALIGNMENT_LEFT,-1,11,c)
 		draw_set_transform(Vector2.ZERO)
 	else:
 		font.stamp(self,x,y,text,c,k,bold)
@@ -81,6 +82,36 @@ func _course_tint(course: int) -> Color:
 func _short_title(title: String, limit: int) -> String:
 	return title if title.length()<=limit else title.left(limit-1).strip_edges()+"."
 
+func _route_ticks(route: int,x: int,y: int,w: int,scale: int) -> void:
+	var lane: Array = Hazard.SCHEDULE[route]
+	for mark: Array in lane:
+		var progress := clampf((float(mark[0])-TRACK_START)/(Sea.LENGTHS[route]-TRACK_START),0.0,1.0)
+		var dx := x+roundi(progress*w)
+		var id: int = mark[1]
+		var color: Color = Hazard.TINT[id]
+		_bar(dx,y-(id+2)*scale,scale*2,(id+2)*scale,color)
+		_bar(dx+scale*2,y-scale,scale,scale,color)
+
+func _course_card(tint: Color) -> void:
+	var route: int = ui.route
+	var medals: int = ui.clearance(route)
+	var lane: Array = Hazard.SCHEDULE[route]
+	_panel(321,18,303,104,tint)
+	_text(333,28,"ROUTE %02d / DEPARTURE BRIEF"%(route+1),ICE)
+	_text(333,43,Sea.NAMES[route],PAPER,2)
+	_text(333,62,"SEA / "+Sea.SEA_STYLE[route],tint)
+	_bar(334,77,276,2,NAVY)
+	_bar(334,75,1,5,PAPER)
+	_bar(609,75,1,5,PAPER)
+	_route_ticks(route,335,78,273,2)
+	var threats: Array[String] = []
+	for mark: Array in lane:
+		var contact: String = Hazard.TITLE[mark[1]]
+		if not threats.has(contact): threats.append(contact)
+	_text(333,86,("NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)),ICE)
+	_text(333,103,"PAR %dS   LIMIT %dS"%[int(Sea.PAR[route]),Sea.LIMITS[route]],PAPER)
+	_text(508,103,"BEST MEDALS %d/3"%medals,tint)
+
 func _dock() -> void:
 	var sector: int = ui.sector()
 	var tint := _course_tint(ui.route)
@@ -89,7 +120,8 @@ func _dock() -> void:
 	_panel(16,18,291,76,tint)
 	_text(28,28,"FLOOD CONTROL / TRANSIT TERMINAL",ICE)
 	_text(26,41,"BREAKWATER",PAPER,4)
-	_text(28,79,"%02d / "%(ui.route+1)+_short_title(Sea.NAMES[ui.route],39),tint)
+	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
+	_course_card(tint)
 	_bar(0,217,640,143,INK)
 	_bar(0,217,640,2,NAVY)
 	_bar(16,217,116,2,tint)
@@ -113,8 +145,11 @@ func _dock() -> void:
 	var record: float = ui.best()
 	_text(302,280,"CREW RECORD  "+("%.2fS"%record if record>0 else "--"),ICE)
 	_text(494,280,"V  FX "+("ON" if ui.water_effects else "OFF"),ICE)
-	_text(16,303,"PAR %dS / LIMIT %dS / BOTH HELD"%[int(ui.run.PAR[ui.route]),Sea.LIMITS[ui.route]],PAPER)
-	_text(302,303,_short_title(Sea.BRIEFS[ui.route],52),tint)
+	_button(16,296,42,"<",KEY_BRACKETLEFT,ICE)
+	_text(65,302,"LEG %d/4"%(ui.practice_slot+1),ICE)
+	_button(123,296,42,">",KEY_BRACKETRIGHT,ICE)
+	_button(174,296,116,"B  PRACTICE",KEY_B,LEMON)
+	_text(302,302,"PRACTICE START / NO MEDALS OR RECORDS",ICE)
 	_button(16,321,155,"ENTER  DEPART",KEY_ENTER,LEMON,true)
 	_button(182,321,118,"F  DEMO FAST",KEY_F,RED)
 	_button(307,321,118,"G  DEMO BRACE",KEY_G,CYAN)
@@ -131,17 +166,17 @@ func _field_guide() -> void:
 	_text(70,80,"DOCK / ROUTE BOARD",LEMON)
 	_text(70,94,"Q/E SWITCH SECTOR. 1-6 SELECT A COURSE. TAB CYCLES HULL.")
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
-	_text(70,122,"DEMO TAKEOVERS NEVER COUNT TOWARD RECORDS OR CLEARANCES.",ICE)
+	_text(70,122,"BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
-	_text(70,159,"W/S POWER. A/D PITCH. SHIFT BRACES CREW. SPACE SETS CRUISE.")
+	_text(70,159,"W/S POWER. A/D PITCH. SHIFT BRACES. SPACE / Z CRUISE MODES.")
 	_text(70,173,"P PAUSES. R RETRIES. ESC DOCKS. C CAMERA. V FX. M SOUND.",ICE)
 	_text(70,196,"HAZARDS / READ THE WATER",LEMON)
-	_text(70,210,"BUOYS AND WARNINGS MARK THREATS. EASE OFF OR BRACE EARLY.")
-	_text(70,224,"WAIT FOR A CLEAR WINDOW OR SHOOT THE GLOWING EMITTER.",ICE)
-	_text(70,235,"X AIM ASSIST / MOUSE CLICK FIRES TOWARD THE CURSOR.",ICE)
+	_text(70,210,"THE BRIEF MAPS THREAT MARKERS. THE WARNING PRECEDES THE HIT.")
+	_text(70,224,"EASE OFF OR BRACE. WAIT FOR CLEAR WATER OR HIT THE EMITTER.",ICE)
+	_text(70,236,"X AIM ASSIST / CLICK AIMED FIRE. EASE OFF WHEN HOT.",ICE)
 	_text(70,247,"SCORING / THREE MEDALS",LEMON)
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
-	_text(70,275,"SECTOR PIPS SHOW YOUR BEST MEDAL COUNT ON EACH COURSE.",ICE)
+	_text(70,275,"ROUTE PIPS SHOW YOUR BEST. DEMOS NEVER COUNT, EVEN AFTER TAKEOVER.",ICE)
 	_button(70,300,174,"I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
 
 
@@ -170,6 +205,7 @@ func _draw() -> void:
 	_bar(239,14,int(215*r.distance),3,CYAN)
 	for i in 5:
 		_bar(238+roundi(i*53.7),12,3,7,PAPER if r.distance*4>=i else NAVY)
+	_route_ticks(ui.route,239,13,215,1)
 	_bar(237+roundi(215*r.distance),8,3,13,LEMON)
 	_bar(234+roundi(215*r.distance),8,9,1,LEMON)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
@@ -177,25 +213,41 @@ func _draw() -> void:
 	_text(555,6,str(crew)+"/2",PAPER if crew==2 else RED,2)
 	_text(597,12,"HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
-	if ui.demo_run and not show_results:
+	if (ui.demo_run or ui.practice_run) and not show_results:
 		_ribbon(9,36,174,15,INK)
 		var badge := "DEMO / NO RECORD"
 		if ui.pilot=="full": badge = "DEMO / HIGH POWER"
 		elif ui.pilot=="care": badge = "DEMO / BRACED"
+		if ui.practice_run: badge = "PRACTICE / NO RECORD"
 		_text(18,40,badge,LEMON)
+	if not show_results and ui.pulse!=null:
+		var hot: bool = ui.pulse.locked
+		var heat: float = clampf(ui.pulse.heat,0.0,1.0)
+		var thermal := RED if hot else (LEMON if heat>0.65 else CYAN)
+		_ribbon(190,35,181,16,INK)
+		_text(198,39,"COOLING" if hot else "PULSE HEAT",thermal)
+		_bar(270,41,89,4,NAVY)
+		_bar(270,41,roundi(89*heat),4,thermal)
+		_bar(337,40,1,6,PAPER)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
-	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.clock < Hazard.WARN
+	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.clock < r.hazards.warn_ticks
 	if warning:
 		notice = Hazard.TITLE[r.hazards.active]+" / EASE OR BRACE"
+	if not show_results and r.hazards != null and r.hazards.active >= 0:
+		var hazard_id: int = r.hazards.active
+		var window: int = r.hazards.warn_ticks if warning else r.hazards.warn_ticks+r.hazards.live_ticks
+		var tenths: int = ceili(maxi(0,window-r.hazards.clock)/6.0)
+		_ribbon(412,35,216,16,INK)
+		_text(423,39,("%s %d.%dS"%["THREAT IN" if warning else "FIELD LIVE",tenths/10,tenths%10]),Hazard.TINT[hazard_id])
 	if not notice.is_empty() and not show_results:
 		var w: int = notice.length()*12+28
 		_panel(320-w/2,54,w,25,_course_tint(ui.route))
 		_text(335-w/2,59,notice,LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
-	_text(10,331,"W/S POWER   A/D BOW   SHIFT BRACE   SPACE CRUISE   X FIRE   C CAM   P PAUSE   R RETRY   ESC DOCK",ICE)
+	_text(10,331,"W/S POWER  A/D BOW  SHIFT BRACE  SPACE/Z CRUISE  X FIRE  C CAM  P PAUSE  R RETRY  ESC DOCK",ICE)
 	_text(10,346,("BRACED" if r.braced else "LOOSE"),LEMON if r.braced else PAPER)
-	_text(80,346,("CRUISE" if ui.assist else "MOTOR"),CYAN)
+	_text(80,346,("CAREFUL" if ui.careful_cruise else ("CRUISE" if ui.assist else "MOTOR")),CYAN)
 	_bar(125,347,68,5,NAVY)
 	_bar(125,347,int(absf(b.pilot.throttle)*68),5,CYAN if b.grip>0.1 else RED)
 	_text(209,346,"BOW %+03d"%roundi(wrapf(-rad_to_deg(b.rotation),-180,180)),PAPER)
@@ -205,7 +257,7 @@ func _draw() -> void:
 	_text(554,346,"M "+("SOUND OFF" if ui.muted else "SOUND ON"),ICE)
 	if not r.launched and not ui.frozen:
 		_panel(173,66,296,26,_course_tint(ui.route))
-		_text(186,75,"W APPLY POWER   /   SPACE SET CRUISE",PAPER)
+		_text(186,75,"W APPLY POWER   /   SPACE OR Z CRUISE",PAPER)
 	if show_results:
 		_card()
 	elif ui.frozen:
@@ -221,12 +273,24 @@ func _draw() -> void:
 func _score_rect(hull_x: float) -> Rect2i:
 	return Rect2i(Vector2i(322 if hull_x<320.0 else 12,39),SCORE_SIZE)
 
+func _debrief(r: Node,n: int) -> String:
+	# Use only the confirmed terminal result, not incidental hazard contacts.
+	if n<2 and r.loss_cause!="":
+		return "FIRST LOSS %sS / %s"%[_time(r.first_loss_tick),r.loss_cause]
+	if r.done=="TOWED": return "TIME LIMIT / KEEP POWER BETWEEN WAVE SETS"
+	if r.done=="CAPSIZED": return "BOAT LOST / EASE BEFORE CRESTS, TRIM IN AIR"
+	if n<2: return "CREW LOST / HOLD SHIFT BEFORE HARD LANDINGS"
+	if r.tick>r.PAR[ui.route]*60: return "PAR MISSED / BUILD SPEED ON CLEAR WATER"
+	if ui.practice_run: return "PRACTICE / RETURN TO DOCK FOR A TIMED RUN"
+	if ui.demo_run: return "DEMO / DRIVE SOLO TO LOG THIS CLEARANCE"
+	return "ALL CHECKS PASSED / TRY THE NEXT COURSE"
+
 func _card() -> void:
 	var r = ui.run
 	var home: bool = r.done=="HOME"
 	var n: int = r.crew.aboard()
-	var phrase: String = ["CREW LOST","PARTIAL RECOVERY","TRANSFER COMPLETE"][n] if home else ("HULL INVERSION" if r.done=="CAPSIZED" else "TOW DISPATCHED")
-	if home and ui.cleared_count()==Sea.NAMES.size(): phrase = "NETWORK CLEARED"
+	var phrase: String = ["CREW LOST","PARTIAL RECOVERY","TRANSFER COMPLETE"][n] if home else ("HULL LOST" if r.done=="CAPSIZED" else "TOW DISPATCHED")
+	if home and ui.cleared_count()==Sea.NAMES.size() and not ui.practice_run and not ui.demo_run: phrase = "NETWORK CLEARED"
 	var hull_screen: Vector2 = r.hull.get_global_transform_with_canvas().origin
 	var rect := _score_rect(hull_screen.x)
 	var x := rect.position.x
@@ -234,14 +298,18 @@ func _card() -> void:
 	_panel(x,y,rect.size.x,rect.size.y,CYAN if home else RED)
 	_text(x+10,y+9,("FINISH" if home else r.done)+" / "+Sea.NAMES[ui.route]+" / "+_time(r.tick)+"S ACTIVE",ICE)
 	_text(x+10,y+22,phrase,PAPER,2)
-	_text(x+10,y+41,"HELD %d/2   AIR %.2fS"%[n,r.max_air]+("   DEMO / NO RECORD" if ui.demo_run else ""),ICE)
+	var shots: int = ui.pulse.shot_count if ui.pulse!=null else 0
+	var downed: int = r.hazards.wrecks.size() if r.hazards!=null else 0
+	var extras := ("  DEMO" if ui.demo_run else ("  PRACTICE" if ui.practice_run else ""))+("  SHOTS %d / DOWN %d"%[shots,downed] if shots>0 or downed>0 else "  RUN %d%%"%roundi(r.distance*100))
+	_text(x+10,y+41,"HELD %d/2  AIR %.2fS"%[n,r.max_air]+extras,ICE)
 	for i in 3:
 		var passed: bool = home and (i==0 or (i==1 and n==2) or (i==2 and r.tick<=r.PAR[ui.route]*60))
 		_bar(x+10+99*i,y+55,94,15,DECK if passed else Color("192123"))
 		_text(x+17+99*i,y+59,("* " if passed else "- ")+["FINISH","BOTH HELD","TIME"][i],CYAN if passed else ICE)
 	_button(x+10,y+79,92,("ENTER DRIVE" if ui.demo_run else "ENTER RETRY"),KEY_ENTER,LEMON,true)
 	_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
-	if home:
-		_button(x+204,y+79,92,("N TOUR DONE" if ui.cleared_count()==Sea.NAMES.size() else "N NEXT"),KEY_N,CYAN,true)
+	if home and not ui.practice_run:
+		_button(x+204,y+79,92,("N REVIEW" if ui.cleared_count()==Sea.NAMES.size() else "N NEXT"),KEY_N,CYAN,true)
 	else:
-		_text(x+212,y+85,"RECHECK LINE",ICE)
+		_text(x+212,y+85,"NO CLEAR",ICE)
+	_text(x+10,y+97,_short_title(_debrief(r,n),47),LEMON if not home or n<2 else ICE)
