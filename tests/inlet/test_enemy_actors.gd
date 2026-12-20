@@ -62,10 +62,28 @@ func _run() -> void:
 		for i in 3: await physics_frame
 		lane.step(hull, crew, 3, false)
 		expect(lane.contacts == 0 and lane.swats == 0, "near miss registered a swat")
+		var stern := hull.position + Vector2(-52.0 * hull.beam, -8.0)
+		var stern_contact := false
+		for tick in range(4, 10):
+			gull.position = stern
+			gull.linear_velocity = Vector2.ZERO
+			await physics_frame
+			stern_contact = stern_contact or gull.get_colliding_bodies().has(hull)
+			lane.step(hull, crew, tick, false)
+		expect(stern_contact and lane.contacts == 1 and lane.swats == 0 and lane.targets().size() == 1,
+			"stern overlap must be genuine, harmless and idempotent")
+		var separated := false
+		for tick in range(10, 14):
+			gull.position = nose + Vector2(0, -80)
+			gull.linear_velocity = Vector2.ZERO
+			await physics_frame
+			separated = separated or not gull.get_colliding_bodies().has(hull)
+			lane.step(hull, crew, tick, false)
+		expect(separated and lane.swats == 0, "stern and bow contact must be separate native episodes")
 		gull.position = nose + Vector2(0, -3)
 		gull.linear_velocity = Vector2.ZERO
 		var bow_contact := false
-		for tick in range(4, 16):
+		for tick in range(14, 26):
 			await physics_frame
 			bow_contact = bow_contact or gull.get_colliding_bodies().has(hull)
 			lane.step(hull, crew, tick, false)
@@ -77,9 +95,9 @@ func _run() -> void:
 		await process_frame
 		expect(gull.collision_layer == 0 and gull.collision_mask == 0, "wreck kept live Rapier collision")
 		hull.position.x -= 4.0
-		lane.step(hull, crew, 17, false)
+		lane.step(hull, crew, 27, false)
 		hull.position.x += 4.0
-		lane.step(hull, crew, 18, false)
+		lane.step(hull, crew, 28, false)
 		expect(lane.fired.size() == 1 and lane.swats == 1 and lane.wrecks.size() == 1,
 			"recrossing wake duplicated a swat or encounter")
 	scene.queue_free()

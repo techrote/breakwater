@@ -104,7 +104,7 @@ func _place(index: int, tick: int) -> void:
 	var unit:=Actor.new()
 	unit.setup_actor(kind,index,Vector2(x,y))
 	add_child(unit)
-	_bodies[index]={"body":unit,"home":Vector2(x,y),"phase_tick":tick,"aim":Vector2.ZERO,"impact":false,"payload":false,
+	_bodies[index]={"body":unit,"home":Vector2(x,y),"phase_tick":tick,"aim":Vector2.ZERO,"impact":false,"touching":false,"payload":false,
 		"beam":false,"gone":false,"max_x":x,"deleted_at":-1,"born":tick}
 	fired.append(Vector2i(index,tick))
 
@@ -172,9 +172,14 @@ func _boat_bow(b: RigidBody2D) -> Vector2:
 	return b.global_position+Vector2(48.0*float(b.get("beam")),-8).rotated(b.rotation)
 
 func _contact(unit: Actor, b: RigidBody2D, crew: Node, row: Dictionary, tick: int, brace: bool) -> void:
-	if row.impact or not unit.get_colliding_bodies().has(b): return
+	if not unit.get_colliding_bodies().has(b):
+		row.touching=false
+		return
+	if row.touching: return
+	row.touching=true
+	var first: bool=not row.impact
 	row.impact=true
-	contacts+=1
+	if first: contacts+=1
 	var nose:=_boat_bow(b)
 	# A swat is an actual collider contact ahead of the hull, not a field occupancy.
 	if unit.kind==GULL and unit.global_position.distance_to(nose)<36.0 and b.linear_velocity.y<22.0:
@@ -182,7 +187,7 @@ func _contact(unit: Actor, b: RigidBody2D, crew: Node, row: Dictionary, tick: in
 		_disable(unit.entity_id,tick)
 		return
 	var closing: float=(b.linear_velocity-unit.linear_velocity).length()
-	if unit.kind!=GULL and closing>64:
+	if first and unit.kind!=GULL and closing>64:
 		_lose(crew,(0.30+clampf((closing-64.0)/164.0,0.0,0.85))*(0.39 if brace else 1.0),TITLE[unit.kind])
 
 func _drive(row: Dictionary, b: RigidBody2D, crew: Node, tick: int, brace: bool) -> void:
