@@ -23,12 +23,16 @@ func _initialize() -> void:
 		if arg.begins_with("--stop="): stop = clampi(arg.get_slice("=",1).to_int(),4,Sea.NAMES.size())
 		if arg.begins_with("--cap="): cap = clampf(arg.get_slice("=",1).to_float(),0.50,0.70)
 		if arg=="--care-only": careful_only = true
+	if "--first-three" in OS.get_cmdline_user_args():
+		start = 0
+		stop = 3
+		careful_only = true
 	check(Sea.NAMES.size()==18 and Sea.NAMES.size()==Sea.LENGTHS.size(), "missing courses")
 	check(Sea.THEMES.size()==18 and Sea.BRIEFS.size()==18, "missing course art or brief")
 	check(Hazard.SCHEDULE.size()==18 and Sea.PAR.size()==18 and Sea.LIMITS.size()==18,"missing course rules")
 	for r in range(start,stop):
 		_check_lane(r)
-		if r<5: check(Run.PAR[r]==PAR[r-3],"original expansion par preserved")
+		if r in [3,4]: check(Run.PAR[r]==PAR[r-3],"original expansion par preserved")
 		check(Run.PAR[r]<Sea.LIMITS[r],"course par before deadline")
 		for b in (3 if r in [3,4] else 1):
 			for style in ([1] if careful_only else [0,1]):
