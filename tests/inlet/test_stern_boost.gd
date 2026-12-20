@@ -2,6 +2,9 @@ extends SceneTree
 const Run := preload("res://scripts/inlet/crossing.gd")
 const HarnessRoute := 5
 const Rescue := 2
+const Hull := preload("res://scripts/inlet/hull.gd")
+const Sea := preload("res://scripts/inlet/swell.gd")
+const Hazard := preload("res://scripts/inlet/hazards.gd")
 var checks := 0
 var failures := 0
 
@@ -20,85 +23,165 @@ func fixture(craft := Rescue) -> Run:
 	stage.prepare(HarnessRoute,craft)
 	return stage
 
-func start_at(stage: Run, delta_y: float) -> void:
+func start_at(stage: Run, depth: float) -> void:
 	var hull := stage.hull
-	hull.position.y = stage.sea.height(hull.position.x) + delta_y
+	hull.position.y = stage.sea.height(hull.position.x) + depth
 	hull.rotation = 0.0
 	hull.linear_velocity = Vector2.ZERO
 	hull.angular_velocity = 0.0
 
 func _run() -> void:
+	if OS.get_cmdline_user_args().has("--native-swat"):
+		await _native_swat()
+		return
 	for craft in [0, 1]:
 		var other := fixture(craft)
 		await physics_frame
-		start_at(other,6.0)
-		for i in 45:
-			other.step(0.0,0.0,true,true,false)
-			if other.hull.stern_boost_ready: break
-			await physics_frame
+		start_at(other, -60.0)
 		other.step(0.0,0.0,true,true,true)
-		expect(other.hull.stern_boost_count == 1, "eligible hull %d did not boost" % craft)
+		expect(other.hull.stern_boost_count == 1 and not other.hull.stern_supported,
+			"fresh hull %d did not start its rocket in air" % craft)
 		other.queue_free()
 		await process_frame
 
-	var dry := fixture()
+	var ocean := Sea.new(HarnessRoute)
+	ocean.update(0.0,Run.START)
+	var dry := Hull.new()
+	dry.setup(Rescue)
+	dry.position = Vector2(Run.START,ocean.height(Run.START) - 650.0)
+	root.add_child(dry)
 	await physics_frame
-	start_at(dry,-50.0)
-	dry.step(0.0,0.0,true,true,true)
-	expect(not dry.hull.stern_supported and dry.hull.stern_boost_count == 0,
-		"dry boost fired")
-	var dry_landed := false
-	for i in 200:
+	var initial_x := dry.position.x
+	dry.sail(ocean,1.0/60.0,0.0,0.0,true,true)
+	expect(not dry.stern_supported and dry.stern_boost_count == 1
+		and dry.stern_boost_time > 0.0, "fresh airborne rocket failed to ignite")
+	var later_acceleration := 0
+	var burning_samples := 0
+	var prev_vx := dry.linear_velocity.x
+	for i in 22:
 		await physics_frame
-		dry.step(0.0,0.0,true,true,true)
-		dry_landed = dry_landed or dry.hull.stern_supported
-		if dry.done != "": break
-	expect(dry_landed, "dry fixture never landed to exercise rejection across rewet")
-	expect(dry.hull.stern_boost_count == 0, "dry held boost was queued through landing")
+		var vx := dry.linear_velocity.x
+		if dry.stern_boost_time > 0.0 and not dry.stern_supported:
+			burning_samples += 1
+			if i >= 3 and vx > prev_vx + 0.5: later_acceleration += 1
+		prev_vx = vx
+		dry.sail(ocean,1.0/60.0,0.0,0.0,true,true)
+	expect(burning_samples >= 8 and burning_samples <= 18 and later_acceleration >= 5,
+		"rocket was not a bounded multi-tick force in air")
+	expect(dry.position.x > initial_x and dry.stern_boost_time <= 0.0,
+		"rocket did not move the hull or failed to end")
+	for i in 55:
+		await physics_frame
+		dry.sail(ocean,1.0/60.0,0.0,0.0,true,false)
+	expect(not dry.stern_supported, "high airborne fixture touched down too soon")
+	await physics_frame
+	dry.sail(ocean,1.0/60.0,0.0,0.0,true,true)
+	expect(dry.stern_boost_count == 1, "cooldown alone allowed a second airborne ignition")
 	dry.queue_free()
 	await process_frame
 
-	var stage := fixture()
+	var wet := fixture()
 	await physics_frame
-	start_at(stage, 6.0)
-	for i in 45:
-		stage.step(0.0,0.0,true,true,false)
-		if stage.hull.stern_boost_ready: break
+	start_at(wet,6.0)
+	wet.step(0.0,0.0,true,true,false)
+	expect(wet.hull.stern_supported, "water launch fixture is not supported")
+	await physics_frame
+	wet.step(0.0,0.0,true,true,true)
+	expect(wet.hull.stern_boost_count == 1, "water launch failed to ignite")
+	var max_height := 0.0
+	var dry_during_burn := false
+	var continued_dry_acceleration := 0
+	var genuine_landing := false
+	var dry_ticks := 0
+	var prev := wet.hull.linear_velocity.x
+	for i in 220:
 		await physics_frame
-	expect(stage.hull.stern_supported and stage.hull.stern_boost_ready,
-		"wet test fixture did not warm up and become supported")
+		var vx := wet.hull.linear_velocity.x
+		wet.step(0.0,0.0,true,true,true)
+		var altitude := wet.sea.height(wet.hull.position.x) - wet.hull.position.y
+		max_height = maxf(max_height,altitude)
+		if not wet.hull.stern_supported and wet.hull.wet < 0.05:
+			dry_ticks += 1
+			if wet.hull.stern_boost_time > 0.0:
+				dry_during_burn = true
+				if vx > prev + 0.5: continued_dry_acceleration += 1
+		if dry_ticks >= 3 and wet.hull.stern_supported:
+			genuine_landing = true
+		prev = vx
+		if genuine_landing and wet.hull.stern_boost_ready: break
+		if wet.done != "": break
+	expect(dry_ticks >= 3 and max_height > 8.0, "water launch did not clear the surface")
+	expect(genuine_landing and wet.hull.stern_boost_ready and wet.crew.aboard() == 2,
+		"rocket did not land and rearm with both passengers")
+	expect(wet.hull.stern_boost_count == 1, "held boost repeated after a water landing")
 	await physics_frame
-	var x0 := stage.hull.position.x
-	stage.step(0.0,0.0,true,true,true)
-	expect(stage.hull.stern_boost_count == 1 and stage.hull.stern_boost_time > 0,
-		"supported tap did not launch and start cooldown")
-	var max_speed := 0.0
-	var supported_again := false
-	var wet_during_hold := false
-	for i in 180:
-		await physics_frame
-		stage.step(0.0,0.0,true,true,true)
-		max_speed = maxf(max_speed, stage.hull.linear_velocity.x)
-		supported_again = supported_again or (i > 20 and stage.hull.stern_supported)
-		wet_during_hold = wet_during_hold or stage.hull.stern_boost_ready
-		if stage.done != "": break
-	expect(stage.hull.stern_boost_count == 1, "held key started more than one pulse")
-	expect(max_speed > 10.0 and stage.hull.position.x > x0, "wet level pulse produced no forward acceleration")
-	expect(stage.hull.stern_boost_time <= 0.0,
-		"cooldown did not elapse after the configured window")
-	expect(supported_again and stage.crew.aboard() == 2, "supported level run did not settle with both held")
+	wet.step(0.0,0.0,true,true,false)
 	await physics_frame
-	stage.step(0.0,0.0,true,true,false)
-	for i in 120:
-		if stage.hull.stern_boost_ready: break
-		await physics_frame
-		stage.step(0.0,0.0,true,true,false)
-	expect(stage.hull.stern_boost_ready, "clean settled hull never rearmed after released input")
-	await physics_frame
-	stage.step(0.0,0.0,true,true,true)
-	expect(stage.hull.stern_boost_count == 2, "fresh eligible press did not retrigger")
-	print("BOOST ACCEPTANCE ", checks, " checks ", failures, " failures; level max vx=", max_speed,
-		" ready during hold=",wet_during_hold, " crew=", stage.crew.aboard())
-	stage.queue_free()
+	wet.step(0.0,0.0,true,true,true)
+	expect(wet.hull.stern_boost_count == 2, "fresh press after settling did not relight")
+	print("ROCKET ACCEPTANCE ", checks, " checks ", failures, " failures; air burn frames=",burning_samples,
+		" rising air speed frames=",later_acceleration," post-exit accel frames=",continued_dry_acceleration,
+		" burn while fully dry on water launch=",dry_during_burn," max hull altitude=",max_height," dry frames=",dry_ticks," crew=",wet.crew.aboard())
+	wet.queue_free()
 	await process_frame
+	quit(int(failures > 0))
+
+func _swat_trial(power: float, bow: float, reach: float) -> Dictionary:
+	var run := Run.new()
+	root.add_child(run)
+	run.prepare(3, 2, 1)
+	var b := run.hull
+	var fired := false
+	var fire_at := -1
+	var nearest := INF
+	var encounter_at := -1
+	var crest := 0.0
+	var launch_velocity := Vector2.ZERO
+	var swat_velocity := Vector2.ZERO
+	var land_velocity := Vector2.ZERO
+	var sent := false
+	var recovered := false
+	for i in range(1400):
+		await physics_frame
+		var press := false
+		var want := -0.12
+		for row: Dictionary in run.hazards.targets():
+			var actor: RigidBody2D = row.body
+			if int(actor.get("kind")) != Hazard.GULL: continue
+			var diff := actor.position - (b.position + Vector2(48.0*b.beam,-8).rotated(b.rotation))
+			nearest = minf(nearest, diff.length())
+			if not sent and diff.x > 0 and diff.x < reach + 120:
+				want = bow
+			if not sent and diff.x > 0 and diff.x < reach and b.stern_boost_ready and diff.y < -3:
+				press = true
+				fire_at = i
+				launch_velocity = b.linear_velocity
+			break
+		var trim := clampf((want-b.rotation)*3.0-b.angular_velocity*0.4,-1.0,1.0)
+		run.step(power, trim, true, true, press)
+		if b.stern_boost_count > 0:
+			sent = true
+			crest = maxf(crest,run.sea.height(b.position.x)-b.position.y)
+		if run.hazards.swats > 0 and encounter_at < 0:
+			encounter_at = i
+			swat_velocity = b.linear_velocity
+		if encounter_at>=0 and i>encounter_at+6 and b.stern_supported and absf(b.rotation)<0.45:
+			recovered = true
+			land_velocity = b.linear_velocity
+			break
+		if run.done != "" or b.position.x > 1600: break
+	var out := {"gas":power,"bow":bow,"reach":reach,"tried":fire_at,"boost":b.stern_boost_count,
+		"nearest":snappedf(nearest,0.01),"height":snappedf(crest,0.01),"swats":run.hazards.swats,
+		"crew":run.crew.aboard(),"recovered":recovered,"encounter":encounter_at,"launch_v":launch_velocity,"swat_v":swat_velocity,"land_v":land_velocity,"tick":run.tick,"x":snappedf(b.position.x,0.01)}
+	run.queue_free()
+	await process_frame
+	return out
+
+
+func _native_swat() -> void:
+	var record: Dictionary = await _swat_trial(0.54,-0.44,130.0)
+	expect(record.boost == 1, "stock Fowl witness did not ignite")
+	expect(record.swats == 1 and record.encounter > record.tried, "stock Fowl gull was not swatted after ignition")
+	expect(record.crew == 2 and record.recovered, "stock swat did not rewet upright with both aboard")
+	print("NATIVE ROCKET SWAT ",record,"; failures=",failures)
 	quit(int(failures > 0))
