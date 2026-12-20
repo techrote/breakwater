@@ -10,8 +10,8 @@ const KEEL := [Vector2(-56,-7),Vector2(41,-7),Vector2(60,-11),
 const G := 300.0
 const BOOST_REWET := 0.10
 const BOOST_COOLDOWN := 0.85
-const BOOST_SPEED := 88.0
-const BOOST_LIFT := 146.0
+const BOOST_DURATION := 0.24
+const BOOST_ACCEL := 1550.0
 var craft: int
 var helm := preload("res://scripts/inlet/helm.gd").new()
 var pilot := Pilot.new()
@@ -25,9 +25,10 @@ var impact := 0.0
 var impact_point := Vector2.ZERO
 var nose_splash := 0.0
 var stern_supported := false
-var stern_boost_ready := false
+var stern_boost_ready := true
 var stern_boost_count := 0
 var stern_boost_time := 0.0
+var stern_boost_cooldown := 0.0
 var _stern_contact_time := 0.0
 var _stern_boost_held := false
 var _cooldown := 0.0
@@ -130,26 +131,31 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 
 	_step_stern_boost(dt, boost, aft_support >= 2 and wet >= 0.19)
 
-# The launcher is one bounded impulse, not a force sustained in midair. It
-# stores no unserved key presses, so holding F across a landing does nothing.
+# One timed burn per flight. A fresh hull starts with one charge even in
+# air; only settled, load-bearing stern contact can replenish that charge.
 func _step_stern_boost(dt: float, pressed: bool, supported: bool) -> void:
 	stern_supported = supported
-	_stern_contact_time = minf(BOOST_REWET, _stern_contact_time + dt) if supported else 0.0
-	stern_boost_time = maxf(0.0, stern_boost_time - dt)
-	var pitch := wrapf(rotation, -PI, PI)
-	stern_boost_ready = _stern_contact_time >= BOOST_REWET and stern_boost_time <= 0.0 and absf(pitch) <= deg_to_rad(50.0)
+	stern_boost_cooldown = maxf(0.0, stern_boost_cooldown - dt)
+	var can_rearm := stern_boost_time <= 0.0 and stern_boost_cooldown <= 0.0 and supported
+	_stern_contact_time = minf(BOOST_REWET, _stern_contact_time + dt) if can_rearm else 0.0
+	if _stern_contact_time >= BOOST_REWET:
+		stern_boost_ready = true
+
 	var edge := pressed and not _stern_boost_held
 	_stern_boost_held = pressed
-	if not edge or not stern_boost_ready:
-		return
+	if edge and stern_boost_ready:
+		stern_boost_count += 1
+		stern_boost_time = BOOST_DURATION
+		stern_boost_cooldown = BOOST_COOLDOWN
+		_stern_contact_time = 0.0
+		stern_boost_ready = false
 
-	# A low stern mount gives forward thrust a small nose-up moment. Lift
-	# is an arcade assist through the centre so the kick doesn't bury the bow.
-	var forward_kick := clampf(300.0 - linear_velocity.x, 0.0, BOOST_SPEED)
-	var lift := minf(BOOST_LIFT + 34.0, maxf(0.0, linear_velocity.y + BOOST_LIFT))
-	apply_impulse(Vector2(forward_kick, 0.0) * mass, Vector2(-48.0 * beam, 7.0))
-	apply_central_impulse(Vector2(0.0, -lift) * mass)
-	stern_boost_count += 1
-	stern_boost_time = BOOST_COOLDOWN
-	_stern_contact_time = 0.0
-	stern_boost_ready = false
+	if stern_boost_time > 0.0:
+		var time_fraction := minf(dt, stern_boost_time) / dt
+		# Visible stern is the rear. The fixed nozzle cant lets a level
+		# hull hop, and bow-up trim redirects the burn into a steeper climb.
+		var axis := Vector2.from_angle(rotation - deg_to_rad(22.0))
+		var taper := 1.0 - smoothstep(280.0, 420.0, linear_velocity.dot(axis))
+		var mount := Vector2(-48.0 * beam, 23.0 * beam).rotated(rotation)
+		apply_force(axis * (mass * BOOST_ACCEL * time_fraction * taper), mount)
+		stern_boost_time = maxf(0.0, stern_boost_time - dt)
