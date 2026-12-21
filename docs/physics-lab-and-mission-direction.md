@@ -35,3 +35,22 @@ Each hourly pass should produce a tested playable improvement, not just a new fi
 Pinned Godot 4.7 / Rapier 0.35.2, Still Reach, Rescue Runner; identical seeded +55-degree entry (center 5 px above the local surface, forward velocity 90 px/s), then scripted native controls, no ongoing transform forcing. Hold boost for the first 72 ticks and apply corrective trim from tick 20. In this matched run: stock and dive-only never fully submerged; dive plus duration fully submerged for 126 consecutive ticks (2.10 s), peaking at 96.3 px clearance above the highest hull point. Both riders were still held in all three cases. The combined run left full submersion but did not regain upright supported travel within four seconds (final pitch about 53 degrees). This proves a candidate descent, not a controllable excursion or reachable keyboard setup. Next make the exit work, then try an ordinary-input entry, a submerged gate and a matched stock/assist comparison.
 
 The focused Lab suite passed 46 native checks, including each switch separately and no PB, split or medal writes for modified attempts. A fresh clean attempt still qualifies. No real-world controls or hardware are implied by these arcade probes.
+
+### Second Lab pass: recovery without another actuator
+
+The matched Still Reach / Rescue Runner comparison used an identical seeded +55-degree entry, hull center 5 px above that tick's surface and 90 px/s forward speed. Only the initial setup was imposed. After that it used native simulated movement and the existing controls (dive + duration, no added recovery force). Hold and corrective-trim start are counted from ignition. Recovery here means the first tick with pitch within 15 degrees, visible emergence, and wet stern support. There is no required forward speed or sustained recovery window in this fixture. All successful examples retained both riders.
+
+| Hold / begin bow-up trim (ticks) | Fully submerged ticks | Upright recovery tick |
+| --- | ---: | ---: |
+| Stock comparison | 0 | not an underwater run |
+| 18 / 6 | 12 | 168 |
+| 24 / 8 | 24 | 177 |
+| 38 / 12 | 54 | 224 |
+| 52 / 16 | 83 | 184 |
+| 72 / 20 | 126 | 295 |
+
+The previous 72-tick observation ended at 240, before it recovered. Two 30-tick timings did not recover within 360 ticks; this is nonmonotonic, not a recipe to hold the button as long as possible. Prefer 24 / 8 as the shallow witness and 52 / 16 as the deeper one. These are matched native fixtures, not results from the dock or proof that users can hit those timings manually. Full submersion means each scaled hull vertex is at least 1 game pixel below its local surface. No ranked or Lab rocket forces were changed. Next qualify ordinary input on the route with matched controls, some real forward underwater travel and a longer supported exit window, then decide whether a player-facing practice gate or another control is warranted.
+
+### Ordinary-spawn witness
+
+Still Reach, Rescue Runner, Dive (U) and Long Burn (L). Two deterministic analog-input replays now reach full submersion from the normal starting spawn without changing any actor position or velocity. With 60% power and bow-down input in the approach, a 45-tick entry gave 9 consecutive submerged ticks and first upright wet stern support 25 ticks after ignition. A 120-tick entry gave 12 submerged ticks and first upright support at tick 30. Both used 24 held dive ticks, correction from tick 8, and retained both riders. At intermediate timing (90 approach ticks) the tested inputs did not fully submerge. These are genuine movement from an ordinary spawn, but exact scripted values and feedback are not hand-played keyboard controls; no separate gate or full level has passed.

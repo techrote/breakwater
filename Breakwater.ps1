@@ -18,12 +18,13 @@ if ($Verify) {
         Write-Host "Test files in $profileRoot"
         Invoke-BreakwaterCheck @("--import")
         Invoke-BreakwaterCheck @("--quit-after","30")
-        foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","test_enemy_actors","test_rescue_trim","courses") {
+        foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","test_enemy_actors","test_rescue_trim","test_stern_boost","test_sandbox_boost","courses") {
             $options = @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/$test.gd")
-            if ($test -in "test_ui","test_ordnance","test_practice") { $options += @("--","--mute") }
+            if ($test -in "test_ui","test_ordnance","test_practice","test_sandbox_boost") { $options += @("--","--mute") }
             if ($test -eq "drive") { $options += @("--","--classic-helm") }
             Invoke-BreakwaterCheck $options
         }
+        Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_stern_boost.gd","--","--native-swat")
         $reference = @(Get-ChildItem "$root/evidence/helm3/*.csv")
         $actual = @(Get-ChildItem $profileRoot -Recurse -Filter *.csv)
         if ($reference.Count -ne 24 -or $actual.Count -ne 24) { throw "Incomplete driving matrix" }
