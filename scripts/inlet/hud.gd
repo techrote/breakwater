@@ -109,7 +109,9 @@ func _course_card(tint: Color) -> void:
 	for mark: Array in lane:
 		var contact: String = Hazard.TITLE[mark[1]]
 		if not threats.has(contact): threats.append(contact)
-	_text(333,86,("NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)),ICE)
+	var brief := "NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)
+	if route==0: brief = "BRACE THROUGH / AMBER BELL: OPTIONAL JET"
+	_text(333,86,brief,ICE)
 	_text(333,103,"PAR %dS   LIMIT %dS"%[int(Sea.PAR[route]),Sea.LIMITS[route]],PAPER)
 	_text(508,103,"BEST MEDALS %d/3"%medals,tint)
 
@@ -285,6 +287,11 @@ func _draw() -> void:
 	elif not show_results and ui.salvage != null:
 		_ribbon(190,35,216,16,INK)
 		_text(198,39,_short_title(ui.salvage_status_text(),32),CYAN)
+	if not show_results:
+		var palm: String = ui.palm_bell_hint()
+		if not palm.is_empty():
+			_ribbon(412,35,216,16,INK)
+			_text(423,39,palm,LEMON if palm.begins_with("RISING") else ICE)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
 	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:

@@ -17,6 +17,10 @@ const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
 const Track := preload("res://scripts/inlet/helm.gd")
 const PER_SECTOR := 6
+# A navigation light reading the existing Palm Cut wave, not a trigger.
+const PALM_BELL_X := 1030.0
+const PALM_READ_FROM := 790.0
+const PALM_READ_TO := 1140.0
 const OPTIONS := "user://breakwater-options.cfg"
 const SLOT := "user://inlet-times.cfg"
 var sound := preload("res://scripts/inlet/sound.gd").new()
@@ -313,7 +317,44 @@ func _step_dive_survey() -> void:
 	if not run.done.is_empty():
 		run.stars = 0
 
+func palm_bell_active() -> bool:
+	return route==0 and not menu and _ranked_origin() and is_instance_valid(run) and run.done.is_empty()
+
+func _palm_face_ready() -> bool:
+	var b := run.hull
+	# y increases downwards; sample the shared live sea, not a selected tick.
+	return run.braced and b.stern_boost_ready and b.stern_supported \
+		and b.rotation >= -0.30 and b.rotation <= 0.07 \
+		and run.sea.height(b.position.x+15.0) - run.sea.height(b.position.x-15.0) <= -6.0
+
+func palm_bell_hint() -> String:
+	if not palm_bell_active() or not run.launched: return ""
+	var b := run.hull
+	if b.position.x < PALM_READ_FROM or b.position.x > PALM_READ_TO: return ""
+	if b.stern_boost_time > 0.0 or (b.stern_boost_count > 0 and b.air_time > 0.06):
+		return "SETTLE BOW / KEEP BRACE"
+	if absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not Input.is_key_pressed(KEY_SHIFT):
+		return "RISING FACE / JET OPTIONAL"
+	return "AMBER BELL / BRACE THROUGH"
+
+func _draw_palm_bell() -> void:
+	var b := run.hull
+	if absf(b.position.x-PALM_BELL_X)>450.0: return
+	var water := Vector2(PALM_BELL_X,run.sea.height(PALM_BELL_X))
+	var top := water-Vector2(0,21)
+	var metal := Color("1f3037")
+	var available := absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not Input.is_key_pressed(KEY_SHIFT)
+	var amber := Color("ffe099") if available else Color("b38753")
+	# A navigational post overlay only. Has no body, timer or progression gate.
+	draw_line(water+Vector2(0,3),top,metal,3.0)
+	draw_line(top,top+Vector2(0,13),Color("72817e"),1.0)
+	draw_colored_polygon(PackedVector2Array([top+Vector2(-5,-1),top+Vector2(0,-6),top+Vector2(5,-1),top+Vector2(4,5),top+Vector2(-4,5)]),metal)
+	draw_rect(Rect2(top+Vector2(-2,0),Vector2(5,3)),amber)
+	draw_rect(Rect2(water+Vector2(-6,-2),Vector2(13,4)),metal)
+	draw_rect(Rect2(water+Vector2(-5,-2),Vector2(11,1)),Color("9c9b7d"))
+
 func _draw() -> void:
+	if palm_bell_active(): _draw_palm_bell()
 	if intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
 		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
 		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)
@@ -791,7 +832,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
-	if dive_survey_run or intercept_run: queue_redraw()
+	if dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick

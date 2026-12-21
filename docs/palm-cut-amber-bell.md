@@ -1,0 +1,24 @@
+# Palm Cut: the Amber Bell
+
+Palm Cut remains the first campaign course. The bell marks a reader's chance to use the original sea, not a gate to pass, a speed boost, an extra course, or an encounter. It is a small navigation float in world space; the cue reads the same sample as the hull. On arrival, finishing is still all about getting both people home.
+
+- **Ordinary line:** keep W and hold Space through the swell. Ignore the bell if you want. Ctrl slows the boat if you prefer a gentler landing. No weapon, launch or bonus is required.
+- **Optional jet line:** watch for the amber survey light and read the rising face. Hold the brace and let the bow settle; if the jet is ready, a light press of Shift can carry you over a crest while preserving both riders. When the nose is already steep or the stern no longer has water, keep the restrained line. Don't chase the lamp as if it were a checkpoint.
+
+The first advice is visible before the bell. Its brighter phase requires a braced boat, aft support, the jet's normal ready state, a modest bow angle and an actually rising face close to the float. The brief bright phase is confirmation, not a prompt to react on one frame. Use the general approach notice and read the wave itself; a different hull, approach, throttle or wave time can have a different result. No contact shape, route length, sea law, input rule, objective, score class, ship parameter or launch force was changed. Practice, Demo, Lab and every separate job remain separate. There is no separate record or currency.
+
+## Native Windows witness
+
+Fresh isolated profile, ordinary dock Enter, Inlet Runner with the default Blend helm, Rapier 0.35.2 / Godot 4.7. Raw Game key edges, no transforms, no salvage throws. Full route HOME is measured, not inferred from a checkpoint.
+
+| Approach | HOME tick | Crew | Jet | Peak slam | Result |
+|---|---:|---:|---:|---:|---|
+| W + Space + Ctrl, no jet | 1540 | 2/2 | 0 | .855 | Even gentler but slower |
+| W + Space, no jet | 1036 | 2/2 | 0 | 1.161 | Ordinary full-crew clear |
+| W + Space, press Shift on the surveyed face | 984 | 2/2 | 1 | 1.088 | ~66.6 px clearance, upright supported rewet at tick 442 |
+| Same chord with 60 unpowered settling ticks and slightly later Shift | 980 | 2/2 | 1 | 1.061 | ~66.9 px clearance, upright supported rewet at tick 460 |
+| Same W + Space, early Shift on a different face | 965 | 0/2 | 1 | 1.132 | Long airtime, first lost at tick 388, no best-time eligibility |
+
+The instrumented raw-input matrix uses launch positions x1038.57 and x1048.66, each on an actual bright-cue frame with stern support, not a recommended reading of developer coordinates while playing. Early negative uses x880.80, a falling face even though it looks tempting. The early run is faster at the finish but a worse rescue, a decision the pre-existing physics already supported. Results include no assumption about hands-on success, other craft, or other course sectors. A frame capture is not a hands-on playtest.
+
+Reproduce via `Breakwater.ps1 -Verify`, which gives the new `test_palm_cut.gd` a separate fresh profile.

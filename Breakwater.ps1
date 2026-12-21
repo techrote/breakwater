@@ -33,6 +33,8 @@ if ($Verify) {
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_heroic_game.gd","--","--mute","--isolated-heroic-profile")
             $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "split-hud-isolated")).FullName
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_split_hud.gd","--","--mute","--isolated-split-profile")
+            $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "palm-cut-isolated")).FullName
+            Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_palm_cut.gd","--","--mute","--isolated-palm-profile")
             $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "outboard-game-isolated")).FullName
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_outboard_game.gd","--","--mute","--isolated-outboard-profile")
         } finally { $env:APPDATA = $mainVerifyProfile }
