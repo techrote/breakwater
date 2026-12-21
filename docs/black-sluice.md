@@ -1,7 +1,7 @@
-# Black Sluice — movement-driven dive preview
+# Black Sluice — bow-burial preview
 
-Press F9 at the dock for the unranked full-length rescue. Both riders need to make it home. Standard controls: W power, D nose down, A nose up, Space brace. Build speed and point the bow down on the lead-in to the closed gate. The wet foils develop downforce from forward motion and hull angle; there is no dive switch, selected depth, ballast toggle, or G+Shift requirement. After the stern clears, ease the throttle or lift the bow to lose downforce and rise under buoyancy.
+Press F9 at the dock. W is power, Space braces the riders, and D gives nose-down trim. Start the descent around the cyan marker before the gate. Once the stern has cleared, release D, ease power or lift the bow with A. E calls the slower physical surface lock. F7 remains optional tap accessibility for ordinary held keys, not a diving mode.
 
-For the slower surface alternative, call the lock with E on approach, slow down and wait until the actual collider lifts. Normal F7 tap-accessibility controls are optional and only hold the ordinary keys. F6/O are separate earlier drills. Black Sluice remains unranked and does not write campaign records.
+The earlier imposed centre force and pitch-to-target are removed. The optional F9 hull has stronger manual nose-down steering around level, tapered before steep angles. A buried bow sheds existing upward hydrostatic lift, more at the front than the back. Velocity damping remains; at depth the stern contributes reserve lift and the surface-planing term fades. Native gravity, momentum, thrust and pad forces determine the path. There is no depth target, dive toggle or injected downward force. Actual boat and passenger clearance is checked separately from native gate contact.
 
-Run tests/inlet/test_black_sluice.gd with -- --isolated-hydro-sluice in a fresh profile. It uses raw dock and movement keys and no ballast or dive command. The native camera sampler can run as a separate check using test_black_sluice_camera.gd.
+Baseline, steering-only, lift-only and combined checks use the same inputs. The combined version cleared the closed gate at the tested early approach points; late approach is not assured and hanging on to nose-down trim risks a capsize. F9 remains unranked with the normal campaign unchanged.

@@ -60,28 +60,6 @@ func _touch(body: Node) -> void:
 func request() -> void:
 	if called_tick<0 and absf(ship.position.x-X)<525.0: called_tick=current_tick
 
-func apply(sea: RefCounted, trim: float) -> void:
-	# Flooded fins only develop control force when there is forward water flow.
-	# No dive state, key chord, speed kick, or requested depth.
-	var water: float = sea.height(ship.position.x)
-	var depth: float = ship.position.y - water
-	var velocity := ship.linear_velocity
-	var relative_y: float = velocity.y-sea.velocity(ship.position.x)*(1.0-smoothstep(8.0,45.0,depth))
-	var speed: float = maxf(0.0,velocity.dot(ship.transform.x))
-	var engagement := smoothstep(0.16,0.88,ship.wet)
-	var strip := smoothstep(10.0,42.0,depth)
-	var incidence := clampf(ship.rotation+0.22*trim,-0.55,0.55)
-	var flow := clampf(speed/120.0,0.0,1.46)
-	var foil := clampf(incidence*4200.0*flow*flow,-140.0,2160.0)*engagement
-	var reserve := maxf(0.0,depth-89.0)*40.0*engagement
-	var emergence := smoothstep(5.0,26.0,depth)
-	var resistance := 0.5*engagement+5.8*strip+(15.0*emergence if relative_y<0.0 else 0.0)
-	var vertical := foil - reserve - relative_y*resistance
-	ship.apply_central_force(Vector2(-velocity.x*0.30*strip,vertical)*ship.mass)
-	# Water damps pitch. Normal trim still changes the foil angle and hull attitude.
-	var target := 0.36*trim
-	ship.apply_torque(((target-ship.rotation)*17.0-ship.angular_velocity*5.0)*ship.inertia*strip)
-
 func vessel_envelope() -> Rect2:
 	var pts:=PackedVector2Array()
 	for v: Vector2 in Hull.KEEL: pts.append(ship.to_global(v*Vector2(ship.beam,1)))
@@ -120,7 +98,7 @@ func step(sea: RefCounted,tick: int) -> void:
 		above_for_pass=above_for_pass and box.end.y<TOP+drop-2.0
 		if safe_under: wet_cross_ticks+=1
 	elif box.position.x>X+WIDTH/2 and started_pass and through.is_empty():
-		through="SUBMERGED" if below_for_pass and wet_cross_ticks>=16 else ("OVER TOP" if above_for_pass else ("SURFACE LOCK" if drop<-125.0 else "CONTACT PASS"))
+		through="SUBMERGED" if below_for_pass and wet_cross_ticks>=16 else ("OVER TOP" if above_for_pass else ("SURFACE LOCK" if drop<-125.0 else ("CONTACT PASS" if door_hits>0 else "SHALLOW UNDERPASS")))
 	elif box.end.x<X-WIDTH/2 and through.is_empty():
 		started_pass=false
 		below_for_pass=true
@@ -137,12 +115,12 @@ func instruction() -> String:
 	if drop<-125.0: return "GATE OPEN / SURFACE ROUTE"
 	if called_tick>=0: return "LOCK LIFTING" if drop<0.0 else "LOCK CALLED / HOLD OFF"
 	if started_pass and clearance>0.0: return "UNDER GATE / HOLD YOUR LINE"
-	if ship.position.x>X-720.0: return "POWER + NOSE DOWN / E CALL LOCK"
+	if ship.position.x>X-890.0: return "POWER + NOSE DOWN / E CALL LOCK"
 	return "DELIVER BOTH / BLACK SLUICE AHEAD"
 func _draw() -> void:
 	var edge:=Color("576871")
 	var deep:=Color("17282c")
-	var approach:=X-400.0
+	var approach:=X-735.0
 	draw_line(Vector2(approach,226),Vector2(approach,252),Color("254452"),4)
 	draw_rect(Rect2(approach-7,242,14,5),Color("2f6979"))
 	draw_colored_polygon(PackedVector2Array([Vector2(approach-8,220),Vector2(approach+8,220),Vector2(approach,232)]),Color("a6dedf"))

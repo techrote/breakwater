@@ -34,6 +34,11 @@ var sandbox_recharge := false
 var sandbox_duration := false
 var sandbox_dive := false
 var stern_boost_diving := false
+var bow_burial_trial := false
+var bow_trim_trial := false
+var bow_load := 0.0
+var stern_reserve := 0.0
+var pad_lift_per_weight := 0.0
 var _stern_burn_elapsed := 0.0
 var _cooldown := 0.0
 var _pads := PackedVector2Array()
@@ -85,6 +90,16 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 	var speed := linear_velocity.dot(forward)
 	var planing := smoothstep(40,190,speed)
 	var total_weight := mass*G
+	bow_load=0.0
+	stern_reserve=0.0
+	pad_lift_per_weight=0.0
+	if bow_burial_trial:
+		# Sample the upper bow rather than the keel. Flat running and a lifted bow keep stock lift.
+		var tip := to_global(Vector2(47.0*beam,-5.0))
+		var tip_depth := tip.y-sea.height(tip.x)
+		bow_load = smoothstep(1.0,15.0,tip_depth)*smoothstep(0.015,0.18,rotation)*(1.0-smoothstep(0.70,1.05,rotation))
+		var aft := to_global(Vector2(-39.0*beam,-20.0))
+		stern_reserve=smoothstep(24.0,104.0,aft.y-sea.height(aft.x))
 	helm.reset_contacts()
 	for pin: Vector2 in _pads:
 		var offset := pin.rotated(rotation)
@@ -100,9 +115,16 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 		w += fraction
 		var sub := minf(depth,21.0)/_reference_draft
 		var planing_lift := planing * (0.34 + pin.x*0.0035) * maxf(forward.x,0.0)
-		var pressure := clampf(sub + fraction*(into*0.022 + planing_lift),0.0,7.0)
-		# A little horizontal reaction makes charging straight into a steep
-		# face expensive. The free surface never exerts tension.
+		if bow_burial_trial: planing_lift *= 1.0-smoothstep(6.0,30.0,depth)
+		var support := sub
+		if bow_load>0.0:
+			# Remove hydrostatic lift; keep local velocity damping and planing.
+			var fore := smoothstep(-42.0,33.0,pin.x)
+			var buried_scale := lerpf(0.15,0.12,fore)
+			var reserve_scale := lerpf(0.43,0.34,fore)
+			support *= lerpf(1.0,lerpf(buried_scale,reserve_scale,stern_reserve),bow_load)
+		var pressure := clampf(support + fraction*(into*0.022 + planing_lift),0.0,7.0)
+		pad_lift_per_weight += pressure/float(_pads.size())
 		apply_force(Vector2(slope*0.30,-1.0)*pressure*total_weight/float(_pads.size()),offset)
 		if pin.x < -18.0 * beam and fraction >= 0.62 and pressure >= 0.20:
 			aft_support += 1
@@ -128,7 +150,9 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 		Vector2(-52.0*beam,6.0),grip,dt,angular_velocity,inertia,speed,mass)
 	var drive_scale := 7.5
 	apply_central_force(Vector2(thrust.force) * drive_scale)
-	apply_torque(float(thrust.propulsion_torque)*drive_scale + float(thrust.steering_torque)*22.0 + float(thrust.brace_torque))
+	# More authority on deliberate nose-down trim, but no target attitude.
+	var steering_gain := lerpf(1.0,lerpf(1.78,0.11,smoothstep(0.18,0.56,rotation)),smoothstep(0.0,1.0,trim)) if bow_trim_trial else 1.0
+	apply_torque(float(thrust.propulsion_torque)*drive_scale + float(thrust.steering_torque)*22.0*steering_gain + float(thrust.brace_torque))
 	var drag := (0.0008 + 0.0033 * wet) * (1.15 if hold else 1.0)
 	apply_central_force(Vector2(-linear_velocity.x*(0.065*wet + absf(linear_velocity.x)*drag),0.0)*mass)
 	apply_torque(-angular_velocity*inertia*wet*0.9)

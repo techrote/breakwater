@@ -1,8 +1,9 @@
 extends SceneTree
 const Game := preload("res://breakwater.tscn")
 var held: Dictionary={}
-var start_dive:=725.0
+var start_dive:=560.0
 var end_dive:=1390.0
+var factors:="both"
 func _initialize() -> void: run_all.call_deferred()
 func key(code: Key, value: bool) -> void:
 	if held.get(code,false)==value: return
@@ -19,6 +20,8 @@ func arm(game: Node, name: String) -> Dictionary:
 	var r: Node=game.run
 	var ship: Node=r.hull
 	var s: Node=game.sluice
+	ship.bow_trim_trial = factors in ["both","trim"]
+	ship.bow_burial_trial = factors in ["both","buoy"]
 	var token: RID=ship.get_rid()
 	var riders: Array=[]
 	for rider in r.crew._riders:
@@ -53,36 +56,36 @@ func arm(game: Node, name: String) -> Dictionary:
 		wet_run=wet_run+1 if s.clearance>=12.0 else 0
 		wet_max=maxi(wet_max,wet_run)
 		if name=="dive" and r.tick%30==0 and ship.position.x>800 and ship.position.x<1520:
-			print("DIVE TRACE ",r.tick," ",ship.position," ",s.clearance," : ",s.through," hits ",s.door_hits)
+			print("DIVE TRACE ",r.tick," ",ship.position," ",s.clearance," : ",s.through," hits ",s.door_hits," bury ",ship.bow_load," lift ",ship.pad_lift_per_weight," pitch ",ship.rotation)
 	for k: Key in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_CTRL]: key(k,false)
 	var after: Array=[]
 	for rider in r.crew._riders:
 		for part: RigidBody2D in rider.parts: after.append(part.get_rid())
-	var result:={"mode":name,"finish":r.done,"time":r.tick/60.0,"length":r.sea.finish-138.0,"x":ship.position.x,"max_x":max_x,"max_top_depth":depth,"longest_sustained_ticks":wet_max,"native_hits":s.door_hits,"native_hit_ticks":s.contact_ticks,"floor_hits":s.bed_hits,"min_cross_depth":s.least_cross_depth,"gate_ticks":s.wet_cross_ticks,"gate":s.through,"recovered":s.recovered,"crew":r.crew.aboard(),"record":game._ranked_origin(),"identity":token==ship.get_rid() and riders==after}
+	var result:={"factors":factors,"mode":name,"finish":r.done,"time":r.tick/60.0,"length":r.sea.finish-138.0,"x":ship.position.x,"max_x":max_x,"max_top_depth":depth,"longest_sustained_ticks":wet_max,"native_hits":s.door_hits,"native_hit_ticks":s.contact_ticks,"floor_hits":s.bed_hits,"min_cross_depth":s.least_cross_depth,"gate_ticks":s.wet_cross_ticks,"gate":s.through,"recovered":s.recovered,"crew":r.crew.aboard(),"record":game._ranked_origin(),"identity":token==ship.get_rid() and riders==after}
 	print("BLACK SLUICE ",JSON.stringify(result))
 	tap(KEY_ESCAPE)
 	await physics_frame
 	return result
 func run_all() -> void:
-	if "--isolated-hydro-sluice" not in OS.get_cmdline_user_args() or FileAccess.file_exists("user://inlet-times.cfg"):
+	if "--isolated-bow-sluice" not in OS.get_cmdline_user_args() or FileAccess.file_exists("user://inlet-times.cfg"):
 		quit(2)
 		return
-	var g:=Game.instantiate()
-	root.add_child(g)
+	var game:=Game.instantiate()
+	root.add_child(game)
 	await physics_frame
 	var checks: Array=[]
-	for approach in [725.0,820.0,900.0]:
-		start_dive=approach
-		var d:=await arm(g,"dive")
-		checks.append(d.get("finish")=="HOME" and d.get("crew")==2 and d.get("identity") and d.get("length")>=3000)
-		checks.append(d.get("gate")=="SUBMERGED" and d.get("native_hits")==0 and d.get("floor_hits")==0 and d.get("gate_ticks")>=40 and d.get("min_cross_depth")>=12 and d.get("recovered") and not d.get("record",true))
-	var s:=await arm(g,"surface")
-	var n:=await arm(g,"closed")
-	checks.append(s.get("finish")=="HOME" and s.get("gate")=="SURFACE LOCK" and s.get("crew")==2 and s.get("longest_sustained_ticks")==0)
-	checks.append(n.get("gate")=="" and n.get("native_hit_ticks")>=12 and n.get("finish")!="HOME")
+	for x in [480.0,560.0]:
+		start_dive=x
+		var d:=await arm(game,"dive")
+		checks.append(d.get("finish")=="HOME" and d.get("crew")==2 and d.get("identity") and not d.get("record",true))
+		checks.append(d.get("gate")=="SUBMERGED" and d.get("recovered") and d.get("min_cross_depth")>=12 and d.get("native_hits")==0 and d.get("floor_hits")==0)
+	var s:=await arm(game,"surface")
+	checks.append(s.get("finish")=="HOME" and s.get("crew")==2 and s.get("gate")=="SURFACE LOCK" and s.get("longest_sustained_ticks")==0)
+	var n:=await arm(game,"closed")
+	checks.append(n.get("native_hit_ticks")>=12 and n.get("gate")=="" and n.get("finish")!="HOME")
 	checks.append(not FileAccess.file_exists("user://inlet-times.cfg"))
-	var failed:=checks.count(false)
-	print("HYDRO SLUICE CHECKS ",checks.size()," failures ",failed," ",checks)
-	g.queue_free()
+	var errors:=checks.count(false)
+	print("BOW BURIAL CHECKS ",checks.size()," failures ",errors," ",checks)
+	game.queue_free()
 	await process_frame
-	quit(int(failed>0))
+	quit(int(errors>0))

@@ -520,6 +520,8 @@ func _build(dock: bool) -> void:
 		sluice.z_index=3
 		run.add_child(sluice)
 		sluice.setup(run.hull,run.crew)
+		run.hull.bow_burial_trial = true
+		run.hull.bow_trim_trial = true
 	if cargo_run:
 		cargo_job = CargoJob.new()
 		run.add_child(cargo_job)
@@ -858,7 +860,6 @@ func _physics_process(delta: float) -> void:
 	var old_hits := salvage.hit_count
 	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
-	if sluice_run: sluice.apply(run.sea,steer)
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or Input.is_key_pressed(KEY_G)))
 	if sluice_run:
 		sluice.step(run.sea,run.tick)
