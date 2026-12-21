@@ -18,6 +18,7 @@ The dock has 18 courses in three sectors, three hulls and four helm modes. Watch
 | Launch / watch fast / watch braced | Enter / F / G |
 | Pick a practice leg / start practice (no records) | [ / ], then B |
 | Field guide | I / F1 |
+| Heroic Endangerment exhibition | F5 (in game, at the dock) |
 | Physics Lab: toggle torque / recharge / burn / dive | K / J / L / U |
 
 | Under way | Key |
@@ -64,3 +65,5 @@ See [credits and dependency provenance](NOTICES.md). No open-source license has 
 **F4 Fowl** starts [Fowl Interception](docs/interception.md). Launch into the first gull with the stern jet, then get the hull back on the water upright with both riders held. Unranked; throws are disabled in this side job.
 
 **F3 Cargo** starts [Cargo Recovery](docs/cargo-recovery.md) on Still Reach. Bring the floating crate to the twin posts, slow it down, and press **E** to secure or unload. Unranked; campaign records are untouched.
+
+**F5 Heroic** starts [Heroic Endangerment](docs/heroic-endangerment.md). Execute an airborne jet-assisted bow swat, land braced and take both crew all the way home for double stunt points. Unlike F4, this runs the full Fowl Play course. Session score only; no campaign records.

@@ -123,6 +123,7 @@ func _dock() -> void:
 	_text(26,41,"BREAKWATER",PAPER,4)
 	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
 	_course_card(tint)
+	_button(16,102,182,"F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
 	_bar(0,217,640,143,INK)
 	_bar(0,217,640,2,NAVY)
 	_bar(16,217,116,2,tint)
@@ -178,7 +179,7 @@ func _field_guide() -> void:
 	_text(70,94,"Q/E SWITCH SECTOR. 1-6 SELECT A COURSE. TAB CYCLES HULL.")
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
 	_text(70,122,"BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS.",ICE)
-	_text(70,133,"Y OUTER BAR / T HEAVY CREW / F3 CARGO / F4 FOWL.",ICE)
+	_text(70,133,"Y BAR / T HEAVY / F3 CARGO / F4 FOWL / F5 HEROIC.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
 	_text(70,159,"W/S POWER. A/D TRIM. SHIFT BOOST. SPACE BRACE. CTRL PRECISION.")
 	_text(70,173,"F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
@@ -231,14 +232,14 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_bar(239,14,215,3,NAVY)
 	var progress: float = r.distance
 	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-138.0)/330.0,0,1)
-	elif ui.intercept_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
+	elif ui.intercept_run and not ui.heroic_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
 	elif ui.dive_survey_run: progress = ui.dive_survey_progress()
 	_bar(239,14,int(215*progress),3,CYAN)
-	if not ui.cargo_run and not ui.intercept_run:
+	if not ui.cargo_run and (not ui.intercept_run or ui.heroic_run):
 		for i in 5:
 			_bar(238+roundi(i*53.7),12,3,7,PAPER if r.distance*4>=i else NAVY)
 		_route_ticks(ui.route,239,13,215,1)
@@ -259,11 +260,22 @@ func _draw() -> void:
 		if ui.dive_survey_run: badge = "SURVEY / UNRANKED"
 		if ui.outer_bar_run: badge = "BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED"
 		if ui.cargo_run: badge = "CARGO / UNRANKED"
-		if ui.intercept_run: badge = "FOWL / UNRANKED"
+		if ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
 		_text(18,40,badge,LEMON)
 	if not show_results and ui.intercept_run:
 		_ribbon(190,35,216,16,INK)
-		_text(198,39,ui.intercept_job.status_text(),CYAN)
+		if ui.heroic_run:
+			var score: Dictionary = ui.heroic_ledger.snapshot()
+			var line := "W + SPACE / APPROACH WHITE BUOY"
+			if b.position.x >= Intercept.TRIM_X: line = "HOLD A / SHIFT AT AMBER"
+			if b.position.x >= Intercept.LEAD_X and b.position.x < Intercept.LEAD_X+14.0 and b.stern_boost_ready: line = "TAP SHIFT / HOLD A"
+			if b.position.x >= Intercept.RELEASE_X: line = "RELEASE A / KEEP DRIVING"
+			if b.position.x >= Intercept.LIMIT_X: line = "KEEP BOTH CREW / DRIVE HOME"
+			if int(score.failures) > 0: line = "CREW LOST / NO DOUBLE"
+			elif int(score.base) > 0: line = "STUNT BANKED / GET BOTH HOME"
+			elif bool(score.get("pending",false)): line = "BOW SWAT / LAND BRACED"
+			_text(198,39,line,CYAN)
+		else: _text(198,39,ui.intercept_job.status_text(),CYAN)
 	elif not show_results and ui.cargo_run:
 		_ribbon(190,35,216,16,INK)
 		_text(198,39,ui.cargo_job.status_text(),CYAN)
@@ -307,7 +319,7 @@ func _draw() -> void:
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
 		if ui.dive_survey_run: tip = "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
 		if ui.cargo_run: tip = "CTRL+W TO THE CRATE / E TO SECURE"
-		if ui.intercept_run: tip = "APPROACH AMBER / KEEP BOTH CREW"
+		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
 		_text(186,75,tip,PAPER)
 	if show_results:
@@ -349,6 +361,23 @@ func _card() -> void:
 	var rect := _score_rect(hull_screen.x)
 	var x := rect.position.x
 	var y := rect.position.y
+	if ui.heroic_run:
+		var score: Dictionary = ui.heroic_ledger.snapshot()
+		var doubled := int(score.multiplier) == 2
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if doubled else (LEMON if home and n==capacity else RED))
+		_text(x+10,y+9,"FOWL PLAY / HEROIC ENDANGERMENT",ICE)
+		_text(x+10,y+22,"HEROIC X2" if doubled else ("CREW HOME" if home and n==capacity else "CHAOS"),PAPER,2)
+		_text(x+10,y+42,"STUNT %d  X%d  =  %d"%[score.base,score.multiplier,score.total],LEMON)
+		_text(x+10,y+55,"%s  HELD %d/%d  LOST %d"%[r.done,n,capacity,score.failures],ICE)
+		var reason := "JET SWAT AND CONTROLLED LANDING REQUIRED"
+		if not r.loss_cause.is_empty(): reason = "FIRST LOSS / "+r.loss_cause
+		elif doubled: reason = "STUNT BANKED + ALL CREW HOME"
+		elif int(score.base) > 0: reason = "STUNT BANKED / NO CLEAN RETURN"
+		_text(x+10,y+67,_short_title(reason,43),CYAN if doubled else ICE)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
+		return
 	if ui.intercept_run:
 		var success: bool = r.done=="INTERCEPT COMPLETE"
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if success else RED)

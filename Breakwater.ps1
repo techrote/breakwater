@@ -29,7 +29,10 @@ if ($Verify) {
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_cargo_job.gd","--","--mute","--isolated-cargo-profile")
             $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "intercept-job-isolated")).FullName
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_intercept.gd","--","--mute","--isolated-intercept-profile","--simple-intercept")
+            $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "heroic-game-isolated")).FullName
+            Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_heroic_game.gd","--","--mute","--isolated-heroic-profile")
         } finally { $env:APPDATA = $mainVerifyProfile }
+        Invoke-BreakwaterCheck @("--script","res://tests/inlet/test_heroic_ledger.gd")
         foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","test_enemy_actors","test_rescue_trim","test_stern_boost","test_sandbox_boost","test_jet_retry","test_jet_pause","test_route_throws","test_salvage_capture_order","test_lab_dive_recovery","test_underkeel_game","test_underkeel_raw","courses") {
             $options = @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/$test.gd")
             if ($test -in "test_ui","test_ordnance","test_practice","test_sandbox_boost","test_jet_pause","test_salvage_capture_order","test_underkeel_game","test_underkeel_raw") { $options += @("--","--mute") }
