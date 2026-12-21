@@ -11,8 +11,8 @@ const HEAT := Color("8a5132")
 const LAMP := Color("ffbd77")
 const SIGNAL := Color("ca724e")
 const GLASS := Color("6a9d9b")
-const PAINT := [Color("516a70"), Color("6c735c"), Color("784e46")]
-const BAND := [Color("8dc4bd"), Color("ccbd83"), Color("dfa46c")]
+const PAINT := [Color("516a70"), Color("6c735c"), Color("784e46"), Color("485c63")]
+const BAND := [Color("8dc4bd"), Color("ccbd83"), Color("dfa46c"), Color("f2bc6f")]
 var boat: Hull
 var near := false
 var letter := Letters.new()
@@ -70,6 +70,15 @@ func _draw() -> void:
 			draw_line(Vector2(-49,-12),Vector2(-53,-32),VOID,2)
 			_box(-54,-33,2,2,accent)
 			_box(-51,-16,6,6,IRON)
+		if m==3:
+			# Heavy rescue barge: braced square pilothouse and twin deck lamps.
+			_poly([-50,-11,-50,-31,-44,-39,-14,-39,-9,-30,-9,-11],VOID)
+			_box(-45,-35,28,2,ZINC)
+			_box(-42,-32,10,10,GLASS.darkened(.3))
+			_box(-29,-32,10,10,GLASS.darkened(.3))
+			_box(-45,-18,31,5,coat)
+			_signal(-46,-38,LAMP)
+			_signal(-17,-38,LAMP)
 		if m==2:
 			# Rugged lifeboat mast and twin scanner apertures.
 			_box(-45,-33,4,21,VOID)
@@ -83,7 +92,7 @@ func _draw() -> void:
 		return
 
 	# Armored thruster housings and the true wetted outline.
-	for x: int in ([-64,-58] if m==2 else [-62]):
+	for x: int in ([-64,-58] if m==2 or m==3 else [-62]):
 		_poly([x,-14,x+8,-14,x+9,-3,x+6,10,x+3,11,x+2,0,x,-1],VOID)
 		_box(x+1,-12,6,8,TUNGSTEN)
 		_box(x+1,-11,7,1,ZINC)
@@ -109,7 +118,7 @@ func _draw() -> void:
 	for x in range(3):
 		_poly([-48+5*x,-4,-45+5*x,-4,-49+5*x,0,-52+5*x,0],accent.darkened(0.13))
 	_box(-33,6,50,1,accent.darkened(0.47))
-	letter.stamp(self,-10,-4,["I1","S2","R3"][m],accent)
+	letter.stamp(self,-10,-4,["I1","S2","R3","B4"][m],accent)
 	_signal(46,-15,SIGNAL)
 	if m!=1:
 		draw_polyline(PackedVector2Array([Vector2(38,-13),Vector2(39,-19),Vector2(58,-17),Vector2(59,-14)]),VOID,2.0)

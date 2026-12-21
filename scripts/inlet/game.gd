@@ -42,6 +42,9 @@ var sandbox_recharge := false
 var sandbox_duration := false
 var sandbox_dive := false
 var sandbox_run := false
+var outer_bar_run := false
+var _bar_return_route := 0
+var _bar_return_boat := 0
 var dive_survey_run := false
 var dive_survey: UnderkeelSurvey
 var _survey_return_route := 0
@@ -149,6 +152,22 @@ func _close() -> void:
 		_file.close()
 		_file = null
 
+func _begin_outer_bar() -> void:
+	_bar_return_route = route
+	_bar_return_boat = boat
+	route = 2
+	boat = 3
+	pilot = ""
+	practice_run = false
+	outer_bar_run = true
+	_build(false)
+
+func _leave_outer_bar() -> void:
+	if not outer_bar_run: return
+	route = _bar_return_route
+	boat = _bar_return_boat
+	outer_bar_run = false
+
 func _begin_dive_survey() -> void:
 	_survey_return_route = route
 	_survey_return_boat = boat
@@ -218,7 +237,9 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(x,y-25),Vector2(x+7,y-22),Vector2(x,y-18)]),tint)
 
 func _build(dock: bool) -> void:
-	if dock: _leave_dive_survey()
+	if dock:
+		_leave_dive_survey()
+		_leave_outer_bar()
 	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
 	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
 	queue_redraw()
@@ -235,7 +256,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and (sandbox_enabled() or dive_survey_run)
+	sandbox_run = not dock and not outer_bar_run and (sandbox_enabled() or dive_survey_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -252,9 +273,9 @@ func _build(dock: bool) -> void:
 	run = Course.new()
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
-	run.prepare(route,boat,practice_slot if practice_run else 0)
+	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run)
 	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
-	_reference_splits = [] if dive_survey_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if dive_survey_run or outer_bar_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run
@@ -330,8 +351,11 @@ func _sample_active_time(now: int) -> void:
 		_active_us += maxi(0,now-_active_anchor)
 	_active_anchor = now
 
+func _ranked_origin() -> bool:
+	return not dive_survey_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
+
 func _eligible_for_best() -> bool:
-	return not dive_survey_run and not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.crew.aboard()==2
+	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
 
 func _end() -> void:
 	var wall_elapsed := (Time.get_ticks_usec() - _started)*0.000001
@@ -339,14 +363,14 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
 		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
 	var save := false
-	if not dive_survey_run and not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.stars>clearance(route):
+	if _ranked_origin() and run.done=="HOME" and run.stars>clearance(route):
 		records.set_value(CLEARANCES,str(route),run.stars)
 		save = true
 	if _eligible_for_best() and (best()==0.0 or best()>race_seconds):
@@ -439,6 +463,9 @@ func _key(key: int) -> void:
 				practice_slot = posmod(practice_slot+(-1 if key==KEY_BRACKETLEFT else 1),4)
 				hud.queue_redraw()
 				return
+			KEY_Y:
+				_begin_outer_bar()
+				return
 			KEY_O:
 				_begin_dive_survey()
 				return
@@ -460,7 +487,7 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
-		elif key == KEY_N and run.done=="HOME":
+		elif key == KEY_N and run.done=="HOME" and not outer_bar_run:
 			route = next_course()
 			pilot = ""
 			_build(true)
@@ -558,7 +585,7 @@ func _physics_process(delta: float) -> void:
 		if n>run.crew.aboard(): sound.cue("overboard")
 		if old_gate!=run.split:
 			sound.cue("gate")
-			if not dive_survey_run and not sandbox_run and not demo_run and not practice_run and run.split>0 and run.split<=_reference_splits.size():
+			if _ranked_origin() and run.split>0 and run.split<=_reference_splits.size():
 				var diff := (run.tick-int(_reference_splits[run.split-1]))/60.0
 				run.split_delta_text = "SPLIT %+.2FS"%diff
 				if run.hazards==null or run.hazards.active<0:

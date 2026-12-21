@@ -149,7 +149,8 @@ func _dock() -> void:
 	_text(65,302,"LEG %d/4"%(ui.practice_slot+1),ICE)
 	_button(123,296,42,">",KEY_BRACKETRIGHT,ICE)
 	_button(174,296,116,"B  PRACTICE",KEY_B,LEMON)
-	_text(302,302,"PRACTICE START / NO MEDALS OR RECORDS",ICE)
+	_text(302,302,"PRACTICE / NO RECORDS",ICE)
+	_button(477,296,148,"Y OUTER BAR TRIAL",KEY_Y,LEMON)
 	_button(16,321,155,"ENTER  DEPART",KEY_ENTER,LEMON,true)
 	_button(182,321,118,"F  DEMO FAST",KEY_F,RED)
 	_button(307,321,118,"G  DEMO BRACE",KEY_G,CYAN)
@@ -225,7 +226,7 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"DIVE" if ui.dive_survey_run else "PAR "+str(int(r.PAR[ui.route]))+"S",LEMON)
+	_text(191,9,"DIVE" if ui.dive_survey_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_bar(239,14,215,3,NAVY)
 	_bar(239,14,int(215*(ui.dive_survey_progress() if ui.dive_survey_run else r.distance)),3,CYAN)
 	for i in 5:
@@ -238,7 +239,7 @@ func _draw() -> void:
 	_text(555,6,str(crew)+"/2",PAPER if crew==2 else RED,2)
 	_text(597,12,"HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
-	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run) and not show_results:
+	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run) and not show_results:
 		_ribbon(9,36,174,15,INK)
 		var badge := "DEMO / NO RECORD"
 		if ui.pilot=="full": badge = "DEMO / HIGH POWER"
@@ -246,6 +247,7 @@ func _draw() -> void:
 		if ui.practice_run: badge = "PRACTICE / NO RECORD"
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		if ui.dive_survey_run: badge = "SURVEY / UNRANKED"
+		if ui.outer_bar_run: badge = "OUTER BAR / UNRANKED"
 		_text(18,40,badge,LEMON)
 	if not show_results and ui.dive_survey_run:
 		_ribbon(190,35,216,16,INK)
@@ -284,7 +286,10 @@ func _draw() -> void:
 	_text(554,346,"M "+("SOUND OFF" if ui.muted else "SOUND ON"),ICE)
 	if not r.launched and not ui.frozen:
 		_panel(173,66,296,26,_course_tint(ui.route))
-		_text(186,75,"CTRL+W+D  /  AIM FOR THE AMBER BUOY" if ui.dive_survey_run else "W APPLY POWER   /   F OR Z CRUISE",PAPER)
+		var tip := "W APPLY POWER   /   F OR Z CRUISE"
+		if ui.dive_survey_run: tip = "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
+		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
+		_text(186,75,tip,PAPER)
 	if show_results:
 		_card()
 	elif ui.frozen:
@@ -318,7 +323,7 @@ func _card() -> void:
 	var home: bool = r.done=="HOME"
 	var n: int = r.crew.aboard()
 	var phrase: String = ["CREW LOST","PARTIAL RECOVERY","TRANSFER COMPLETE"][n] if home else ("HULL LOST" if r.done=="CAPSIZED" else "TOW DISPATCHED")
-	if home and ui.cleared_count()==Sea.NAMES.size() and not ui.practice_run and not ui.demo_run and not ui.sandbox_run: phrase = "NETWORK CLEARED"
+	if home and ui.cleared_count()==Sea.NAMES.size() and not ui.practice_run and not ui.demo_run and not ui.sandbox_run and not ui.outer_bar_run: phrase = "NETWORK CLEARED"
 	var hull_screen: Vector2 = r.hull.get_global_transform_with_canvas().origin
 	var rect := _score_rect(hull_screen.x)
 	var x := rect.position.x
@@ -332,6 +337,16 @@ func _card() -> void:
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
+		return
+	if ui.outer_bar_run:
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if home and n==2 else RED)
+		_text(x+10,y+9,"SQUALL LINE / OUTER BAR TRIAL",ICE)
+		_text(x+10,y+22,phrase,PAPER,2)
+		_text(x+10,y+43,"CREW %d/2  /  PEAK SLAM %.2F"%[n,r.worst],ICE)
+		_text(x+10,y+58,"AIR %.2FS  /  %SS ACTIVE"%[r.max_air,_time(r.tick)],ICE)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
 		return
 	_panel(x,y,rect.size.x,rect.size.y,CYAN if home else RED)
 	_text(x+10,y+9,("FINISH" if home else r.done)+" / "+Sea.NAMES[ui.route]+" / "+_time(r.tick)+"S ACTIVE",ICE)
