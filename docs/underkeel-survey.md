@@ -13,3 +13,5 @@ The underwater marks are at world x232 and x256. The hull must cross forward on 
 The scheduled pass used Godot 4.7 and Rapier 0.35.2. Scripted controls from the ordinary spawn hit both marks at ticks 64/68 (minimum hull-air clearance 2.42/1.92 px under the surface), and the objective ended at tick 87. Both passengers were aboard in that witness, although this is a hull survey, not a two-passenger score. The matched stock arm scored neither mark. The Game-level test protects existing best, split and clearance bytes through survey completion, Retry and even an injected faster HOME result; a subsequent ordinary run remains eligible.
 
 A headless input witness is not a hands-on visual evaluation. The amber and survey cues still need a small-screen read on an available DevRig.
+
+The production Game input path also passed from an ordinary spawn with raw key events: Ctrl+W+D for 42 ticks (x156.31), then Space+G+Shift for 24 ticks, and Space alone on exit. The brief dive completed at tick 85 with both riders and no eligible record. The HUD progress reports two marks and one recovery, not the course finish distance.
