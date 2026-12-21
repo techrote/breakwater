@@ -520,9 +520,6 @@ func _build(dock: bool) -> void:
 		sluice.z_index=3
 		run.add_child(sluice)
 		sluice.setup(run.hull,run.crew)
-		run.hull.bow_burial_trial = true
-		run.hull.bow_trim_trial = true
-		run.hull.bow_recovery_trial = true
 	if cargo_run:
 		cargo_job = CargoJob.new()
 		run.add_child(cargo_job)

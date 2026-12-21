@@ -34,13 +34,14 @@ var sandbox_recharge := false
 var sandbox_duration := false
 var sandbox_dive := false
 var stern_boost_diving := false
-var bow_burial_trial := false
-var bow_trim_trial := false
+# Standard handling for every hull. Flags remain for matched test controls.
+var bow_burial_trial := true
+var bow_trim_trial := true
 var bow_load := 0.0
 var stern_reserve := 0.0
 var pad_lift_per_weight := 0.0
 var nose_down_recovery := 0.0
-var bow_recovery_trial := false
+var bow_recovery_trial := true
 var applied_steering_torque := 0.0
 var _stern_burn_elapsed := 0.0
 var _cooldown := 0.0
