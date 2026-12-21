@@ -75,3 +75,5 @@ In unranked **F6 Deep Survey**, press **F7** for optional Tap Helm. Tap W/A/S/D,
 Standard mapped gamepad: D-pad left/right selects a course at the dock, X selects the boat, and A departs. Right/left triggers drive forward/reverse, left stick trims, LB braces, RB ignites the jet, X throws, and Start pauses/resumes. At results, A retries and B returns to the dock. Keyboard remains available. The latest input type selects button hints for this session. Losing the active controller clears held pad input and pauses an ordinary live run. Release and press RB again after Retry or Resume.
 
 Scripted verification uses Godot joypad events and the controller connection signal; a physical-controller and small-window playthrough remain separate release checks.
+
+At the dock, click the right stick or press F10 to swap the controller brace and boost shoulders. The setting is saved; keyboard controls are unchanged.

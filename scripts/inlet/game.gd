@@ -120,6 +120,7 @@ var _ticks := 0
 var _micros := 0
 
 var pad_device := -1
+var pad_swap_shoulders := false
 var pad_prompt := false
 var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
 var _pad_buttons := {}
@@ -170,12 +171,15 @@ func _load_options() -> void:
 	water_effects = bool(opts.get_value("display","water",true))
 	zoomed = bool(opts.get_value("display","close_camera",false))
 	muted = bool(opts.get_value("audio","muted",false))
+	var swap: Variant = opts.get_value("controller","swap_shoulders",false)
+	pad_swap_shoulders = swap is bool and swap
 
 func _save_options() -> void:
 	var opts := ConfigFile.new()
 	opts.set_value("display","water",water_effects)
 	opts.set_value("display","close_camera",zoomed)
 	opts.set_value("audio","muted",muted)
+	opts.set_value("controller","swap_shoulders",pad_swap_shoulders)
 	if opts.save(OPTIONS)!=OK: push_warning("Play options could not be saved.")
 
 func _exit_tree() -> void:
@@ -638,8 +642,11 @@ func _end() -> void:
 	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE","CARGO DELIVERED","INTERCEPT COMPLETE"] else "loss")
 	_finish_wait = 1.0
 
+func _pad_shoulder(boost: bool) -> int:
+	return JOY_BUTTON_RIGHT_SHOULDER if boost != pad_swap_shoulders else JOY_BUTTON_LEFT_SHOULDER
+
 func _raw_boost() -> bool:
-	return Input.is_key_pressed(KEY_SHIFT) or bool(_pad_buttons.get(JOY_BUTTON_RIGHT_SHOULDER,false))
+	return Input.is_key_pressed(KEY_SHIFT) or bool(_pad_buttons.get(_pad_shoulder(true),false))
 
 func _pad_connection(device: int, connected: bool) -> void:
 	if connected or device != pad_device: return
@@ -678,6 +685,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_LEFT: _key(KEY_LEFT)
 				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
 				JOY_BUTTON_Y: _key(KEY_I)
+				JOY_BUTTON_RIGHT_STICK: _key(KEY_F10)
 		elif run.done!="":
 			if event.button_index==JOY_BUTTON_A: _key(KEY_ENTER)
 			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
@@ -724,6 +732,11 @@ func _key(key: int) -> void:
 		hud.queue_redraw()
 		return
 	if show_help: return
+	if menu and key==KEY_F10:
+		pad_swap_shoulders = not pad_swap_shoulders
+		_save_options()
+		hud.queue_redraw()
+		return
 	if key==KEY_F2:
 		water_effects = not water_effects
 		_save_options()
@@ -899,7 +912,7 @@ func _physics_process(delta: float) -> void:
 		if not ((deep_survey_run or sluice_run) and survey_tap_helm):
 			if is_zero_approx(gas): gas = _pad_motion.y-_pad_motion.z
 			if is_zero_approx(steer): steer = _pad_motion.x
-			brace = brace or bool(_pad_buttons.get(JOY_BUTTON_LEFT_SHOULDER,false))
+			brace = brace or bool(_pad_buttons.get(_pad_shoulder(false),false))
 		if assist: gas = 0.72
 		if careful_cruise: gas = 0.36
 		if pilot == "full": gas = 1.0
@@ -995,7 +1008,7 @@ func _camera(dt: float) -> void:
 			follow = lerpf(follow,0.94,mix)
 	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*lerpf(6.0,10.0,mix))
 	_zoom = lerpf(_zoom,z,alpha)
-	look_astern = not menu and Input.is_key_pressed(KEY_V)
+	look_astern = not menu and Input.is_key_pressed(KEY_F10)
 	var anchor := 260.0 if menu else 234.0-clampf(b.linear_velocity.x/6.0,-21.0,39.0)
 	if look_astern:
 		anchor = 456.0
