@@ -71,7 +71,7 @@ func _finish(reason: String) -> void:
 	if reason == "HOME":
 		stars = 1 + int(crew.aboard() == 2) + int(tick <= float(PAR[sea.route])*60.0)
 
-func step(gas: float, trim: float, brace: bool, moving_action := false, stern_boost := false) -> void:
+func step(gas: float, trim: float, brace: bool, moving_action := false, stern_boost := false, stern_dive := false) -> void:
 	outboard_strikes.clear()
 	if done != "": return
 	const DT := 1.0/60.0
@@ -86,7 +86,7 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 	if b.position.x < START-45:
 		b.apply_central_force(Vector2.RIGHT*b.mass*clampf((START-45-b.position.x)*12.0 - b.linear_velocity.x*5.0,0,380))
 	var boost_count := b.stern_boost_count
-	b.sail(sea,DT,gas,trim,brace,stern_boost)
+	b.sail(sea,DT,gas,trim,brace,stern_boost,stern_dive)
 	if not launched and b.stern_boost_count != boost_count:
 		launched = true
 		tick += 1

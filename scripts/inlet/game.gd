@@ -29,6 +29,14 @@ var frozen := false
 var assist := false
 var careful_cruise := false
 var practice_run := false
+var sandbox_torque := false
+var sandbox_recharge := false
+var sandbox_duration := false
+var sandbox_dive := false
+var sandbox_run := false
+
+func sandbox_enabled() -> bool:
+	return sandbox_torque or sandbox_recharge or sandbox_duration or sandbox_dive
 var practice_slot := 0
 var _reference_splits: Array = []
 var muted := false
@@ -143,6 +151,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
+	sandbox_run = not dock and sandbox_enabled()
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -162,6 +171,10 @@ func _build(dock: bool) -> void:
 	run.prepare(route,boat,practice_slot if practice_run else 0)
 	_reference_splits = records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
+	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque
+	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge
+	run.hull.sandbox_duration = sandbox_run and sandbox_duration
+	run.hull.sandbox_dive = sandbox_run and sandbox_dive
 	for near: bool in [false,true]:
 		var art := BoatArt.new()
 		art.boat = run.hull
@@ -230,7 +243,7 @@ func _sample_active_time(now: int) -> void:
 	_active_anchor = now
 
 func _eligible_for_best() -> bool:
-	return not demo_run and not practice_run and run.done=="HOME" and run.crew.aboard()==2
+	return not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.crew.aboard()==2
 
 func _end() -> void:
 	var wall_elapsed := (Time.get_ticks_usec() - _started)*0.000001
@@ -238,14 +251,14 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":pulse.shot_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
 		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
 	var save := false
-	if not demo_run and not practice_run and run.done=="HOME" and run.stars>clearance(route):
+	if not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.stars>clearance(route):
 		records.set_value(CLEARANCES,str(route),run.stars)
 		save = true
 	if _eligible_for_best() and (best()==0.0 or best()>race_seconds):
@@ -311,6 +324,14 @@ func _key(key: int) -> void:
 	if frozen: return
 	if menu:
 		sound.cue("switch")
+		if key in [KEY_K, KEY_J, KEY_L, KEY_U]:
+			match key:
+				KEY_K: sandbox_torque = not sandbox_torque
+				KEY_J: sandbox_recharge = not sandbox_recharge
+				KEY_L: sandbox_duration = not sandbox_duration
+				KEY_U: sandbox_dive = not sandbox_dive
+			hud.queue_redraw()
+			return
 		match key:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: route = sector()*PER_SECTOR+key-KEY_1
 			KEY_Q: route = posmod(sector()*PER_SECTOR-PER_SECTOR,Sea.NAMES.size())
@@ -426,7 +447,7 @@ func _physics_process(delta: float) -> void:
 	var key_fire := Input.is_action_pressed("pulse_fire")
 	var trigger := not menu and pilot=="" and (key_fire or mouse_fire)
 	var boost := not menu and pilot == "" and Input.is_key_pressed(KEY_F)
-	run.step(gas,steer,brace,trigger,boost)
+	run.step(gas,steer,brace,trigger,boost,boost and Input.is_key_pressed(KEY_G))
 	if not menu and run.launched:
 		_pulse_step(trigger, key_fire and not mouse_fire)
 	if not menu:
@@ -437,7 +458,7 @@ func _physics_process(delta: float) -> void:
 		if n>run.crew.aboard(): sound.cue("overboard")
 		if old_gate!=run.split:
 			sound.cue("gate")
-			if not demo_run and not practice_run and run.split>0 and run.split<=_reference_splits.size():
+			if not sandbox_run and not demo_run and not practice_run and run.split>0 and run.split<=_reference_splits.size():
 				var diff := (run.tick-int(_reference_splits[run.split-1]))/60.0
 				run.split_delta_text = "SPLIT %+.2FS"%diff
 				if run.hazards==null or run.hazards.active<0:

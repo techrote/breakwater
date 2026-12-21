@@ -31,6 +31,11 @@ var stern_boost_time := 0.0
 var stern_boost_cooldown := 0.0
 var _stern_contact_time := 0.0
 var _stern_boost_held := false
+var sandbox_recharge := false
+var sandbox_duration := false
+var sandbox_dive := false
+var stern_boost_diving := false
+var _stern_burn_elapsed := 0.0
 var _cooldown := 0.0
 var _pads := PackedVector2Array()
 var _reference_draft := 0.0
@@ -70,7 +75,7 @@ func setup(id: int) -> void:
 	assert(configured)
 	_reference_draft = [6.8,5.8,6.35][id]
 
-func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := false) -> void:
+func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := false, dive := false) -> void:
 	impact = 0.0
 	nose_splash = 0.0
 	_cooldown = maxf(0.0, _cooldown - dt)
@@ -129,16 +134,16 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 	apply_central_force(Vector2(-linear_velocity.x*(0.065*wet + absf(linear_velocity.x)*drag),0.0)*mass)
 	apply_torque(-angular_velocity*inertia*wet*0.9)
 
-	_step_stern_boost(dt, boost, aft_support >= 2 and wet >= 0.19)
+	_step_stern_boost(dt, boost, aft_support >= 2 and wet >= 0.19, dive)
 
 # One timed burn per flight. A fresh hull starts with one charge even in
 # air; only settled, load-bearing stern contact can replenish that charge.
-func _step_stern_boost(dt: float, pressed: bool, supported: bool) -> void:
+func _step_stern_boost(dt: float, pressed: bool, supported: bool, dive := false) -> void:
 	stern_supported = supported
 	stern_boost_cooldown = maxf(0.0, stern_boost_cooldown - dt)
 	var can_rearm := stern_boost_time <= 0.0 and stern_boost_cooldown <= 0.0 and supported
 	_stern_contact_time = minf(BOOST_REWET, _stern_contact_time + dt) if can_rearm else 0.0
-	if _stern_contact_time >= BOOST_REWET:
+	if _stern_contact_time >= BOOST_REWET or (sandbox_recharge and stern_boost_time <= 0.0):
 		stern_boost_ready = true
 
 	var edge := pressed and not _stern_boost_held
@@ -146,6 +151,8 @@ func _step_stern_boost(dt: float, pressed: bool, supported: bool) -> void:
 	if edge and stern_boost_ready:
 		stern_boost_count += 1
 		stern_boost_time = BOOST_DURATION
+		_stern_burn_elapsed = 0.0
+		stern_boost_diving = sandbox_dive and dive
 		stern_boost_cooldown = BOOST_COOLDOWN
 		_stern_contact_time = 0.0
 		stern_boost_ready = false
@@ -154,8 +161,14 @@ func _step_stern_boost(dt: float, pressed: bool, supported: bool) -> void:
 		var time_fraction := minf(dt, stern_boost_time) / dt
 		# Visible stern is the rear. The fixed nozzle cant lets a level
 		# hull hop, and bow-up trim redirects the burn into a steeper climb.
-		var axis := Vector2.from_angle(rotation - deg_to_rad(22.0))
+		var cant := deg_to_rad(28.0 if stern_boost_diving else -22.0)
+		var axis := Vector2.from_angle(rotation + cant)
 		var taper := 1.0 - smoothstep(280.0, 420.0, linear_velocity.dot(axis))
-		var mount := Vector2(-48.0 * beam, 23.0 * beam).rotated(rotation)
+		var mount := Vector2(-48.0 * beam, (-25.5 if stern_boost_diving else 23.0) * beam).rotated(rotation)
 		apply_force(axis * (mass * BOOST_ACCEL * time_fraction * taper), mount)
 		stern_boost_time = maxf(0.0, stern_boost_time - dt)
+		_stern_burn_elapsed += dt * time_fraction
+		if sandbox_duration and pressed and stern_boost_time < dt and _stern_burn_elapsed < 1.80:
+			stern_boost_time = minf(dt, 1.80 - _stern_burn_elapsed)
+	if stern_boost_time <= 0.0:
+		stern_boost_diving = false

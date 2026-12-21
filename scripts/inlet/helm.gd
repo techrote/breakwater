@@ -9,6 +9,7 @@ var line := 0.0
 var confidence := 0.0
 var authority := 1.0
 var rescue_pitch_curve := false
+var sandbox_torque := false
 var _filtered := 0.0
 var _count := 0
 var _lo := INF
@@ -47,7 +48,9 @@ func input(command: float, angle: float, beam: float, dt: float) -> float:
 	var steep := smoothstep(deg_to_rad(15),deg_to_rad(82),absf(error))
 	var helping := error*command < 0
 	authority = 1.0 if mode==0 else lerpf(1.0,0.60 if helping else 0.09,steep)
-	if rescue_pitch_curve:
+	if sandbox_torque:
+		authority = 1.0
+	elif rescue_pitch_curve:
 		authority = _rescue_authority(command, angle, authority)
 	return command * authority
 

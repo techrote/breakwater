@@ -157,6 +157,12 @@ func _dock() -> void:
 	_text(DOCK_DEMO_X,335,DOCK_DEMO_LABELS[1],ICE)
 	_button(DOCK_MUTE_X,320,69,"M "+("MUTE" if not ui.muted else "SOUND"),KEY_M,ICE)
 
+	_text(16,348,"SANDBOX / UNRANKED" if ui.sandbox_enabled() else "SANDBOX / OFF",LEMON if ui.sandbox_enabled() else ICE)
+	_button(144,340,96,"K TORQUE",KEY_K,LEMON,ui.sandbox_torque)
+	_button(246,340,100,"J RECHARGE",KEY_J,LEMON,ui.sandbox_recharge)
+	_button(352,340,96,"L BURN",KEY_L,LEMON,ui.sandbox_duration)
+	_button(454,340,98,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
+
 func _field_guide() -> void:
 	targets.clear()
 	_bar(0,0,640,360,Color("080d10b8"))
@@ -213,12 +219,13 @@ func _draw() -> void:
 	_text(555,6,str(crew)+"/2",PAPER if crew==2 else RED,2)
 	_text(597,12,"HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
-	if (ui.demo_run or ui.practice_run) and not show_results:
+	if (ui.demo_run or ui.practice_run or ui.sandbox_run) and not show_results:
 		_ribbon(9,36,174,15,INK)
 		var badge := "DEMO / NO RECORD"
 		if ui.pilot=="full": badge = "DEMO / HIGH POWER"
 		elif ui.pilot=="care": badge = "DEMO / BRACED"
 		if ui.practice_run: badge = "PRACTICE / NO RECORD"
+		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		_text(18,40,badge,LEMON)
 	if not show_results and ui.pulse!=null:
 		var hot: bool = ui.pulse.locked
@@ -248,7 +255,7 @@ func _draw() -> void:
 	_text(10,331,"W/S POWER  A/D BOW  SHIFT BRACE  F JET  X FIRE  C CAM  P PAUSE  R RETRY  ESC DOCK",ICE)
 	var jet_firing: bool = b.stern_boost_time > 0.0
 	var jet_ready: bool = b.stern_boost_ready
-	_text(536,331,"JET BURNING" if jet_firing else ("JET READY" if jet_ready else "JET SPENT"),LEMON if jet_firing else (CYAN if jet_ready else ICE))
+	_text(536,331,"DIVE BURN" if b.stern_boost_diving else ("G+F DIVE" if b.sandbox_dive and jet_ready else ("JET BURNING" if jet_firing else ("JET READY" if jet_ready else "JET SPENT"))),LEMON if jet_firing else (CYAN if jet_ready else ICE))
 	_text(10,346,("BRACED" if r.braced else "LOOSE"),LEMON if r.braced else PAPER)
 	_text(80,346,("CAREFUL" if ui.careful_cruise else ("CRUISE" if ui.assist else "MOTOR")),CYAN)
 	_bar(125,347,68,5,NAVY)
@@ -284,6 +291,7 @@ func _debrief(r: Node,n: int) -> String:
 	if r.done=="CAPSIZED": return "BOAT LOST / EASE BEFORE CRESTS, TRIM IN AIR"
 	if n<2: return "CREW LOST / HOLD SHIFT BEFORE HARD LANDINGS"
 	if r.tick>r.PAR[ui.route]*60: return "PAR MISSED / BUILD SPEED ON CLEAR WATER"
+	if ui.sandbox_run: return "SANDBOX / NO RECORDS OR MEDALS"
 	if ui.practice_run: return "PRACTICE / RETURN TO DOCK FOR A TIMED RUN"
 	if ui.demo_run: return "DEMO / DRIVE SOLO TO LOG THIS CLEARANCE"
 	return "ALL CHECKS PASSED / TRY THE NEXT COURSE"
@@ -293,7 +301,7 @@ func _card() -> void:
 	var home: bool = r.done=="HOME"
 	var n: int = r.crew.aboard()
 	var phrase: String = ["CREW LOST","PARTIAL RECOVERY","TRANSFER COMPLETE"][n] if home else ("HULL LOST" if r.done=="CAPSIZED" else "TOW DISPATCHED")
-	if home and ui.cleared_count()==Sea.NAMES.size() and not ui.practice_run and not ui.demo_run: phrase = "NETWORK CLEARED"
+	if home and ui.cleared_count()==Sea.NAMES.size() and not ui.practice_run and not ui.demo_run and not ui.sandbox_run: phrase = "NETWORK CLEARED"
 	var hull_screen: Vector2 = r.hull.get_global_transform_with_canvas().origin
 	var rect := _score_rect(hull_screen.x)
 	var x := rect.position.x
