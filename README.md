@@ -60,3 +60,5 @@ See [credits and dependency provenance](NOTICES.md). No open-source license has 
 **Outer Bar Trial (Y at the dock):** Optional unranked Heavy Barge in a bigger Squall Line. [Controls and test scope](docs/outer-bar-trial.md).
 
 **Heavy Crew (T at the dock):** The same Outer Bar sea and hull, with four independently restrained Rapier riders. Use A/D to trim and hold Space before impact. The trial is unranked; Y still takes the original two-rider route. [Controls and tested trade-off](docs/heavy-crew.md).
+
+**F3 Cargo** starts [Cargo Recovery](docs/cargo-recovery.md) on Still Reach. Bring the floating crate to the twin posts, slow it down, and press **E** to secure or unload. Unranked; campaign records are untouched.

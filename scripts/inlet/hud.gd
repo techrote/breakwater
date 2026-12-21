@@ -149,7 +149,8 @@ func _dock() -> void:
 	_text(65,302,"LEG %d/4"%(ui.practice_slot+1),ICE)
 	_button(123,296,42,">",KEY_BRACKETRIGHT,ICE)
 	_button(174,296,116,"B  PRACTICE",KEY_B,LEMON)
-	_text(302,302,"PRACTICE / NO RECORDS",ICE)
+	_text(302,302,"NO RECORDS",ICE)
+	_button(377,296,93,"F3 CARGO",KEY_F3,LEMON)
 	_button(477,296,72,"Y BAR 2",KEY_Y,LEMON)
 	_button(552,296,73,"T BAR 4",KEY_T,CYAN)
 	_button(16,321,155,"ENTER  DEPART",KEY_ENTER,LEMON,true)
@@ -176,7 +177,7 @@ func _field_guide() -> void:
 	_text(70,94,"Q/E SWITCH SECTOR. 1-6 SELECT A COURSE. TAB CYCLES HULL.")
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
 	_text(70,122,"BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS.",ICE)
-	_text(70,133,"Y OUTER BAR (2) / T HEAVY CREW (4). BOTH UNRANKED.",ICE)
+	_text(70,133,"Y OUTER BAR (2) / T HEAVY CREW (4) / F3 CARGO.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
 	_text(70,159,"W/S POWER. A/D TRIM. SHIFT BOOST. SPACE BRACE. CTRL PRECISION.")
 	_text(70,173,"F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
@@ -229,20 +230,21 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"DIVE" if ui.dive_survey_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_bar(239,14,215,3,NAVY)
-	_bar(239,14,int(215*(ui.dive_survey_progress() if ui.dive_survey_run else r.distance)),3,CYAN)
-	for i in 5:
-		_bar(238+roundi(i*53.7),12,3,7,PAPER if r.distance*4>=i else NAVY)
-	_route_ticks(ui.route,239,13,215,1)
-	_bar(237+roundi(215*r.distance),8,3,13,LEMON)
+	_bar(239,14,int(215*((1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-138.0)/330.0,0,1)) if ui.cargo_run else ui.dive_survey_progress() if ui.dive_survey_run else r.distance)),3,CYAN)
+	if not ui.cargo_run:
+		for i in 5:
+			_bar(238+roundi(i*53.7),12,3,7,PAPER if r.distance*4>=i else NAVY)
+		_route_ticks(ui.route,239,13,215,1)
+		_bar(237+roundi(215*r.distance),8,3,13,LEMON)
 	_bar(234+roundi(215*r.distance),8,9,1,LEMON)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
 	_text(510,13,"U/S",ICE)
 	_text(555,6,"%d/%d"%[crew,capacity],PAPER if crew==capacity else RED,2)
 	_text(597,12,"HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
-	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run) and not show_results:
+	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run or ui.cargo_run) and not show_results:
 		_ribbon(9,36,174,15,INK)
 		var badge := "DEMO / NO RECORD"
 		if ui.pilot=="full": badge = "DEMO / HIGH POWER"
@@ -251,8 +253,12 @@ func _draw() -> void:
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		if ui.dive_survey_run: badge = "SURVEY / UNRANKED"
 		if ui.outer_bar_run: badge = "BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED"
+		if ui.cargo_run: badge = "CARGO / UNRANKED"
 		_text(18,40,badge,LEMON)
-	if not show_results and ui.dive_survey_run:
+	if not show_results and ui.cargo_run:
+		_ribbon(190,35,216,16,INK)
+		_text(198,39,ui.cargo_job.status_text(),CYAN)
+	elif not show_results and ui.dive_survey_run:
 		_ribbon(190,35,216,16,INK)
 		_text(198,39,_short_title(ui.dive_survey_status_text(),32),CYAN)
 	elif not show_results and ui.salvage != null:
@@ -274,7 +280,7 @@ func _draw() -> void:
 		_text(335-w/2,59,notice,LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
-	_text(10,331,"CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.dive_survey_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+	_text(10,331,"CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
 	var jet_text := jet_status_text()
 	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
 	_text(536,331,jet_text,jet_tint)
@@ -291,6 +297,7 @@ func _draw() -> void:
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
 		if ui.dive_survey_run: tip = "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
+		if ui.cargo_run: tip = "CTRL+W TO THE CRATE / E TO SECURE"
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
 		_text(186,75,tip,PAPER)
 	if show_results:
@@ -332,6 +339,17 @@ func _card() -> void:
 	var rect := _score_rect(hull_screen.x)
 	var x := rect.position.x
 	var y := rect.position.y
+	if ui.cargo_run:
+		var delivered: bool = r.done=="CARGO DELIVERED"
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if delivered else RED)
+		_text(x+10,y+9,"STILL REACH / CARGO RECOVERY",ICE)
+		_text(x+10,y+22,r.done,PAPER,2)
+		_text(x+10,y+43,"CRATE HELD IN THE BERTH" if delivered else "SLOW DOWN AND RELEASE BETWEEN POSTS",LEMON)
+		_text(x+10,y+58,"TIME %sS ACTIVE"%_time(r.tick),ICE)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
+		return
 	if ui.dive_survey_run:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if r.done=="SURVEY COMPLETE" else RED)
 		_text(x+10,y+9,"STILL REACH / DIVE SURVEY",ICE)

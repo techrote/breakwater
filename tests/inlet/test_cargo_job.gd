@@ -1,0 +1,153 @@
+extends SceneTree
+const Game := preload("res://breakwater.tscn")
+const SLOT := "user://inlet-times.cfg"
+var checks := 0
+var failures := 0
+var visual := false
+var g: Node
+func _initialize() -> void: main.call_deferred()
+func check(ok: bool, description: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(description)
+
+func key(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode=k
+	e.physical_keycode=k
+	e.pressed=down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func tap(k: Key) -> void:
+	key(k,true)
+	key(k,false)
+
+func dump(arm: String) -> void:
+	var c = g.cargo_job
+	print("CARGO ",arm," tick=",g.run.tick," hull=",g.run.hull.position," hvel=",g.run.hull.linear_velocity," cargo=",c.crate.position," cvel=",c.crate.linear_velocity," angle=",c.crate.rotation," picked=",c.picked," loose=",c.loose," dwell=",c.settle_ticks," result=",g.run.done)
+
+func capture(label: String) -> void:
+	if not visual: return
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	check(image.save_png(OS.get_environment("BREAKWATER_PROOF").path_join(label+".png"))==OK,"Saved real renderer "+label)
+
+func drive(arm: String, settling: int) -> void:
+	var c = g.cargo_job
+	var id: RID = c.crate.get_rid()
+	var mass: float = c.crate.mass
+	check(g.cargo_run and not g._ranked_origin() and not g.sandbox_run and g._reference_splits.is_empty(),"Trial exclusive and unranked")
+	check(c.crate is RigidBody2D and c.crate.collision_layer==512 and (g.run.hull.collision_mask&512)!=0,"Native cargo layers")
+	for i in settling:
+		await physics_frame
+	tap(KEY_E)
+	await physics_frame
+	await physics_frame
+	check(not c.picked and not is_instance_valid(c.link),"Out of reach E cannot attach")
+	key(KEY_SPACE,true)
+	key(KEY_CTRL,true)
+	key(KEY_W,true)
+	var loaded := false
+	var dropped := false
+	for i in 1200:
+		await physics_frame
+		if g.run.done!="": break
+		if i%100==99: dump(arm+"-progress")
+		if not loaded and c.ready_to_pick and arm!="empty":
+			dump(arm+"-reach")
+			tap(KEY_E)
+			await physics_frame
+			await physics_frame
+			loaded = true
+			check(c.picked and is_instance_valid(c.link) and c.link.get_node_or_null(c.link.node_b)==c.crate and c.link.get_node_or_null(c.link.node_a)==g.run.hull,"Actual native joint connects both original bodies")
+			check(c.crate.get_rid()==id and c.crate.mass==mass,"Pickup retained native identity and mass")
+			if arm=="safe":
+				await capture("02-secured")
+		if loaded and not dropped:
+			if arm=="rush":
+				key(KEY_CTRL,false)
+				if c.crate.position.x>=465.0:
+					dump("rush-drop")
+					tap(KEY_E)
+					dropped = true
+			if arm=="early" and c.crate.position.x>319:
+				dump("early-drop")
+				tap(KEY_E)
+				dropped = true
+			elif arm=="safe" and c.crate.position.x>=416.0:
+				key(KEY_W,false)
+				# Braking has real distance. Remain braced and wait for the
+				# same body to be slow inside the berth, not merely hull x.
+				if c.crate.linear_velocity.x>33.0: key(KEY_S,true)
+				else: key(KEY_S,false)
+				if c.unload_ready:
+					dump("safe-drop")
+					tap(KEY_E)
+					dropped = true
+					key(KEY_S,false)
+	if arm!="empty" and arm!="held":
+		check(loaded and dropped and c.loose and not is_instance_valid(c.link),"Used separate native secure and release edges")
+		check(c.crate.get_rid()==id and c.crate.mass==mass,"Release retained native identity and mass")
+	if arm=="safe":
+		check(g.run.done=="CARGO DELIVERED" and c.settle_ticks==c.SETTLE and c._in_berth(g.run.sea) and is_instance_valid(c.berth_latch) and c.berth_latch.get_node_or_null(c.berth_latch.node_b)==c.crate,"Same freed body physically settled between berth posts")
+	elif arm=="early":
+		check(g.run.done=="CARGO LOST" and c.settle_ticks==0,"Premature drop cannot score")
+	elif arm=="rush":
+		check(g.run.done=="CARGO LOST" and c.settle_ticks==0,"Fast in-berth release spills past the boom")
+	elif arm=="held":
+		check(g.run.done=="BERTH MISSED" and c.picked and not c.loose and is_instance_valid(c.link),"Still-attached cargo cannot score even crossing receiver")
+	else:
+		check(g.run.done=="CRATE NOT RECOVERED" and not c.picked and not c.loose,"Boat crossing alone cannot deliver cargo")
+	dump(arm+"-result")
+	for k in [KEY_W,KEY_S,KEY_CTRL,KEY_SPACE]: key(k,false)
+	if arm=="safe":
+		var berth_at: Vector2 = c.crate.position
+		for i in 65:
+			await physics_frame
+		check(c.crate.get_rid()==id and c.crate.position.distance_to(berth_at)<3.0,"Berth actually holds the same crate through results")
+		await capture("03-delivered")
+
+func main() -> void:
+	visual = not OS.get_environment("BREAKWATER_PROOF").is_empty()
+	if "--isolated-cargo-profile" not in OS.get_cmdline_user_args() or FileAccess.file_exists(SLOT):
+		push_error("Use an explicit, empty isolated cargo profile")
+		quit(2)
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("solo_rides_v1","5_2_3",121.0)
+	cfg.set_value("solo_splits_v1","5_2_3",[111,222,333])
+	cfg.set_value("course_clearances_v1","5",1)
+	check(cfg.save(SLOT)==OK,"Seeded test-only normal records")
+	var seeded := FileAccess.get_file_as_bytes(SLOT)
+	g=Game.instantiate()
+	root.add_child(g)
+	await physics_frame
+	# Different dock selections and active Lab toggles must not leak into Cargo.
+	tap(KEY_4)
+	tap(KEY_TAB)
+	var before := Vector2i(g.route,g.boat)
+	for k in [KEY_K,KEY_J,KEY_L,KEY_U]: tap(k)
+	await capture("01-dock")
+	tap(KEY_F3)
+	for arm in (["safe"] if visual else ["safe","early","rush","held","empty","safe"]):
+		var id: RID=g.cargo_job.crate.get_rid()
+		await drive(arm,60 if checks>40 else 0)
+		check(FileAccess.get_file_as_bytes(SLOT)==seeded,"Normal PB, splits and medals are byte-identical")
+		tap(KEY_N)
+		check(g.cargo_run and not g.menu,"N cannot move an unranked job into another course")
+		tap(KEY_ENTER if arm=="safe" else KEY_R)
+		await physics_frame
+		check(g.cargo_run and not g.cargo_job.picked and g.cargo_job.crate.get_rid()!=id and g.run.tick==0,"Retry clears native cargo generation and input")
+	tap(KEY_ESCAPE)
+	check(g.menu and not g.cargo_run and g.cargo_job==null and Vector2i(g.route,g.boat)==before,"Dock restores former course and craft")
+	for k in [KEY_O,KEY_Y,KEY_T]:
+		tap(k)
+		check(not g.menu and not g.cargo_run and g.cargo_job==null and (g.dive_survey_run if k==KEY_O else g.outer_bar_run),"Existing side mode still launches")
+		tap(KEY_ESCAPE)
+	g.queue_free()
+	await process_frame
+	print("CARGO CHECKS ",checks-failures,"/",checks)
+	quit(int(failures>0))

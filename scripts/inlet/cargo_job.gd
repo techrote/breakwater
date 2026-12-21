@@ -1,0 +1,173 @@
+extends Node2D
+## A single native crate. The joint moves it; the job never writes its transform after launch.
+const LAYER := 512
+const SPAWN_X := 270.0
+const BERTH_LEFT := 398.0
+const BERTH_RIGHT := 488.0
+const BREAKWATER := 565.0
+const LIMIT := 45 * 60
+const SETTLE := 18
+const PICK_RADIUS := 19.0
+const PICK_SPEED := 47.0
+const UNLOAD_SPEED := 37.0
+const G := 300.0
+const AMBER := Color("ffc672")
+const MINT := Color("91dfce")
+var crate: RigidBody2D
+var link: PinJoint2D
+var berth_latch: PinJoint2D
+var ship: RigidBody2D
+var cargo_id: RID
+var picked := false
+var loose := false
+var secured_x := 0.0
+var settle_ticks := 0
+var ready_to_pick := false
+var unload_ready := false
+var outcome := ""
+var _sea: RefCounted
+
+class Crate extends RigidBody2D:
+	func _draw() -> void:
+		draw_rect(Rect2(-11,-8,22,16),Color("182325"))
+		draw_rect(Rect2(-10,-7,20,14),Color("89613c"))
+		draw_rect(Rect2(-9,-6,18,3),Color("ffc672"))
+		draw_line(Vector2(-8,5),Vector2(8,-5),Color("d29b57"),2)
+		draw_rect(Rect2(-10,-7,20,14),Color("20292b"),false,1.0)
+
+func setup(hull: RigidBody2D, sea) -> void:
+	ship = hull
+	_sea = sea
+	crate = Crate.new()
+	crate.position = Vector2(SPAWN_X,sea.height(SPAWN_X)+1.0)
+	crate.mass = 9.0
+	crate.gravity_scale = G / float(ProjectSettings.get_setting("physics/2d/default_gravity",980.0))
+	crate.can_sleep = false
+	crate.continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
+	crate.linear_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
+	crate.angular_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
+	crate.linear_damp = 0.12
+	crate.angular_damp = 0.65
+	crate.collision_layer = LAYER
+	crate.collision_mask = 1 | 2
+	ship.collision_mask |= LAYER
+	var solid := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(22,16)
+	solid.shape = box
+	crate.add_child(solid)
+	add_child(crate)
+	cargo_id = crate.get_rid()
+	z_index = 6
+
+func _tow_point() -> Vector2:
+	return ship.to_global(Vector2(60.0*ship.beam+15.0,7))
+
+func _water(sea) -> void:
+	for x in [-8.0,8.0]:
+		var arm := Vector2(x,5.0).rotated(crate.rotation)
+		var p := crate.position + arm
+		var depth: float = p.y - sea.height(p.x)
+		if depth <= 0.0: continue
+		var v := crate.linear_velocity + Vector2(-arm.y,arm.x)*crate.angular_velocity
+		var into: float = v.y - sea.velocity(p.x)
+		var pressure := clampf(depth/6.0+0.035*into,0.0,4.0)
+		crate.apply_force(crate.mass*Vector2(-0.78*v.x,-0.5*G*pressure),arm)
+	if not picked:
+		# Soft breakaway mooring, not freeze or teleport. Pickup removes tension.
+		crate.apply_central_force(Vector2(clampf((SPAWN_X-crate.position.x)*32.0-crate.linear_velocity.x*6.0,-660.0,660.0),0.0))
+
+func _in_berth(sea) -> bool:
+	var x := crate.position.x
+	var dz: float = crate.position.y-sea.height(x)
+	return x>=BERTH_LEFT+8.0 and x<=BERTH_RIGHT-8.0 and absf(dz)<=15.0
+
+func _release() -> void:
+	if not is_instance_valid(link): return
+	PhysicsServer2D.joint_clear(link.get_rid())
+	link.queue_free()
+	link = null
+	loose = true
+	settle_ticks = 0
+
+func _catch_in_berth() -> void:
+	var anchor := StaticBody2D.new()
+	anchor.collision_layer = 0
+	anchor.collision_mask = 0
+	anchor.position = crate.position
+	add_child(anchor)
+	berth_latch = PinJoint2D.new()
+	berth_latch.position = crate.position
+	add_child(berth_latch)
+	berth_latch.node_a = berth_latch.get_path_to(anchor)
+	berth_latch.node_b = berth_latch.get_path_to(crate)
+
+func release_for_exit() -> void:
+	if is_instance_valid(link):
+		PhysicsServer2D.joint_clear(link.get_rid())
+	if is_instance_valid(berth_latch):
+		PhysicsServer2D.joint_clear(berth_latch.get_rid())
+
+func step(sea, tick: int, request: bool) -> bool:
+	_water(sea)
+	if not outcome.is_empty(): return false
+	var tow := _tow_point()
+	var arm := tow - ship.position
+	var at_tow := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
+	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
+	ready_to_pick = original and not picked and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
+	unload_ready = picked and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED
+	var changed := false
+	if request and is_instance_valid(link):
+		_release()
+		changed = true
+	elif request and ready_to_pick:
+		link = PinJoint2D.new()
+		link.position = crate.position
+		link.disable_collision = true
+		add_child(link)
+		link.node_a = link.get_path_to(ship)
+		link.node_b = link.get_path_to(crate)
+		picked = true
+		secured_x = crate.position.x
+		changed = true
+	if loose and not changed:
+		# Off-berth or high-speed dumps do not magically gain custody. The
+		# free, same native body must actually remain in the marked water.
+		if original and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED and absf(crate.rotation)<0.65 and crate.position.x>=secured_x+84.0:
+			settle_ticks += 1
+			if settle_ticks>=SETTLE:
+				_catch_in_berth()
+				outcome = "CARGO DELIVERED"
+		else:
+			settle_ticks = 0
+			if crate.position.x < BERTH_LEFT-18.0 or crate.position.x > BERTH_RIGHT+24.0 or crate.position.y > 360:
+				outcome = "CARGO LOST"
+	if outcome.is_empty() and (ship.position.x>BREAKWATER or tick>=LIMIT):
+		outcome = "BERTH MISSED" if picked else "CRATE NOT RECOVERED"
+	queue_redraw()
+	return changed
+
+func status_text() -> String:
+	if is_instance_valid(link):
+		return "E UNLOAD / HOLD IT IN BERTH" if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=BERTH_LEFT else "CARRY TO THE TWIN POSTS")
+	if loose: return "CRATE SETTLING IN BERTH"
+	return "E SECURE CRATE" if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
+
+func _draw() -> void:
+	if not is_instance_valid(crate): return
+	# Crate is marked at its actual position; berth posts are fixed in x.
+	var cp := crate.position
+	var p := cp+Vector2(0,-21)
+	draw_polyline(PackedVector2Array([p+Vector2(-5,0),p+Vector2(0,5),p+Vector2(5,0),p+Vector2(0,-5),p+Vector2(-5,0)]),AMBER,1.0)
+	if is_instance_valid(berth_latch):
+		draw_line(cp,Vector2(cp.x,_sea.height(cp.x)-7.0),MINT,1.0)
+	if is_instance_valid(link):
+		draw_line(_tow_point()-ship.transform.x*14.0,cp,AMBER,1.5)
+	for x in [BERTH_LEFT,BERTH_RIGHT]:
+		var y: float = _sea.height(x)
+		var v := Vector2(x,y)
+		draw_line(v+Vector2(0,-27),v+Vector2(0,4),MINT,2.0)
+		var inward := 9.0 if x==BERTH_LEFT else -9.0
+		draw_line(v+Vector2(0,-25),v+Vector2(inward,-25),MINT,2.0)
+		draw_line(v+Vector2(-4,3),v+Vector2(4,3),MINT,1.0)

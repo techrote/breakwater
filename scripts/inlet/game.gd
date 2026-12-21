@@ -7,6 +7,7 @@ const Water := preload("res://scripts/inlet/surf.gd")
 const OutboardGibs := preload("res://scripts/inlet/outboard_gibs.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
 const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
+const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
 const SURVEY_MARKS := [232.0,256.0]
 const SURVEY_EXIT_LIMIT := 485.0
 const SURVEY_DIVE_BUOY := 155.0
@@ -46,6 +47,10 @@ var outer_bar_run := false
 var heavy_crew_run := false
 var _bar_return_route := 0
 var _bar_return_boat := 0
+var cargo_run := false
+var cargo_job: CargoJob
+var _want_cargo := false
+var _cargo_return := Vector2i.ZERO
 var dive_survey_run := false
 var dive_survey: UnderkeelSurvey
 var _survey_return_route := 0
@@ -171,6 +176,21 @@ func _leave_outer_bar() -> void:
 	outer_bar_run = false
 	heavy_crew_run = false
 
+func _begin_cargo() -> void:
+	_cargo_return = Vector2i(route,boat)
+	route = 5
+	boat = 2
+	pilot = ""
+	practice_run = false
+	cargo_run = true
+	_build(false)
+
+func _leave_cargo() -> void:
+	if not cargo_run: return
+	route = _cargo_return.x
+	boat = _cargo_return.y
+	cargo_run = false
+
 func _begin_dive_survey() -> void:
 	_survey_return_route = route
 	_survey_return_boat = boat
@@ -242,11 +262,15 @@ func _draw() -> void:
 func _build(dock: bool) -> void:
 	if dock:
 		_leave_dive_survey()
+		_leave_cargo()
 		_leave_outer_bar()
 	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
 	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
 	queue_redraw()
 	_close()
+	_want_cargo = false
+	if is_instance_valid(cargo_job): cargo_job.release_for_exit()
+	cargo_job = null
 	if is_instance_valid(run):
 		remove_child(run)
 		run.queue_free()
@@ -259,7 +283,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not outer_bar_run and (sandbox_enabled() or dive_survey_run)
+	sandbox_run = not dock and not outer_bar_run and not cargo_run and (sandbox_enabled() or dive_survey_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -277,8 +301,12 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run)
+	if cargo_run:
+		cargo_job = CargoJob.new()
+		run.add_child(cargo_job)
+		cargo_job.setup(run.hull,run.sea)
 	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
-	_reference_splits = [] if dive_survey_run or outer_bar_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if dive_survey_run or outer_bar_run or cargo_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run
@@ -355,7 +383,7 @@ func _sample_active_time(now: int) -> void:
 	_active_anchor = now
 
 func _ranked_origin() -> bool:
-	return not dive_survey_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
+	return not cargo_run and not dive_survey_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -366,7 +394,7 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
@@ -382,7 +410,7 @@ func _end() -> void:
 		save = true
 	if save and records.save(SLOT)!=OK:
 		push_warning("Course record could not be saved.")
-	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE"] else "loss")
+	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE","CARGO DELIVERED"] else "loss")
 	_finish_wait = 1.0
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -399,6 +427,7 @@ func _pause(enable: bool) -> void:
 	if enable != frozen:
 		if enable:
 			_throw_input = 0
+			_want_cargo = false
 		else:
 			run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
 		var now := Time.get_ticks_usec()
@@ -472,6 +501,9 @@ func _key(key: int) -> void:
 			KEY_T:
 				_begin_outer_bar(true)
 				return
+			KEY_F3:
+				_begin_cargo()
+				return
 			KEY_O:
 				_begin_dive_survey()
 				return
@@ -493,10 +525,12 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
-		elif key == KEY_N and run.done=="HOME" and not outer_bar_run:
+		elif key == KEY_N and run.done=="HOME" and not outer_bar_run and not cargo_run:
 			route = next_course()
 			pilot = ""
 			_build(true)
+	elif cargo_run and key==KEY_E:
+		_want_cargo = true
 	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
 		_take_helm()
 		if key==KEY_X:
@@ -540,6 +574,7 @@ func _physics_process(delta: float) -> void:
 			# Keep the hull and any ejected riders moving through the splash.
 			run.hull.sail(run.sea,delta,0,0,false)
 			run.crew.tick(delta,false)
+			if cargo_run: cargo_job.step(run.sea,run.tick,false)
 			run.splash = run.crew.splash_positions()
 			spray.tick(delta)
 			outboard_gibs.tick(delta)
@@ -577,6 +612,12 @@ func _physics_process(delta: float) -> void:
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
 	run.step(gas,steer,brace,threw,boost,boost and Input.is_key_pressed(KEY_G))
 	if not menu and dive_survey_run: _step_dive_survey()
+	if not menu and cargo_run:
+		if cargo_job.step(run.sea,run.tick,_want_cargo): sound.cue("gate",0.75)
+		_want_cargo = false
+		if not cargo_job.outcome.is_empty() or not run.done.is_empty():
+			run.done = cargo_job.outcome if not cargo_job.outcome.is_empty() else "JOB ABORTED"
+			run.stars = 0
 	if not boost_allowed:
 		run.hull.sync_stern_boost_input(raw_boost)
 	if not menu and run.launched:
