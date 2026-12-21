@@ -8,6 +8,7 @@ const OutboardGibs := preload("res://scripts/inlet/outboard_gibs.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
 const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
 const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
+const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
 const SURVEY_MARKS := [232.0,256.0]
 const SURVEY_EXIT_LIMIT := 485.0
 const SURVEY_DIVE_BUOY := 155.0
@@ -47,6 +48,9 @@ var outer_bar_run := false
 var heavy_crew_run := false
 var _bar_return_route := 0
 var _bar_return_boat := 0
+var intercept_run := false
+var intercept_job: InterceptJob
+var _intercept_return := Vector2i.ZERO
 var cargo_run := false
 var cargo_job: CargoJob
 var _want_cargo := false
@@ -176,6 +180,32 @@ func _leave_outer_bar() -> void:
 	outer_bar_run = false
 	heavy_crew_run = false
 
+func _begin_intercept() -> void:
+	_intercept_return = Vector2i(route,boat)
+	intercept_run = true
+	route = 3
+	boat = 2
+	pilot = ""
+	practice_run = false
+	_build(false)
+
+func _leave_intercept() -> void:
+	if not intercept_run: return
+	route = _intercept_return.x
+	boat = _intercept_return.y
+	intercept_run = false
+	intercept_job = null
+	queue_redraw()
+
+func _step_intercept() -> void:
+	if intercept_job == null: return
+	var was_hit := intercept_job.swat_tick >= 0
+	intercept_job.step(run)
+	if not was_hit and intercept_job.swat_tick >= 0: run.say("BOW SWAT",0.9)
+	if not intercept_job.outcome.is_empty():
+		run.done = intercept_job.outcome
+		run.stars = 0
+
 func _begin_cargo() -> void:
 	_cargo_return = Vector2i(route,boat)
 	route = 5
@@ -244,6 +274,11 @@ func _step_dive_survey() -> void:
 		run.stars = 0
 
 func _draw() -> void:
+	if intercept_run and is_instance_valid(run) and run.done.is_empty():
+		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
+		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)
+		_draw_intercept_gate(InterceptJob.RELEASE_X,Color("8ad1ff"),2)
+		_draw_intercept_gate(InterceptJob.LIMIT_X,Color("7ce6c5"),3)
 	if not dive_survey_run or dive_survey==null or not is_instance_valid(run): return
 	var lead: float = SURVEY_DIVE_BUOY
 	var lead_y: float = run.sea.height(lead)
@@ -259,11 +294,29 @@ func _draw() -> void:
 		draw_line(Vector2(x,y+13),Vector2(x,y+20),tint,1.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(x,y-25),Vector2(x+7,y-22),Vector2(x,y-18)]),tint)
 
+func _draw_intercept_gate(x: float, tint: Color, shape: int) -> void:
+	var y: float = run.sea.height(x)
+	var top := Vector2(x,y-20)
+	draw_line(top,Vector2(x,y+5),Color("142229"),4.0)
+	draw_line(top,Vector2(x,y+4),tint,2.0)
+	match shape:
+		0:
+			draw_colored_polygon(PackedVector2Array([top+Vector2(0,-8),top+Vector2(7,0),top+Vector2(-7,0)]),tint)
+			draw_colored_polygon(PackedVector2Array([top+Vector2(0,0),top+Vector2(5,6),top+Vector2(-5,6)]),tint)
+		1:
+			draw_colored_polygon(PackedVector2Array([top+Vector2(0,-9),top+Vector2(8,0),top+Vector2(0,9),top+Vector2(-8,0)]),tint)
+		2:
+			draw_arc(top,7.0,0.0,TAU,12,tint,2.0)
+		3:
+			draw_rect(Rect2(top+Vector2(-5,-5),Vector2(10,10)),tint)
+
 func _build(dock: bool) -> void:
 	if dock:
+		_leave_intercept()
 		_leave_dive_survey()
 		_leave_cargo()
 		_leave_outer_bar()
+	intercept_job = InterceptJob.new() if intercept_run else null
 	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
 	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
 	queue_redraw()
@@ -283,7 +336,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not outer_bar_run and not cargo_run and (sandbox_enabled() or dive_survey_run)
+	sandbox_run = not dock and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -306,7 +359,7 @@ func _build(dock: bool) -> void:
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea)
 	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
-	_reference_splits = [] if dive_survey_run or outer_bar_run or cargo_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if dive_survey_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run
@@ -383,7 +436,7 @@ func _sample_active_time(now: int) -> void:
 	_active_anchor = now
 
 func _ranked_origin() -> bool:
-	return not cargo_run and not dive_survey_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
+	return not intercept_run and not cargo_run and not dive_survey_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -394,7 +447,7 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"fowl_intercept":intercept_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
@@ -410,14 +463,14 @@ func _end() -> void:
 		save = true
 	if save and records.save(SLOT)!=OK:
 		push_warning("Course record could not be saved.")
-	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE","CARGO DELIVERED"] else "loss")
+	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE","CARGO DELIVERED","INTERCEPT COMPLETE"] else "loss")
 	_finish_wait = 1.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var choice: int = hud.click(event.position)
 		if choice: _key(choice)
-		elif not menu and not frozen and run.done=="":
+		elif not menu and not frozen and run.done=="" and not intercept_run:
 			_take_helm()
 			_throw_input = 2
 			_throw_aim = get_canvas_transform().affine_inverse() * event.position
@@ -501,6 +554,9 @@ func _key(key: int) -> void:
 			KEY_T:
 				_begin_outer_bar(true)
 				return
+			KEY_F4:
+				_begin_intercept()
+				return
 			KEY_F3:
 				_begin_cargo()
 				return
@@ -525,7 +581,7 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
-		elif key == KEY_N and run.done=="HOME" and not outer_bar_run and not cargo_run:
+		elif key == KEY_N and run.done=="HOME" and not outer_bar_run and not cargo_run and not intercept_run:
 			route = next_course()
 			pilot = ""
 			_build(true)
@@ -533,6 +589,7 @@ func _key(key: int) -> void:
 		_want_cargo = true
 	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
 		_take_helm()
+		if intercept_run and key in [KEY_X,KEY_F,KEY_Z]: return
 		if key==KEY_X:
 			_throw_input = 1
 		elif key==KEY_F:
@@ -608,10 +665,11 @@ func _physics_process(delta: float) -> void:
 	var raw_boost := Input.is_key_pressed(KEY_SHIFT)
 	var boost := boost_allowed and raw_boost
 	var old_hits := salvage.hit_count
-	var threw := boost_allowed and _take_throw_input()
+	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
-	run.step(gas,steer,brace,threw,boost,boost and Input.is_key_pressed(KEY_G))
+	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and Input.is_key_pressed(KEY_G))
 	if not menu and dive_survey_run: _step_dive_survey()
+	if not menu and intercept_run: _step_intercept()
 	if not menu and cargo_run:
 		if cargo_job.step(run.sea,run.tick,_want_cargo): sound.cue("gate",0.75)
 		_want_cargo = false
@@ -685,7 +743,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
-	if dive_survey_run: queue_redraw()
+	if dive_survey_run or intercept_run: queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick

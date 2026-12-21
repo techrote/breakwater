@@ -27,6 +27,8 @@ if ($Verify) {
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_heavy_crew_game.gd","--","--mute","--isolated-heavy-crew-profile")
             $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "cargo-job-isolated")).FullName
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_cargo_job.gd","--","--mute","--isolated-cargo-profile")
+            $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "intercept-job-isolated")).FullName
+            Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_intercept.gd","--","--mute","--isolated-intercept-profile","--simple-intercept")
         } finally { $env:APPDATA = $mainVerifyProfile }
         foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","test_enemy_actors","test_rescue_trim","test_stern_boost","test_sandbox_boost","test_jet_retry","test_jet_pause","test_route_throws","test_salvage_capture_order","test_lab_dive_recovery","test_underkeel_game","test_underkeel_raw","courses") {
             $options = @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/$test.gd")

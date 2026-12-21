@@ -134,6 +134,8 @@ func _disable(id: int, tick: int) -> bool:
 	return true
 
 var _last_tick := 0
+# Most recent accepted native bow contact; demolition and retirement do not write this.
+var last_bow_swat: Dictionary = {}
 
 func disable_by_salvage(body: RigidBody2D) -> bool:
 	if not body is Actor: return false
@@ -189,8 +191,9 @@ func _contact(unit: Actor, b: RigidBody2D, crew: Node, row: Dictionary, tick: in
 	var nose:=_boat_bow(b)
 	# A swat is an actual collider contact ahead of the hull, not a field occupancy.
 	if unit.kind==GULL and unit.global_position.distance_to(nose)<36.0 and b.linear_velocity.y<22.0:
-		swats+=1
-		_disable(unit.entity_id,tick)
+		if _disable(unit.entity_id,tick):
+			swats+=1
+			last_bow_swat = {"id":unit.entity_id,"tick":tick,"rid":unit.get_rid()}
 		return
 	var closing: float=(b.linear_velocity-unit.linear_velocity).length()
 	if first and unit.kind!=GULL and closing>64:
