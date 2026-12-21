@@ -6,7 +6,7 @@ A physics-driven boat stunt game. Launch off a crest, swing the bow into a divin
 
 ## Play on Windows x64
 
-Double-click **Play Breakwater.cmd** with Godot 4.7 stable installed, or open **project.godot** in Godot and press F5. The project includes its tested Rapier2D library. No CyberSand checkout, asset downloads or native build required.
+Double-click **Play Breakwater.cmd** with Godot 4.7 stable installed, or open **project.godot** in Godot and press F5. If you use the portable Godot download, put both the Windows executable and its companion console executable beside the launcher. The project includes its tested Rapier2D library. No CyberSand checkout, asset downloads or native build required.
 
 The dock has 18 courses in three sectors, three hulls and four helm modes. Watch the F or G demo to learn a route. Demo takeovers never count toward solo records or clears.
 
@@ -58,3 +58,5 @@ See [credits and dependency provenance](NOTICES.md). No open-source license has 
 **Underkeel Survey (O at the dock):** A separate, unranked two-mark dive and recovery on Still Reach. [Controls and objective](docs/underkeel-survey.md).
 
 **Outer Bar Trial (Y at the dock):** Optional unranked Heavy Barge in a bigger Squall Line. [Controls and test scope](docs/outer-bar-trial.md).
+
+**Heavy Crew (T at the dock):** The same Outer Bar sea and hull, with four independently restrained Rapier riders. Use A/D to trim and hold Space before impact. The trial is unranked; Y still takes the original two-rider route. [Controls and tested trade-off](docs/heavy-crew.md).

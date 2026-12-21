@@ -11,6 +11,9 @@ const GOLD := Color("#ffcc32")
 const MINT := Color("#3fe2c9")
 const DENIM := Color("#305382")
 const VIOLET := Color("#503267")
+const RIDER_LAYERS := [4, 8, 128, 256]
+const STOCK_CREW_MASK := 4 | 8
+const HEAVY_CREW_MASK := STOCK_CREW_MASK | 128 | 256
 
 # All art uses the undeformed part's rest frame. RigidBody2D then moves
 # it with the solver. The far limbs share a palette, not their angles.
@@ -29,6 +32,8 @@ class Part extends RigidBody2D:
 		var vest := Color("a68156") if costume == 0 else Color("628e88")
 		var shell := Color("637376") if costume == 0 else Color("746e61")
 		var trousers := Color("465256") if costume == 0 else Color("514f50")
+		if costume==2: vest=Color("846b91")
+		if costume==3: vest=Color("597888")
 		var visor_light := Color("c8ede3") if costume == 0 else Color("ffd697")
 		var soot := Color("131d22")
 		if far:
@@ -83,6 +88,7 @@ class Rider:
 	var parts: Array[Part] = []
 	var pins: Array[PinJoint2D] = []
 	var seat: PinJoint2D
+	var is_bow := false
 	var vest: Part
 	var face: Part
 	var shock := 0.0
@@ -95,6 +101,7 @@ var _braced := false
 var _weightless := 0.0
 var _spray := PackedVector2Array()
 var _gravity_scale := 1.0
+var _crew_layers := STOCK_CREW_MASK
 
 func _part(r: Rider, seat: Vector2, kind: String, a: Vector2, b: Vector2,
 		width: float, kg: float, far := false) -> Part:
@@ -103,7 +110,8 @@ func _part(r: Rider, seat: Vector2, kind: String, a: Vector2, b: Vector2,
 	p.kind = kind
 	p.far = far
 	p.axis = b-a
-	p.name = ("Stern" if p.costume == 0 else "Bow") + ("Far" if far else "") + kind
+	var label: String = ["Stern","Aft","Fore","Bow"][p.costume] if _crew_layers==HEAVY_CREW_MASK else ("Stern" if p.costume == 0 else "Bow")
+	p.name = label + ("Far" if far else "") + kind
 	p.mass = kg
 	p.inertia = kg * (p.axis.length_squared() + width * width) / 12.0
 	p.gravity_scale = _gravity_scale
@@ -113,8 +121,8 @@ func _part(r: Rider, seat: Vector2, kind: String, a: Vector2, b: Vector2,
 	p.angular_damp = 2.8
 	p.linear_damp = 0.0
 	p.linear_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
-	p.collision_layer = 4 << p.costume
-	p.collision_mask = 3 | (8 if p.costume == 0 else 4)
+	p.collision_layer = RIDER_LAYERS[p.costume]
+	p.collision_mask = 3 | (_crew_layers & ~p.collision_layer)
 	p.can_sleep = false
 
 	var collision := CollisionShape2D.new()
@@ -144,6 +152,7 @@ func _pin(r: Rider, parent: RigidBody2D, child: Part, point: Vector2) -> PinJoin
 
 func _seat(at: Vector2) -> Rider:
 	var r := Rider.new()
+	r.is_bow = at.x > 0.0 if _crew_layers==HEAVY_CREW_MASK else _riders.size()==1
 	r.vest = _part(r,at,"vest",Vector2.ZERO,Vector2(0,-11),7.5,0.42)
 	r.face = _part(r,at,"face",Vector2(0,-11),Vector2(0,-19),7.8,0.14)
 	r.seat = _pin(r,_hull,r.vest,at)
@@ -167,13 +176,18 @@ func _seat(at: Vector2) -> Rider:
 	move_child(r.face, get_child_count()-1)
 	return r
 
-func setup(hull: RigidBody2D, seats: Array[Vector2], water: Callable) -> void:
+func setup(hull: RigidBody2D, seats: Array[Vector2], water: Callable, heavy := false) -> void:
 	if not _riders.is_empty(): dispose()
 	_hull = hull
 	_water = water
 	_gravity_scale = G / maxf(0.01,float(ProjectSettings.get_setting("physics/2d/default_gravity",980.0)))
-	for i in range(mini(2,seats.size())):
+	var four := heavy and seats.size()==4
+	_crew_layers = HEAVY_CREW_MASK if four else STOCK_CREW_MASK
+	for i in range(mini(4 if four else 2,seats.size())):
 		_riders.append(_seat(seats[i]))
+
+func total() -> int:
+	return _riders.size()
 
 func aboard() -> int:
 	var count := 0
@@ -206,7 +220,7 @@ func float_time(seconds: float) -> void:
 	_weightless = smoothstep(0.16,0.46,seconds) * (0.45 if _braced else 1.0)
 	for r: Rider in _riders:
 		if r.seat == null: continue
-		var bow := r.face.costume == 1
+		var bow := r.is_bow
 		var limit := (0.66 if bow else 0.85) + (0.40 if _braced else 0.0)
 		if seconds > limit:
 			_unseat(r, minf(38.0, seconds * 45.0))
@@ -215,7 +229,7 @@ func _unseat(r: Rider, recoil: float) -> void:
 	if r.seat == null: return
 	_release(r)
 	# Outward-canted seats. The hull receives the opposite reaction.
-	var normal := Vector2(0.22 if r.face.costume == 1 else -0.18,-1.0).normalized()
+	var normal := Vector2(0.22 if r.is_bow else -0.18,-1.0).normalized()
 	var impulse := normal.rotated(_hull.global_rotation) * recoil
 	r.vest.apply_central_impulse(impulse)
 	_hull.apply_impulse(-impulse,r.vest.global_position-_hull.global_position)
@@ -228,7 +242,7 @@ func release_all() -> void:
 func impact(severity: float) -> void:
 	for r: Rider in _riders:
 		if r.seat == null: continue
-		var bow := r.face.costume == 1
+		var bow := r.is_bow
 		r.shock = maxf(r.shock,minf(severity,1.0))
 		var threshold := (1.22 if not bow else 1.02) + (0.48 if _braced else 0.0)
 		if severity < threshold: continue

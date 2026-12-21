@@ -9,8 +9,10 @@ var _primed := false
 var _powered := false
 var _parts: Dictionary = {}
 var _struck: Dictionary = {}
+var _strike_cap := MAX_STRIKES
 
-func _init() -> void:
+func _init(cap := MAX_STRIKES) -> void:
+	_strike_cap = clampi(cap,MAX_STRIKES,4)
 	_tip.radius = RADIUS
 
 func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, rows: Array[Dictionary], tick: int, dt: float) -> Array[Dictionary]:
@@ -22,7 +24,7 @@ func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, ro
 		excluded.append(p.get_rid())
 		if row.released:
 			next_parts[p.get_rid()] = p.global_transform
-	if _primed and _powered and dt > 0.0 and _struck.size() < MAX_STRIKES:
+	if _primed and _powered and dt > 0.0 and _struck.size() < _strike_cap:
 		var earliest := {}
 		for row in rows:
 			var p: RigidBody2D = row.body
@@ -72,6 +74,7 @@ func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, ro
 		var ids := earliest.keys()
 		ids.sort()
 		for passenger in ids:
+			if _struck.size()>=_strike_cap: break
 			_struck[passenger]=true
 			emitted.append(earliest[passenger])
 	_previous=point

@@ -37,7 +37,7 @@ var _was_aboard := 2
 const START := 138.0
 const PAR := Sea.PAR
 
-func prepare(route: int, craft: int, practice_start := 0, outer_bar := false) -> void:
+func prepare(route: int, craft: int, practice_start := 0, outer_bar := false, heavy_crew := false) -> void:
 	# This special course is opt-in; campaign and Survey keep stock craft/sea.
 	if craft < 0 or craft > (3 if outer_bar else 2):
 		craft = 0
@@ -53,7 +53,13 @@ func prepare(route: int, craft: int, practice_start := 0, outer_bar := false) ->
 	add_child(hull)
 	crew = Crew.new()
 	add_child(crew)
-	crew.setup(hull,hull.seats,sea.height)
+	var four := outer_bar and craft==3 and heavy_crew
+	if four:
+		hull.seats.assign([Vector2(-54,-13),Vector2(-21,-13),Vector2(12,-13),Vector2(45,-13)])
+		hull.collision_mask |= Crew.HEAVY_CREW_MASK
+		_outboard = OutboardContact.new(4)
+	crew.setup(hull,hull.seats,sea.height,four)
+	_was_aboard = crew.total()
 	if not Hazards.SCHEDULE[route].is_empty():
 		hazards = Hazards.new()
 		hazards.setup(sea)
@@ -72,7 +78,7 @@ func _loss_if_changed(before: int, reason: String) -> void:
 func _finish(reason: String) -> void:
 	done = reason
 	if reason == "HOME":
-		stars = 1 + int(crew.aboard() == 2) + int(tick <= float(PAR[sea.route])*60.0)
+		stars = 1 + int(crew.aboard() == crew.total()) + int(tick <= float(PAR[sea.route])*60.0)
 
 func step(gas: float, trim: float, brace: bool, moving_action := false, stern_boost := false, stern_dive := false) -> void:
 	outboard_strikes.clear()
@@ -130,7 +136,7 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 	else:
 		_over = 0.0
 	if crew.aboard() < _was_aboard:
-		say("CREW OVERBOARD" if crew.aboard()==1 else "NO CREW HELD",1.8)
+		say("CREW OVERBOARD" if crew.aboard()>0 else "NO CREW HELD",1.8)
 		_was_aboard = crew.aboard()
 	while split < 3 and distance > 0.25*float(split+1):
 		split += 1

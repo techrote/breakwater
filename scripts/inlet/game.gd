@@ -43,6 +43,7 @@ var sandbox_duration := false
 var sandbox_dive := false
 var sandbox_run := false
 var outer_bar_run := false
+var heavy_crew_run := false
 var _bar_return_route := 0
 var _bar_return_boat := 0
 var dive_survey_run := false
@@ -152,7 +153,7 @@ func _close() -> void:
 		_file.close()
 		_file = null
 
-func _begin_outer_bar() -> void:
+func _begin_outer_bar(heavy := false) -> void:
 	_bar_return_route = route
 	_bar_return_boat = boat
 	route = 2
@@ -160,6 +161,7 @@ func _begin_outer_bar() -> void:
 	pilot = ""
 	practice_run = false
 	outer_bar_run = true
+	heavy_crew_run = heavy
 	_build(false)
 
 func _leave_outer_bar() -> void:
@@ -167,6 +169,7 @@ func _leave_outer_bar() -> void:
 	route = _bar_return_route
 	boat = _bar_return_boat
 	outer_bar_run = false
+	heavy_crew_run = false
 
 func _begin_dive_survey() -> void:
 	_survey_return_route = route
@@ -273,7 +276,7 @@ func _build(dock: bool) -> void:
 	run = Course.new()
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
-	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run)
+	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run)
 	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
 	_reference_splits = [] if dive_survey_run or outer_bar_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
@@ -363,7 +366,7 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
@@ -465,6 +468,9 @@ func _key(key: int) -> void:
 				return
 			KEY_Y:
 				_begin_outer_bar()
+				return
+			KEY_T:
+				_begin_outer_bar(true)
 				return
 			KEY_O:
 				_begin_dive_survey()

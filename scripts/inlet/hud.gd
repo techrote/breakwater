@@ -150,12 +150,13 @@ func _dock() -> void:
 	_button(123,296,42,">",KEY_BRACKETRIGHT,ICE)
 	_button(174,296,116,"B  PRACTICE",KEY_B,LEMON)
 	_text(302,302,"PRACTICE / NO RECORDS",ICE)
-	_button(477,296,148,"Y OUTER BAR TRIAL",KEY_Y,LEMON)
+	_button(477,296,72,"Y BAR 2",KEY_Y,LEMON)
+	_button(552,296,73,"T BAR 4",KEY_T,CYAN)
 	_button(16,321,155,"ENTER  DEPART",KEY_ENTER,LEMON,true)
 	_button(182,321,118,"F  DEMO FAST",KEY_F,RED)
 	_button(307,321,118,"G  DEMO BRACE",KEY_G,CYAN)
-	_text(DOCK_DEMO_X,324,DOCK_DEMO_LABELS[0],PAPER)
-	_text(DOCK_DEMO_X,335,DOCK_DEMO_LABELS[1],ICE)
+	_text(DOCK_DEMO_X,322,DOCK_DEMO_LABELS[0],PAPER)
+	_text(DOCK_DEMO_X,331,DOCK_DEMO_LABELS[1],ICE)
 	_button(DOCK_MUTE_X,320,69,"M "+("MUTE" if not ui.muted else "SOUND"),KEY_M,ICE)
 
 	_text(16,348,"SANDBOX / UNRANKED" if ui.sandbox_enabled() else "SANDBOX / OFF",LEMON if ui.sandbox_enabled() else ICE)
@@ -175,6 +176,7 @@ func _field_guide() -> void:
 	_text(70,94,"Q/E SWITCH SECTOR. 1-6 SELECT A COURSE. TAB CYCLES HULL.")
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
 	_text(70,122,"BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS.",ICE)
+	_text(70,133,"Y OUTER BAR (2) / T HEAVY CREW (4). BOTH UNRANKED.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
 	_text(70,159,"W/S POWER. A/D TRIM. SHIFT BOOST. SPACE BRACE. CTRL PRECISION.")
 	_text(70,173,"F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
@@ -219,6 +221,7 @@ func _draw() -> void:
 	var r = ui.run
 	var b = r.hull
 	var crew: int = r.crew.aboard()
+	var capacity: int = r.crew.total()
 	var phase: String = Sea.NAMES[ui.route]
 	_bar(0,0,640,30,INK)
 	_bar(0,29,640,1,NAVY)
@@ -236,7 +239,7 @@ func _draw() -> void:
 	_bar(234+roundi(215*r.distance),8,9,1,LEMON)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
 	_text(510,13,"U/S",ICE)
-	_text(555,6,str(crew)+"/2",PAPER if crew==2 else RED,2)
+	_text(555,6,"%d/%d"%[crew,capacity],PAPER if crew==capacity else RED,2)
 	_text(597,12,"HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
 	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run) and not show_results:
@@ -247,7 +250,7 @@ func _draw() -> void:
 		if ui.practice_run: badge = "PRACTICE / NO RECORD"
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		if ui.dive_survey_run: badge = "SURVEY / UNRANKED"
-		if ui.outer_bar_run: badge = "OUTER BAR / UNRANKED"
+		if ui.outer_bar_run: badge = "BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED"
 		_text(18,40,badge,LEMON)
 	if not show_results and ui.dive_survey_run:
 		_ribbon(190,35,216,16,INK)
@@ -322,7 +325,8 @@ func _card() -> void:
 	var r = ui.run
 	var home: bool = r.done=="HOME"
 	var n: int = r.crew.aboard()
-	var phrase: String = ["CREW LOST","PARTIAL RECOVERY","TRANSFER COMPLETE"][n] if home else ("HULL LOST" if r.done=="CAPSIZED" else "TOW DISPATCHED")
+	var capacity: int = r.crew.total()
+	var phrase: String = ("CREW LOST" if n==0 else ("PARTIAL RECOVERY" if n<capacity else "TRANSFER COMPLETE")) if home else ("HULL LOST" if r.done=="CAPSIZED" else "TOW DISPATCHED")
 	if home and ui.cleared_count()==Sea.NAMES.size() and not ui.practice_run and not ui.demo_run and not ui.sandbox_run and not ui.outer_bar_run: phrase = "NETWORK CLEARED"
 	var hull_screen: Vector2 = r.hull.get_global_transform_with_canvas().origin
 	var rect := _score_rect(hull_screen.x)
@@ -333,17 +337,18 @@ func _card() -> void:
 		_text(x+10,y+9,"STILL REACH / DIVE SURVEY",ICE)
 		_text(x+10,y+22,"DIVE SURVEY",PAPER,2)
 		_text(x+10,y+43,_short_title(ui.dive_survey_result_text(),46),LEMON)
-		_text(x+10,y+58,"HELD %d/2  TIME %SS"%[n,_time(r.tick)],ICE)
+		_text(x+10,y+58,"HELD %d/2  TIME %sS"%[n,_time(r.tick)],ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.outer_bar_run:
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if home and n==2 else RED)
-		_text(x+10,y+9,"SQUALL LINE / OUTER BAR TRIAL",ICE)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if home and n==capacity else RED)
+		_text(x+10,y+9,"SQUALL LINE / HEAVY CREW" if ui.heavy_crew_run else "SQUALL LINE / OUTER BAR TRIAL",ICE)
 		_text(x+10,y+22,phrase,PAPER,2)
-		_text(x+10,y+43,"CREW %d/2  /  PEAK SLAM %.2F"%[n,r.worst],ICE)
-		_text(x+10,y+58,"AIR %.2FS  /  %SS ACTIVE"%[r.max_air,_time(r.tick)],ICE)
+		_text(x+10,y+43,"CREW %d/%d  /  PEAK SLAM %.2f"%[n,capacity,r.worst],ICE)
+		var detail := "FIRST LOSS %sS / %s"%[_time(r.first_loss_tick),r.loss_cause] if ui.heavy_crew_run and r.first_loss_tick>=0 else "AIR %.2fS  /  %sS ACTIVE"%[r.max_air,_time(r.tick)]
+		_text(x+10,y+58,_short_title(detail,44),ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
