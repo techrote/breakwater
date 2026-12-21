@@ -135,6 +135,12 @@ func _disable(id: int, tick: int) -> bool:
 
 var _last_tick := 0
 
+func disable_by_salvage(body: RigidBody2D) -> bool:
+	if not body is Actor: return false
+	var id: int=body.entity_id
+	if not _bodies.has(id) or _bodies[id].body!=body: return false
+	return _disable(id,_last_tick)
+
 func damage(id: int, _point: Vector2) -> bool:
 	if not _bodies.has(id): return false
 	var row: Dictionary=_bodies[id]

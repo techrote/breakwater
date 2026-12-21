@@ -1,6 +1,6 @@
 extends SceneTree
 const Game := preload("res://breakwater.tscn")
-const Pulse := preload("res://scripts/inlet/ordnance.gd")
+# Legacy pulse unit math is not part of the native throw gameplay suite.
 var failures := 0
 
 func _initialize() -> void:
@@ -26,7 +26,7 @@ func _check() -> void:
 	expect(game.run.hazards.next==3 and game.run.hazards.fired.is_empty(),"past markers retrofired at practice start")
 	game._key(KEY_Z)
 	expect(game.careful_cruise and not game.assist,"slow cruise missing")
-	game._key(KEY_SPACE)
+	game._key(KEY_F)
 	expect(not game.careful_cruise and game.assist,"cruise modes mixed")
 	game._key(KEY_W)
 	expect(not game.careful_cruise and not game.assist,"manual power did not cancel cruise")
@@ -52,13 +52,7 @@ func _check() -> void:
 	game.run.tick = 28
 	game.run._loss_if_changed(2,"HULL INVERSION")
 	expect(game.run.first_loss_tick==17 and game.run.loss_cause=="HARD LANDING","first evidence was overwritten")
-	var pulse := Pulse.new()
-	root.add_child(pulse)
-	for i in 60: pulse.step(Vector2.ZERO,Vector2(100,0),true,[],Callable())
-	expect(pulse.locked and pulse.shot_count==5,"heat limit did not engage")
-	for i in 48: pulse.step(Vector2.ZERO,Vector2(100,0),false,[],Callable())
-	expect(not pulse.locked and pulse.heat<0.08,"pulse did not cool")
-	pulse.queue_free()
+
 	game.queue_free()
 	await process_frame
 	print("PRACTICE AND INPUT FAILURES ",failures)

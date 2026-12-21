@@ -44,9 +44,9 @@ func _exercise() -> void:
 	expect(game.route==4,"Dock 51 cannot be selected")
 	game._key(KEY_1)
 	var water_start: bool = game.water_effects
-	game._key(KEY_V)
+	game._key(KEY_F2)
 	expect(game.water_effects!=water_start,"Water effects shortcut did not toggle")
-	game._key(KEY_V)
+	game._key(KEY_F2)
 	expect(game.water_effects==water_start,"Water effects shortcut did not restore state")
 	await process_frame
 	await process_frame
@@ -78,7 +78,7 @@ func _exercise() -> void:
 	game.run.launched = true
 	game._sample_active_time(Time.get_ticks_usec())
 	game._pause(true)
-	game._key(KEY_SPACE)
+	game._key(KEY_F)
 	expect(not game.assist,"Cruise could change while paused")
 	var held: int = game._active_us
 	var before: int = game.run.tick

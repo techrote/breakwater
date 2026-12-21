@@ -2,7 +2,7 @@ extends Node2D
 const Course := preload("res://scripts/inlet/crossing.gd")
 const Backdrop := preload("res://scripts/inlet/coast.gd")
 const BoatArt := preload("res://scripts/inlet/launch_art.gd")
-const Pulse := preload("res://scripts/inlet/ordnance.gd")
+const PhysicalThrow := preload("res://scripts/inlet/physical_throw.gd")
 const Water := preload("res://scripts/inlet/surf.gd")
 const OutboardGibs := preload("res://scripts/inlet/outboard_gibs.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
@@ -19,7 +19,11 @@ var back: Water
 var spray: Water
 var outboard_gibs: OutboardGibs
 var show_outboard_gibs := true
-var pulse: Pulse
+var salvage: PhysicalThrow
+var precision_throttle := false
+var look_astern := false
+var _throw_input := 0
+var _throw_aim := Vector2.ZERO
 var run: Course
 var route := 0
 var boat := 0
@@ -169,7 +173,7 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0)
-	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_F))
+	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
 	_reference_splits = records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque
@@ -197,9 +201,12 @@ func _build(dock: bool) -> void:
 	if run.has_signal("outboard_strike"):
 		run.connect("outboard_strike", outboard_gibs.burst)
 	spray.set_water_effects(water_effects)
-	pulse = Pulse.new()
-	pulse.z_index = 8
-	run.add_child(pulse)
+	_throw_input = 0
+	_throw_aim = Vector2.ZERO
+	precision_throttle = false
+	salvage = PhysicalThrow.new()
+	salvage.z_index = 8
+	run.add_child(salvage)
 	if _record and not menu:
 		_file = FileAccess.open("user://drive.csv",FileAccess.WRITE)
 		if _file: _file.store_line("tick,x,y,vx,vy,angle,omega,air,wet,impact,aboard,neutral,gain,step_us,elapsed_us,fps,wall_elapsed_us")
@@ -254,7 +261,7 @@ func _end() -> void:
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
 		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
-		"shots":pulse.shot_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
+		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
 		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
@@ -275,13 +282,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var choice: int = hud.click(event.position)
 		if choice: _key(choice)
-		elif not menu and not frozen and run.done=="": _key(KEY_X)
+		elif not menu and not frozen and run.done=="":
+			_take_helm()
+			_throw_input = 2
+			_throw_aim = get_canvas_transform().affine_inverse() * event.position
 	if event is InputEventKey and event.pressed and not event.echo: _key(event.keycode)
 
 func _pause(enable: bool) -> void:
 	if enable != frozen:
-		if not enable:
-			run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_F))
+		if enable:
+			_throw_input = 0
+		else:
+			run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
 		var now := Time.get_ticks_usec()
 		if enable and _active_anchor >= 0:
 			_sample_active_time(now)
@@ -296,7 +308,7 @@ func _key(key: int) -> void:
 		hud.queue_redraw()
 		return
 	if show_help: return
-	if key==KEY_V:
+	if key==KEY_F2:
 		water_effects = not water_effects
 		_save_options()
 		spray.set_water_effects(water_effects)
@@ -369,11 +381,11 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
-	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z]:
-		if pilot != "":
-			pilot = ""
-			run.say("YOU HAVE THE HELM",1.2)
-		if key==KEY_SPACE:
+	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
+		_take_helm()
+		if key==KEY_X:
+			_throw_input = 1
+		elif key==KEY_F:
 			assist = not assist
 			careful_cruise = false
 		elif key==KEY_Z:
@@ -386,31 +398,23 @@ func _key(key: int) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
 
-func _hit_emitter(id: int,point: Vector2) -> bool:
-	if run.hazards==null: return false
-	var broke := run.hazards.damage(id,point)
-	if broke:
-		run.say("EMITTER DISABLED",1.15)
-		sound.cue("break",0.68)
-	return broke
+func _take_helm() -> void:
+	if pilot != "":
+		pilot = ""
+		run.say("YOU HAVE THE HELM",1.2)
 
-# Mouse fires at the world cursor; X is the keyboard-only assisted option.
-# Aim correction is visual gameplay compensation for this game's pulse arc.
-func _pulse_step(firing: bool, assist_aim: bool) -> void:
-	var launch := run.hull.position+Vector2(34*run.hull.beam,-10).rotated(run.hull.rotation)
-	var target: Array = run.hazards.targets() if run.hazards!=null else []
-	var aim := get_global_mouse_position()
-	if assist_aim:
-		aim = launch + Vector2(110,-31).rotated(run.hull.rotation*0.32)
-		if not target.is_empty():
-			var bounds: Rect2 = target[0]["rect"]
-			aim = bounds.get_center()
-			aim.y -= minf(22.0,0.00021*launch.distance_squared_to(aim))
-	var was_hot := pulse.locked
-	var shots := pulse.shot_count
-	pulse.step(launch,aim,firing,target,_hit_emitter)
-	if pulse.shot_count>shots: sound.cue("pulse",0.48)
-	if pulse.locked and not was_hot: sound.cue("pulse_hot",0.55)
+func salvage_status_text() -> String:
+	if not is_instance_valid(salvage):
+		return "NO SALVAGE"
+	return "THROW READY" if salvage.can_throw() else "THROW WAIT"
+
+func _take_throw_input() -> bool:
+	var requested := _throw_input
+	_throw_input = 0
+	match requested:
+		1: return salvage.throw_forward(run.hull)
+		2: return salvage.throw_towards(run.hull, _throw_aim)
+	return false
 
 func _physics_process(delta: float) -> void:
 	if frozen or not run: return
@@ -432,7 +436,7 @@ func _physics_process(delta: float) -> void:
 	var steer := 0.0
 	var brace := false
 	if not menu:
-		brace = Input.is_key_pressed(KEY_SHIFT)
+		brace = Input.is_key_pressed(KEY_SPACE)
 		gas = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
 		steer = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		if assist: gas = 0.72
@@ -442,21 +446,25 @@ func _physics_process(delta: float) -> void:
 			gas = run.hazards.care_throttle(run.hull.position.x) if run.hazards != null else 0.70
 			steer = clampf((-0.1-run.hull.rotation)*2.0-run.hull.angular_velocity*0.4,-1.0,1.0)
 			brace = true
+	precision_throttle = not menu and pilot == "" and Input.is_key_pressed(KEY_CTRL)
+	if precision_throttle:
+		gas *= 0.48
 	var t := Time.get_ticks_usec()
 	var n := run.crew.aboard()
 	var old_gate := run.split
 	var rising := run.hull.air_time
-	var mouse_fire := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	var key_fire := Input.is_action_pressed("pulse_fire")
-	var trigger := not menu and pilot=="" and (key_fire or mouse_fire)
 	var boost_allowed := not menu and pilot == ""
-	var raw_boost := Input.is_key_pressed(KEY_F)
+	var raw_boost := Input.is_key_pressed(KEY_SHIFT)
 	var boost := boost_allowed and raw_boost
-	run.step(gas,steer,brace,trigger,boost,boost and Input.is_key_pressed(KEY_G))
+	var threw := boost_allowed and _take_throw_input()
+	run.step(gas,steer,brace,threw,boost,boost and Input.is_key_pressed(KEY_G))
 	if not boost_allowed:
 		run.hull.sync_stern_boost_input(raw_boost)
 	if not menu and run.launched:
-		_pulse_step(trigger, key_fire and not mouse_fire)
+		var old_hits := salvage.hit_count
+		salvage.step(run.hazards)
+		if threw: sound.cue("pulse",0.32)
+		if salvage.hit_count != old_hits: sound.cue("break",0.68)
 	if not menu:
 		if run.hazards!=null and run.hazards.event_phase==1 and run.hazards.event_kind>=0:
 			sound.cue(["shark_alert","gull_alert","beam_alert"][run.hazards.event_kind],0.83)
@@ -494,7 +502,10 @@ func _camera(dt: float) -> void:
 	var follow := 0.40 if menu else 0.36
 	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*6.0)
 	_zoom = lerpf(_zoom,z,alpha)
+	look_astern = not menu and Input.is_key_pressed(KEY_V)
 	var anchor := 260.0 if menu else 234.0-clampf(b.linear_velocity.x/6.0,-21.0,39.0)
+	if look_astern:
+		anchor = 456.0
 	_x = lerpf(_x,b.position.x-anchor/_zoom,alpha)
 	_y = lerpf(_y,Sea.LEVEL+(b.position.y-Sea.LEVEL)*follow-(215 if menu else 224)/_zoom,alpha)
 	_camera_ready = true

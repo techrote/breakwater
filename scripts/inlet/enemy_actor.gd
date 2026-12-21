@@ -32,7 +32,7 @@ func setup_actor(actor_kind: int, actor_id: int, spawn: Vector2) -> void:
 	lock_rotation = true
 	can_sleep = false
 	collision_layer = 16
-	collision_mask = 1
+	collision_mask = 1 | 64
 	contact_monitor = true
 	max_contacts_reported = 6
 	continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE

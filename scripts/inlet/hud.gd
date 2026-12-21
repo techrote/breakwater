@@ -144,7 +144,7 @@ func _dock() -> void:
 	_button(169,274,103,"H  "+Helm.NAMES[ui.mode],KEY_H,ICE)
 	var record: float = ui.best()
 	_text(302,280,"CREW RECORD  "+("%.2fS"%record if record>0 else "--"),ICE)
-	_text(494,280,"V  FX "+("ON" if ui.water_effects else "OFF"),ICE)
+	_text(494,280,"F2  FX "+("ON" if ui.water_effects else "OFF"),ICE)
 	_button(16,296,42,"<",KEY_BRACKETLEFT,ICE)
 	_text(65,302,"LEG %d/4"%(ui.practice_slot+1),ICE)
 	_button(123,296,42,">",KEY_BRACKETRIGHT,ICE)
@@ -174,16 +174,17 @@ func _field_guide() -> void:
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
 	_text(70,122,"BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
-	_text(70,159,"W/S POWER. A/D PITCH. SHIFT BRACES. F JET BOOST; TAP AGAIN AFTER RECHARGE.")
-	_text(70,173,"P PAUSES. R RETRIES. ESC DOCKS. C CAMERA. V FX. M SOUND.",ICE)
+	_text(70,159,"W/S POWER. A/D TRIM. SHIFT BOOST. SPACE BRACE. CTRL PRECISION.")
+	_text(70,173,"F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
+	_text(70,185,"P PAUSE. R RETRY. ESC DOCK. M MUTE.",ICE)
 	_text(70,196,"HAZARDS / READ THE WATER",LEMON)
 	_text(70,210,"THE BRIEF MAPS THREAT MARKERS. THE WARNING PRECEDES THE HIT.")
-	_text(70,224,"EASE OFF OR BRACE. WAIT FOR CLEAR WATER OR HIT THE EMITTER.",ICE)
-	_text(70,236,"X AIM ASSIST / CLICK AIMED FIRE. EASE OFF WHEN HOT.",ICE)
+	_text(70,224,"EASE OFF OR BRACE. WAIT FOR CLEAR WATER OR THROW SALVAGE.",ICE)
+	_text(70,236,"X THROWS FORWARD. CLICK AIMS AND THROWS. NO AUTO-AIM.",ICE)
 	_text(70,247,"SCORING / THREE MEDALS",LEMON)
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
 	_text(70,275,"ROUTE PIPS SHOW YOUR BEST. DEMOS NEVER COUNT, EVEN AFTER TAKEOVER.",ICE)
-	_text(70,287,"LAB: HOLD G THEN F. A LIFTS BOW. RELEASE F TO END L HOLD. J REARMS.",ICE)
+	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
 	_button(70,300,174,"I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
 
 
@@ -228,15 +229,9 @@ func _draw() -> void:
 		if ui.practice_run: badge = "PRACTICE / NO RECORD"
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		_text(18,40,badge,LEMON)
-	if not show_results and ui.pulse!=null:
-		var hot: bool = ui.pulse.locked
-		var heat: float = clampf(ui.pulse.heat,0.0,1.0)
-		var thermal := RED if hot else (LEMON if heat>0.65 else CYAN)
-		_ribbon(190,35,181,16,INK)
-		_text(198,39,"COOLING" if hot else "PULSE HEAT",thermal)
-		_bar(270,41,89,4,NAVY)
-		_bar(270,41,roundi(89*heat),4,thermal)
-		_bar(337,40,1,6,PAPER)
+	if not show_results and ui.salvage != null:
+		_ribbon(190,35,216,16,INK)
+		_text(198,39,_short_title(ui.salvage_status_text(),32),CYAN)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
 	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:
@@ -253,34 +248,34 @@ func _draw() -> void:
 		_text(335-w/2,59,notice,LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
-	_text(10,331,"W/S POWER  A/D BOW  SHIFT BRACE  F JET  X FIRE  C CAM  P PAUSE  R RETRY  ESC DOCK",ICE)
+	_text(10,331,"W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
 	var jet_firing: bool = b.stern_boost_time > 0.0
 	var jet_ready: bool = b.stern_boost_ready
-	var jet_text := "JET %.1fS" % (ceilf(b.stern_boost_cooldown * 10.0) / 10.0)
+	var jet_text := "JET %.1fS" % (ceilf(b.stern_boost_cooldown * 10.0) / 10.0) if b.stern_boost_cooldown > 0.0 else "JET CHARGING"
 	if jet_firing:
 		jet_text = "DIVE BURN" if b.stern_boost_diving else "JET BURNING"
 	elif jet_ready:
-		jet_text = "G+F DIVE" if b.sandbox_dive else "JET READY"
+		jet_text = "G+SHIFT DIVE" if b.sandbox_dive else "JET READY"
 	_text(536,331,jet_text,LEMON if jet_firing else (CYAN if jet_ready else ICE))
 	_text(10,346,("BRACED" if r.braced else "LOOSE"),LEMON if r.braced else PAPER)
-	_text(80,346,("CAREFUL" if ui.careful_cruise else ("CRUISE" if ui.assist else "MOTOR")),CYAN)
+	_text(80,346,("PREC" if ui.precision_throttle else ("CAREFUL" if ui.careful_cruise else ("CRUISE" if ui.assist else "MOTOR"))),CYAN)
 	_bar(125,347,68,5,NAVY)
 	_bar(125,347,int(absf(b.pilot.throttle)*68),5,CYAN if b.grip>0.1 else RED)
 	_text(209,346,"BOW %+03d"%roundi(wrapf(-rad_to_deg(b.rotation),-180,180)),PAPER)
 	_text(285,346,"AIR %.2fS"%r.max_air,LEMON)
 	_text(385,346,"HELM "+Helm.NAMES[ui.mode]+"  %03d%%"%roundi(b.helm.authority*100),ICE)
-	_text(493,346,"V FX "+("ON" if ui.water_effects else "OFF"),CYAN if ui.water_effects else ICE)
+	_text(493,346,("ASTERN" if ui.look_astern else ("F2 FX "+("ON" if ui.water_effects else "OFF"))),CYAN if ui.look_astern or ui.water_effects else ICE)
 	_text(554,346,"M "+("SOUND OFF" if ui.muted else "SOUND ON"),ICE)
 	if not r.launched and not ui.frozen:
 		_panel(173,66,296,26,_course_tint(ui.route))
-		_text(186,75,"W APPLY POWER   /   SPACE OR Z CRUISE",PAPER)
+		_text(186,75,"W APPLY POWER   /   F OR Z CRUISE",PAPER)
 	if show_results:
 		_card()
 	elif ui.frozen:
 		_panel(168,92,304,146,LEMON)
 		_text(186,109,"TRANSIT PAUSED",PAPER,2)
 		_text(186,142,"A RAISES BOW / D LOWERS BOW")
-		_text(186,159,"BRACE BEFORE IMPACT TO HOLD CREW")
+		_text(186,159,"HOLD SPACE BEFORE IMPACT TO BRACE")
 		_text(186,176,"W OR S DISENGAGES CRUISE")
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
 		_button(324,200,124,"ESC  DOCK",KEY_ESCAPE,ICE)
@@ -295,7 +290,7 @@ func _debrief(r: Node,n: int) -> String:
 		return "FIRST LOSS %sS / %s"%[_time(r.first_loss_tick),r.loss_cause]
 	if r.done=="TOWED": return "TIME LIMIT / KEEP POWER BETWEEN WAVE SETS"
 	if r.done=="CAPSIZED": return "BOAT LOST / EASE BEFORE CRESTS, TRIM IN AIR"
-	if n<2: return "CREW LOST / HOLD SHIFT BEFORE HARD LANDINGS"
+	if n<2: return "CREW LOST / HOLD SPACE BEFORE HARD LANDINGS"
 	if r.tick>r.PAR[ui.route]*60: return "PAR MISSED / BUILD SPEED ON CLEAR WATER"
 	if ui.sandbox_run: return "SANDBOX / NO RECORDS OR MEDALS"
 	if ui.practice_run: return "PRACTICE / RETURN TO DOCK FOR A TIMED RUN"
@@ -315,9 +310,9 @@ func _card() -> void:
 	_panel(x,y,rect.size.x,rect.size.y,CYAN if home else RED)
 	_text(x+10,y+9,("FINISH" if home else r.done)+" / "+Sea.NAMES[ui.route]+" / "+_time(r.tick)+"S ACTIVE",ICE)
 	_text(x+10,y+22,phrase,PAPER,2)
-	var shots: int = ui.pulse.shot_count if ui.pulse!=null else 0
-	var downed: int = r.hazards.wrecks.size() if r.hazards!=null else 0
-	var extras := ("  DEMO" if ui.demo_run else ("  PRACTICE" if ui.practice_run else ""))+("  SHOTS %d / DOWN %d"%[shots,downed] if shots>0 or downed>0 else "  RUN %d%%"%roundi(r.distance*100))
+	var throws: int = ui.salvage.throw_count if ui.salvage != null else 0
+	var hits: int = ui.salvage.hit_count if ui.salvage != null else 0
+	var extras := ("  DEMO" if ui.demo_run else ("  PRACTICE" if ui.practice_run else ""))+("  THROWS %d / HITS %d"%[throws,hits] if throws>0 or hits>0 else "  RUN %d%%"%roundi(r.distance*100))
 	_text(x+10,y+41,"HELD %d/2  AIR %.2fS"%[n,r.max_air]+extras,ICE)
 	for i in 3:
 		var passed: bool = home and (i==0 or (i==1 and n==2) or (i==2 and r.tick<=r.PAR[ui.route]*60))

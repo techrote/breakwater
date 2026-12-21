@@ -24,19 +24,21 @@ The dock has 18 courses in three sectors, three hulls and four helm modes. Watch
 | --- | --- |
 | Throttle / reverse | W / S |
 | Bow up / down | A / D |
-| Brace passengers / cruise / careful cruise | Shift / Space / Z |
-| Fire an assisted pulse / aim and fire | X / left mouse |
-| Stern jet / downward jet (Lab dive enabled) | F / hold G and tap F |
-| Close camera / water effects / mute | C / V / M |
+| Hold brace / hold precision throttle | Space / Ctrl |
+| Cruise / careful cruise | F / Z |
+| Throw loose salvage forward / aim and throw | X / left click |
+| Stern boost / downward boost (Lab dive enabled) | Shift / hold G, then press Shift |
+| Toggle close camera / hold look astern | C / V |
+| Water effects / mute | F2 / M |
 | Pause / retry / return to dock | P / R / Esc |
 
-**Fowl Play** has ramming sharks and diving gulls; **Dock 51** has physical tractor carriers. A route marker wakes the opponent. Its body, actual contact and line of sight decide what happens, not a timed strip. Read the windup, give the body room, or use a pulse on the actor itself. A genuine rising bow contact can swat a diving gull. Try Rescue Runner for the new near-vertical pitch limit; shallow and ordinary angles still steer normally. The stern jet is a finite burn that follows hull pitch and can light in the air. It recharges automatically; let go of F and press again once READY shows. Retry starts charged, but still requires a fresh press. At the dock, press Enter for manual play; F there starts a demo. Read the [Rapier-first roadmap and hourly handoff](docs/rapier-roadmap-and-hourly-handoff.md).
+**Fowl Play** has ramming sharks and diving gulls; **Dock 51** has physical tractor carriers. A route marker wakes the opponent. Its body, actual contact and line of sight decide what happens, not a timed strip. Read the windup, give the body room, or aim a piece of loose salvage at the actor. X throws forward without aim assist. A genuine rising bow contact can swat a diving gull. Try Rescue Runner for the new near-vertical pitch limit; shallow and ordinary angles still steer normally. The stern jet is a finite burn that follows hull pitch and can light in the air. It recharges automatically; let go of Shift and press again once the jet is ready. Retry starts charged, but still requires a fresh press. At the dock, press Enter for manual play; F and G start demos, not cruise or boost. Only an intentional dock button click can launch a run from the dock. Read the [Rapier-first roadmap and hourly handoff](docs/rapier-roadmap-and-hourly-handoff.md).
 
 Clear all 18 channels, then chase three medals per course: reach home, keep both crew strapped in, and beat par. Active simulation time drives scoring. Best times require a solo run with both crew held. Older unverified bests stay on disk but are no longer ranked. New solo bests add checkpoint split comparisons. Camera, sound and water settings are remembered separately from route records. At results, Enter retries, Tab returns to the dock, and N selects the next uncleared course after a finish.
 
 ### Physics Lab
 
-All four dock toggles start off. K lets you command more pitch torque near vertical, J allows a fresh jet activation after the previous burn without water recharge, L extends the held burn (up to 1.8 seconds), and U enables the alternate G+F downward burn. F alone uses the normal jet direction. With any override enabled, the entire attempt is **UNRANKED**: no best times, splits or medals are saved. Turn off the switches at the dock before starting a new ranked attempt. The Lab is not a finished submarine mode.
+All four dock toggles start off. K lets you command more pitch torque near vertical, J allows a fresh jet activation after the previous burn without water recharge, L extends the held burn (up to 1.8 seconds), and U enables the alternate G+Shift downward burn. Shift alone uses the normal jet direction. With any override enabled, the entire attempt is **UNRANKED**: no best times, splits or medals are saved. Turn off the switches at the dock before starting a new ranked attempt. The Lab is not a finished submarine mode.
 
 See [the design and test boundaries](docs/physics-lab-and-mission-direction.md).
 

@@ -55,7 +55,7 @@ func _run() -> void:
 	expect(live.size() == 1 and int(live[0].id) == 1, "next encounter did not spawn exactly one fresh gull")
 	if live.size() == 1:
 		var gull: RigidBody2D = live[0].body
-		expect(gull.collision_layer == 16 and gull.collision_mask == 1 and gull.contact_monitor,
+		expect(gull.collision_layer == 16 and gull.collision_mask == (1 | 64) and gull.contact_monitor,
 			"gull is not an actual monitored enemy collider")
 		var nose := hull.position + Vector2(48.0 * hull.beam, -8.0)
 		gull.position = nose + Vector2(0, -27)
