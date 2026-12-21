@@ -4,6 +4,7 @@ const Backdrop := preload("res://scripts/inlet/coast.gd")
 const BoatArt := preload("res://scripts/inlet/launch_art.gd")
 const Pulse := preload("res://scripts/inlet/ordnance.gd")
 const Water := preload("res://scripts/inlet/surf.gd")
+const OutboardGibs := preload("res://scripts/inlet/outboard_gibs.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
 const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
@@ -16,6 +17,8 @@ var hud: HUD
 var coast: Backdrop
 var back: Water
 var spray: Water
+var outboard_gibs: OutboardGibs
+var show_outboard_gibs := true
 var pulse: Pulse
 var run: Course
 var route := 0
@@ -94,6 +97,7 @@ func _ready() -> void:
 			"--quick": _quick = true
 			"--mute": muted = true
 			"--flat-water": water_effects = false
+			"--no-outboard-gibs": show_outboard_gibs = false
 	sound.set_muted(muted)
 	_build(pilot=="" and not _quick)
 
@@ -172,6 +176,12 @@ func _build(dock: bool) -> void:
 	spray.z_index = 4
 	run.add_child(spray)
 	spray.setup(run,true)
+	outboard_gibs = OutboardGibs.new()
+	outboard_gibs.enabled = show_outboard_gibs
+	outboard_gibs.z_index = 5
+	run.add_child(outboard_gibs)
+	if run.has_signal("outboard_strike"):
+		run.connect("outboard_strike", outboard_gibs.burst)
 	spray.set_water_effects(water_effects)
 	pulse = Pulse.new()
 	pulse.z_index = 8
@@ -231,6 +241,7 @@ func _end() -> void:
 		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":pulse.shot_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
+		"outboard_strikes":run.outboard_contacts.size(),
 		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
 	var save := false
@@ -387,6 +398,7 @@ func _physics_process(delta: float) -> void:
 			run.crew.tick(delta,false)
 			run.splash = run.crew.splash_positions()
 			spray.tick(delta)
+			outboard_gibs.tick(delta)
 			if _finish_wait<=0.0:
 				_finish_wait = 0.0
 				get_tree().paused = true
@@ -435,6 +447,7 @@ func _physics_process(delta: float) -> void:
 		if not run.splash.is_empty(): sound.cue("splash",0.65)
 	spray.tick(delta)
 	var step := Time.get_ticks_usec()-t
+	outboard_gibs.tick(delta)
 	if menu or not run.launched: return
 	_sample_active_time(t+step)
 	_ticks+=1

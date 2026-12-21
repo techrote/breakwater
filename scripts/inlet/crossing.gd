@@ -3,6 +3,11 @@ const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
 const Crew := preload("res://scripts/inlet/crew.gd")
 const Hazards := preload("res://scripts/inlet/hazards.gd")
+const OutboardContact := preload("res://scripts/inlet/outboard_contact.gd")
+signal outboard_strike(event: Dictionary)
+var outboard_strikes: Array[Dictionary] = []
+var outboard_contacts: Array[Dictionary] = []
+var _outboard := OutboardContact.new()
 var hazards: Hazards
 var sea: Sea
 var hull: Hull
@@ -67,6 +72,7 @@ func _finish(reason: String) -> void:
 		stars = 1 + int(crew.aboard() == 2) + int(tick <= float(PAR[sea.route])*60.0)
 
 func step(gas: float, trim: float, brace: bool, moving_action := false, stern_boost := false) -> void:
+	outboard_strikes.clear()
 	if done != "": return
 	const DT := 1.0/60.0
 	var b := hull
@@ -88,6 +94,7 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 	var before := crew.aboard()
 	crew.float_time(b.air_time)
 	_loss_if_changed(before,"LONG AIRTIME")
+	if launched: _observe_outboard(DT)
 	splash = crew.splash_positions()
 	if not launched: return
 	distance = clampf((b.position.x-START) / (sea.finish-START),0,1)
@@ -136,3 +143,16 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 
 func _exit_tree() -> void:
 	if is_instance_valid(crew): crew.dispose()
+
+func _observe_outboard(dt: float) -> void:
+	var rows: Array[Dictionary] = []
+	for i in crew._riders.size():
+		var rider = crew._riders[i]
+		for part: RigidBody2D in rider.parts:
+			rows.append({"passenger":i,"body":part,"part":part.get("kind"),"released":rider.seat==null})
+	var point := hull.to_global(Vector2(-52.0*hull.beam,11.0))
+	var running := absf(hull.pilot.throttle)>=0.09 and hull.grip>=0.20
+	outboard_strikes = _outboard.observe(get_world_2d().direct_space_state,point,running,rows,tick,dt)
+	for event: Dictionary in outboard_strikes:
+		outboard_contacts.append(event.duplicate())
+		outboard_strike.emit(event.duplicate())
