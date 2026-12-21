@@ -74,9 +74,11 @@ var time := 0.0
 var _start := 0
 var _height := PackedFloat32Array()
 var _motion := PackedFloat32Array()
+var _amplitude_scale := 1.0
 
-func _init(which: int) -> void:
+func _init(which: int, outer_bar := false) -> void:
 	route = which
+	_amplitude_scale = 1.35 if outer_bar else 1.0
 	finish = LENGTHS[which]
 	theme = THEMES[which]
 	_height.resize(RANGE / STEP + 3)
@@ -111,6 +113,7 @@ func _open_water_energy(x: float, u: float) -> float:
 	return 0.075 + swell * pulse * entry * fade
 
 func sample(x: float, t: float) -> float:
+	var amplitude := float(AMPLITUDE[route]) * _amplitude_scale
 	if route >= 5:
 		var p: Array = OPEN_WATER[route-5]
 		var phase: float = p[2]
@@ -118,13 +121,13 @@ func sample(x: float, t: float) -> float:
 		var primary := x * float(p[0]) + t * float(p[1]) + phase
 		var cross := x * 0.037 - t * (1.75 + 0.068 * float(route%5)) - 0.43 * phase
 		var undertow := x * 0.0105 - t * 1.24 + 0.62 * phase
-		return LEVEL - energy(x) * float(AMPLITUDE[route]) * (
+		return LEVEL - energy(x) * amplitude * (
 			sin(primary) - 0.12 * cos(2.0 * primary) + cross_weight * sin(cross)
 			+ 0.19 * cos(undertow) + 0.04 * sin(3.0 * cross))
 	var a := x * (0.023 + route * 0.0012) + t * (1.3 + route * 0.34) + route
 	var b := x * 0.039 + t * 2.52 + 0.43 * route
 	var c := x * 0.012 - t * 1.4
-	return LEVEL - energy(x) * float(AMPLITUDE[route]) * (
+	return LEVEL - energy(x) * amplitude * (
 		sin(a) - 0.15 * cos(2.0*a) + 0.36 * sin(b) + 0.21 * cos(c) + 0.06 * sin(3.0*b))
 
 func update(t: float, x: float) -> void:

@@ -3,8 +3,8 @@ extends RigidBody2D
 const Profile := preload("res://scripts/pixelboat_profile.gd")
 const Pilot := preload("res://scripts/pixelboat_controller.gd")
 const Sea := preload("res://scripts/inlet/swell.gd")
-const MODELS := [&"pixelboat_motor", &"pixelboat_skiff", &"pixelboat_rescue"]
-const NAMES := ["INLET RUNNER", "LIGHT SKIFF", "RESCUE RUNNER"]
+const MODELS := [&"pixelboat_motor", &"pixelboat_skiff", &"pixelboat_rescue", &"pixelboat_barge"]
+const NAMES := ["INLET RUNNER", "LIGHT SKIFF", "RESCUE RUNNER", "HEAVY BARGE"]
 const KEEL := [Vector2(-56,-7),Vector2(41,-7),Vector2(60,-11),
 	Vector2(48,1),Vector2(30,8),Vector2(18,10),Vector2(-48,10),Vector2(-56,6)]
 const G := 300.0
@@ -67,12 +67,12 @@ func setup(id: int) -> void:
 	settings.throttle_slew = 2.25 if id == 0 else 3.0
 	settings.steering_torque = float(src.torque)
 	settings.brace_damping = 2.0
-	settings.thrust_multiplier = [2.35, 2.05, 1.55][id]
+	settings.thrust_multiplier = [2.35, 2.05, 1.55, 3.4][id]
 	# Keep the same pilot slew, 55% reverse and dry-prop rule as the Workshop.
 	# Convert its force units below. Only the arcade hull interprets these units.
 	var configured := pilot.configure(settings,float(src.thrust))
 	assert(configured)
-	_reference_draft = [6.8,5.8,6.35][id]
+	_reference_draft = [6.8,5.8,6.35,7.1][id]
 
 func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := false, dive := false) -> void:
 	impact = 0.0

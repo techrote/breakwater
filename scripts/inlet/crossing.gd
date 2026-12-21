@@ -37,15 +37,18 @@ var _was_aboard := 2
 const START := 138.0
 const PAR := Sea.PAR
 
-func prepare(route: int, craft: int, practice_start := 0) -> void:
-	sea = Sea.new(route)
+func prepare(route: int, craft: int, practice_start := 0, outer_bar := false) -> void:
+	# This special course is opt-in; campaign and Survey keep stock craft/sea.
+	if craft < 0 or craft > (3 if outer_bar else 2):
+		craft = 0
+	sea = Sea.new(route,outer_bar)
 	var spawn := lerpf(START,sea.finish,clampi(practice_start,0,3)*0.25)
 	distance = (spawn-START)/(sea.finish-START)
 	split = clampi(practice_start,0,3)
 	sea.update(0.0,spawn)
 	hull = Hull.new()
 	hull.setup(craft)
-	hull.helm.rescue_pitch_curve = craft == 2 and not ("--classic-helm" in OS.get_cmdline_user_args())
+	hull.helm.rescue_pitch_curve = craft == 3 or (craft == 2 and not ("--classic-helm" in OS.get_cmdline_user_args()))
 	hull.position = Vector2(spawn,(sea.height(spawn) if practice_start>0 else Sea.LEVEL)-3.0)
 	add_child(hull)
 	crew = Crew.new()
