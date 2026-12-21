@@ -1,6 +1,6 @@
 # Breakwater
 
-Get a little powerboat through a bad inlet with both passengers still holding on. Pick a line over the crests, back off before a hard landing, or leave the throttle wide open and see who makes it home.
+A physics-driven boat stunt game. Launch off a crest, swing the bow into a diving gull, and see what you can still land. Rescue is the current campaign, not the limit of the game: stunt, salvage and submerged jobs are in development.
 
 ![Palm Cut in the original playable build](docs/crossing.png)
 
@@ -18,6 +18,7 @@ The dock has 18 courses in three sectors, three hulls and four helm modes. Watch
 | Launch / watch fast / watch braced | Enter / F / G |
 | Pick a practice leg / start practice (no records) | [ / ], then B |
 | Field guide | I / F1 |
+| Physics Lab: toggle torque / recharge / burn / dive | K / J / L / U |
 
 | Under way | Key |
 | --- | --- |
@@ -25,12 +26,19 @@ The dock has 18 courses in three sectors, three hulls and four helm modes. Watch
 | Bow up / down | A / D |
 | Brace passengers / cruise / careful cruise | Shift / Space / Z |
 | Fire an assisted pulse / aim and fire | X / left mouse |
+| Stern jet / downward jet (Lab dive enabled) | F / hold G and tap F |
 | Close camera / water effects / mute | C / V / M |
 | Pause / retry / return to dock | P / R / Esc |
 
-**Fowl Play** has ramming sharks and diving gulls; **Dock 51** has physical tractor carriers. A route marker wakes the opponent. Its body, actual contact and line of sight decide what happens, not a timed strip. Read the windup, give the body room, or use a pulse on the actor itself. A genuine rising bow contact can swat a diving gull. Try Rescue Runner for the new near-vertical pitch limit; shallow and ordinary angles still steer normally. Rockets are the next prototype, not in this build. Read the [Rapier-first roadmap and hourly handoff](docs/rapier-roadmap-and-hourly-handoff.md).
+**Fowl Play** has ramming sharks and diving gulls; **Dock 51** has physical tractor carriers. A route marker wakes the opponent. Its body, actual contact and line of sight decide what happens, not a timed strip. Read the windup, give the body room, or use a pulse on the actor itself. A genuine rising bow contact can swat a diving gull. Try Rescue Runner for the new near-vertical pitch limit; shallow and ordinary angles still steer normally. The stern jet is a finite burn that follows hull pitch and can light in the air. Read the [Rapier-first roadmap and hourly handoff](docs/rapier-roadmap-and-hourly-handoff.md).
 
 Clear all 18 channels, then chase three medals per course: reach home, keep both crew strapped in, and beat par. Active simulation time drives scoring. Best times require a solo run with both crew held. Older unverified bests stay on disk but are no longer ranked. New solo bests add checkpoint split comparisons. Camera, sound and water settings are remembered separately from route records. At results, Enter retries, Tab returns to the dock, and N selects the next uncleared course after a finish.
+
+### Physics Lab
+
+All four dock toggles start off. K lets you command more pitch torque near vertical, J allows a fresh jet activation after the previous burn without water recharge, L extends the held burn (up to 1.8 seconds), and U enables the alternate G+F downward burn. F alone uses the normal jet direction. With any override enabled, the entire attempt is **UNRANKED**: no best times, splits or medals are saved. Turn off the switches at the dock before starting a new ranked attempt. The Lab is not a finished submarine mode.
+
+See [the design and test boundaries](docs/physics-lab-and-mission-direction.md).
 
 ## Continue development
 
