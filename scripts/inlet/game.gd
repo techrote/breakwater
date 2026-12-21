@@ -127,7 +127,14 @@ var pad_prompt := false
 var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
 var _pad_buttons := {}
 
+const AUDIO_QUIT_DRAIN_SECONDS := 0.35
+var _quitting := false
+var _old_auto_accept_quit := true
+
 func _ready() -> void:
+	_old_auto_accept_quit = get_tree().auto_accept_quit
+	get_tree().auto_accept_quit = false
+	get_window().close_requested.connect(_request_quit)
 	Input.joy_connection_changed.connect(_pad_connection)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sound)
@@ -188,6 +195,7 @@ func _save_options() -> void:
 	if opts.save(OPTIONS)!=OK: push_warning("Play options could not be saved.")
 
 func _exit_tree() -> void:
+	get_tree().auto_accept_quit = _old_auto_accept_quit
 	get_tree().paused = false
 	get_viewport().canvas_transform = Transform2D.IDENTITY
 	get_window().content_scale_size = _old_size
@@ -710,6 +718,7 @@ func _pad_event(event: InputEvent) -> void:
 	hud.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _quitting: return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		_pad_event(event)
 		return
@@ -742,6 +751,7 @@ func _pause(enable: bool) -> void:
 	hud.queue_redraw()
 
 func _key(key: int) -> void:
+	if _quitting: return
 	if menu and (key in [KEY_I,KEY_F1] or (show_help and key==KEY_ESCAPE)):
 		show_help = not show_help
 		hud.queue_redraw()
@@ -771,7 +781,7 @@ func _key(key: int) -> void:
 		hud.queue_redraw()
 		return
 	if key==KEY_ESCAPE:
-		if menu: get_tree().quit()
+		if menu: _request_quit()
 		else:
 			pilot = ""
 			_build(true)
@@ -888,6 +898,16 @@ func _key(key: int) -> void:
 			assist = false
 			careful_cruise = false
 
+func _request_quit() -> void:
+	if _quitting: return
+	_quitting = true
+	# Runtime-only mute; let the mixer retire voices before tearing down.
+	sound.set_muted(true)
+	var tree := get_tree()
+	tree.paused = true
+	await tree.create_timer(AUDIO_QUIT_DRAIN_SECONDS, true, false, true).timeout
+	tree.quit()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
 
@@ -910,7 +930,7 @@ func _take_throw_input() -> bool:
 	return false
 
 func _physics_process(delta: float) -> void:
-	if frozen or not run: return
+	if _quitting or frozen or not run: return
 	if run.done!="":
 		if _finish_wait>0.0:
 			_finish_wait -= delta
