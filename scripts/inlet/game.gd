@@ -6,6 +6,10 @@ const PhysicalThrow := preload("res://scripts/inlet/physical_throw.gd")
 const Water := preload("res://scripts/inlet/surf.gd")
 const OutboardGibs := preload("res://scripts/inlet/outboard_gibs.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
+const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
+const SURVEY_MARKS := [232.0,256.0]
+const SURVEY_EXIT_LIMIT := 485.0
+const SURVEY_DIVE_BUOY := 155.0
 const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
 const Track := preload("res://scripts/inlet/helm.gd")
@@ -38,6 +42,10 @@ var sandbox_recharge := false
 var sandbox_duration := false
 var sandbox_dive := false
 var sandbox_run := false
+var dive_survey_run := false
+var dive_survey: UnderkeelSurvey
+var _survey_return_route := 0
+var _survey_return_boat := 0
 
 func sandbox_enabled() -> bool:
 	return sandbox_torque or sandbox_recharge or sandbox_duration or sandbox_dive
@@ -141,7 +149,73 @@ func _close() -> void:
 		_file.close()
 		_file = null
 
+func _begin_dive_survey() -> void:
+	_survey_return_route = route
+	_survey_return_boat = boat
+	route = 5
+	boat = 2
+	pilot = ""
+	practice_run = false
+	dive_survey_run = true
+	_build(false)
+
+func _leave_dive_survey() -> void:
+	if not dive_survey_run: return
+	route = _survey_return_route
+	boat = _survey_return_boat
+	dive_survey_run = false
+	dive_survey = null
+	queue_redraw()
+
+func dive_survey_marks() -> PackedFloat32Array:
+	return PackedFloat32Array(SURVEY_MARKS)
+
+func dive_survey_status_text() -> String:
+	if dive_survey == null: return ""
+	return dive_survey.phase_text()
+
+func dive_survey_result_text() -> String:
+	if not dive_survey_run or run.done.is_empty(): return ""
+	return run.done
+
+func _step_dive_survey() -> void:
+	if dive_survey == null or not run.launched: return
+	if not run.done.is_empty():
+		run.done = "SURVEY MISSED"
+		run.stars = 0
+		return
+	var before: int = dive_survey.mark_count
+	dive_survey.step(run.hull,run.sea)
+	if dive_survey.mark_count > before:
+		sound.cue("gate",0.75)
+	if dive_survey.completed:
+		run.done = "SURVEY COMPLETE"
+	elif run.hull.position.x > SURVEY_EXIT_LIMIT:
+		run.done = "SURVEY MISSED"
+	if not run.done.is_empty():
+		run.stars = 0
+
+func _draw() -> void:
+	if not dive_survey_run or dive_survey==null or not is_instance_valid(run): return
+	var lead: float = SURVEY_DIVE_BUOY
+	var lead_y: float = run.sea.height(lead)
+	var amber := Color("ffc672")
+	draw_line(Vector2(lead,lead_y-21),Vector2(lead,lead_y-2),amber,1.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(lead,lead_y-21),Vector2(lead+10,lead_y-18),Vector2(lead,lead_y-14)]),amber)
+	draw_line(Vector2(lead-3,lead_y-1),Vector2(lead+3,lead_y-1),amber,2.0)
+	for i: int in range(SURVEY_MARKS.size()):
+		var x: float = SURVEY_MARKS[i]
+		var y: float = run.sea.height(x)
+		var tint := Color("e3b97a") if dive_survey.mark_count <= i else Color("7ce6c5")
+		draw_line(Vector2(x,y-25),Vector2(x,y+9),tint,1.0)
+		draw_line(Vector2(x,y+13),Vector2(x,y+20),tint,1.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(x,y-25),Vector2(x+7,y-22),Vector2(x,y-18)]),tint)
+
 func _build(dock: bool) -> void:
+	if dock: _leave_dive_survey()
+	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
+	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
+	queue_redraw()
 	_close()
 	if is_instance_valid(run):
 		remove_child(run)
@@ -155,7 +229,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and sandbox_enabled()
+	sandbox_run = not dock and (sandbox_enabled() or dive_survey_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -174,12 +248,12 @@ func _build(dock: bool) -> void:
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0)
 	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
-	_reference_splits = records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if dive_survey_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
-	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque
-	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge
-	run.hull.sandbox_duration = sandbox_run and sandbox_duration
-	run.hull.sandbox_dive = sandbox_run and sandbox_dive
+	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run
+	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run
+	run.hull.sandbox_duration = (sandbox_run and sandbox_duration) or dive_survey_run
+	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run
 	for near: bool in [false,true]:
 		var art := BoatArt.new()
 		art.boat = run.hull
@@ -251,7 +325,7 @@ func _sample_active_time(now: int) -> void:
 	_active_anchor = now
 
 func _eligible_for_best() -> bool:
-	return not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.crew.aboard()==2
+	return not dive_survey_run and not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.crew.aboard()==2
 
 func _end() -> void:
 	var wall_elapsed := (Time.get_ticks_usec() - _started)*0.000001
@@ -259,14 +333,14 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
 		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
 	var save := false
-	if not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.stars>clearance(route):
+	if not dive_survey_run and not sandbox_run and not demo_run and not practice_run and run.done=="HOME" and run.stars>clearance(route):
 		records.set_value(CLEARANCES,str(route),run.stars)
 		save = true
 	if _eligible_for_best() and (best()==0.0 or best()>race_seconds):
@@ -275,7 +349,7 @@ func _end() -> void:
 		save = true
 	if save and records.save(SLOT)!=OK:
 		push_warning("Course record could not be saved.")
-	sound.cue("win" if run.done=="HOME" else "loss")
+	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE"] else "loss")
 	_finish_wait = 1.0
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -358,6 +432,9 @@ func _key(key: int) -> void:
 			KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
 				practice_slot = posmod(practice_slot+(-1 if key==KEY_BRACKETLEFT else 1),4)
 				hud.queue_redraw()
+				return
+			KEY_O:
+				_begin_dive_survey()
 				return
 			KEY_B:
 				practice_run = true
@@ -460,6 +537,7 @@ func _physics_process(delta: float) -> void:
 	var threw := boost_allowed and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
 	run.step(gas,steer,brace,threw,boost,boost and Input.is_key_pressed(KEY_G))
+	if not menu and dive_survey_run: _step_dive_survey()
 	if not boost_allowed:
 		run.hull.sync_stern_boost_input(raw_boost)
 	if not menu and run.launched:
@@ -474,7 +552,7 @@ func _physics_process(delta: float) -> void:
 		if n>run.crew.aboard(): sound.cue("overboard")
 		if old_gate!=run.split:
 			sound.cue("gate")
-			if not sandbox_run and not demo_run and not practice_run and run.split>0 and run.split<=_reference_splits.size():
+			if not dive_survey_run and not sandbox_run and not demo_run and not practice_run and run.split>0 and run.split<=_reference_splits.size():
 				var diff := (run.tick-int(_reference_splits[run.split-1]))/60.0
 				run.split_delta_text = "SPLIT %+.2FS"%diff
 				if run.hazards==null or run.hazards.active<0:
@@ -527,6 +605,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
+	if dive_survey_run: queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick
