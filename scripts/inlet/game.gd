@@ -305,7 +305,9 @@ func dive_survey_status_text() -> String:
 	if dive_survey == null: return ""
 	if deep_survey_run and not dive_survey.completed:
 		if dive_survey_leg==1 and run.hull.stern_boost_count<2:
-			return "2/2 / DIVE AT AMBER" if run.hull.stern_boost_ready else "2/2 / BRACE, WAIT FOR JET"
+			if not run.hull.stern_boost_ready: return "2/2 / BRACE, WAIT FOR JET"
+			if absf(run.hull.position.x-DEEP_DIVE_BUOY)<=12.0: return "2/2 / DIVE NOW"
+			return "2/2 / DIVE AT DIAMOND"
 		return ("1/2 / " if dive_survey_leg==0 else "2/2 / ")+dive_survey.phase_text()
 	return dive_survey.phase_text()
 
@@ -384,11 +386,27 @@ func _draw() -> void:
 	draw_line(Vector2(lead,lead_y-21),Vector2(lead,lead_y-2),amber,1.0)
 	draw_colored_polygon(PackedVector2Array([Vector2(lead,lead_y-21),Vector2(lead+10,lead_y-18),Vector2(lead,lead_y-14)]),amber)
 	draw_line(Vector2(lead-3,lead_y-1),Vector2(lead+3,lead_y-1),amber,2.0)
+	if deep_survey_run:
+		# The elevated diamond is the launch point, not either underwater mark or the orange finish buoy.
+		var top := Vector2(lead,lead_y-48)
+		var ready: bool = run.hull.stern_boost_ready and run.hull.stern_boost_count <= dive_survey_leg and run.done.is_empty()
+		if run.hull.stern_boost_count <= dive_survey_leg and run.done.is_empty():
+			var rim := Color("fff2ab") if ready else Color("9e8b62")
+			var dark := Color("101923")
+			var shell := PackedVector2Array([top+Vector2(0,-11),top+Vector2(11,0),top+Vector2(0,11),top+Vector2(-11,0),top+Vector2(0,-11)])
+			draw_line(top+Vector2(0,10),Vector2(lead,lead_y-4),dark,5.0)
+			draw_line(top+Vector2(0,10),Vector2(lead,lead_y-4),rim,2.0)
+			draw_colored_polygon(shell,dark)
+			draw_polyline(shell,rim,2.0)
+			draw_colored_polygon(PackedVector2Array([top+Vector2(-5,-3),top+Vector2(5,-3),top+Vector2(0,5)]),rim)
+			if ready:
+				var pulse := 0.25+0.28*(1.0+cos(float(run.tick)*TAU/30.0))
+				draw_arc(top,15.0,0.0,TAU,20,Color(rim,pulse),2.0)
 	var marks := dive_survey_marks()
 	for i: int in range(marks.size()):
 		var x: float = marks[i]
 		var y: float = run.sea.height(x)
-		var tint := Color("e3b97a") if dive_survey.mark_count <= i else Color("7ce6c5")
+		var tint := (Color("86bac8") if deep_survey_run else Color("e3b97a")) if dive_survey.mark_count <= i else Color("7ce6c5")
 		draw_line(Vector2(x,y-25),Vector2(x,y+9),tint,1.0)
 		draw_line(Vector2(x,y+13),Vector2(x,y+20),tint,1.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(x,y-25),Vector2(x+7,y-22),Vector2(x,y-18)]),tint)

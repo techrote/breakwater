@@ -196,7 +196,7 @@ func _field_guide() -> void:
 	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / M MUTE. DEMOS NEVER COUNT.",ICE)
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
 	_button(70,300,174,"I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
-	_text(260,302,"O SURVEY / F6 DEEP: CTRL+W+D TO AMBER",CYAN)
+	_text(260,302,"O SURVEY / F6 DEEP: CTRL+W+D TO LAUNCH",CYAN)
 	_text(260,316,"RELEASE DRIVE. BRACE, DIVE, KEEP BRACING.",ICE)
 
 
@@ -319,7 +319,7 @@ func _draw() -> void:
 		_text(335-w/2,59,notice,RED if strike_notice else LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
-	_text(10,331,("SPACE BRACE / G+SHIFT AT AMBER WHEN READY" if ui.deep_survey_run and ui.dive_survey_leg==1 else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY") if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+	_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
 	var jet_text := jet_status_text()
 	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
 	_text(536,331,jet_text,jet_tint)
@@ -335,7 +335,7 @@ func _draw() -> void:
 	if not r.launched and not ui.frozen:
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
-		if ui.dive_survey_run: tip = "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
+		if ui.dive_survey_run: tip = "CTRL+W+D  /  AIM FOR THE DIAMOND" if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
 		if ui.cargo_run: tip = "CTRL+W TO THE CRATE / E TO SECURE"
 		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
