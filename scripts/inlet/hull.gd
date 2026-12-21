@@ -39,6 +39,9 @@ var bow_trim_trial := false
 var bow_load := 0.0
 var stern_reserve := 0.0
 var pad_lift_per_weight := 0.0
+var nose_down_recovery := 0.0
+var bow_recovery_trial := false
+var applied_steering_torque := 0.0
 var _stern_burn_elapsed := 0.0
 var _cooldown := 0.0
 var _pads := PackedVector2Array()
@@ -146,13 +149,19 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 	var prop := position + Vector2(-52.0*beam,11.0).rotated(rotation)
 	grip = smoothstep(0.0,4.0,prop.y-sea.height(prop.x))
 	var demand := helm.input(trim,rotation,beam,dt)
+	var pose := wrapf(rotation,-PI,PI)
+	nose_down_recovery = smoothstep(0.20,0.50,-pose)*(1.0-smoothstep(1.55,2.15,-pose)) if bow_recovery_trial and trim>0.0 else 0.0
+	# A manual correction may not be suppressed by the fitted wave datum.
+	nose_down_recovery *= maxf(grip,smoothstep(0.0,3.0,float(aft_support)))
+	demand = lerpf(demand,maxf(demand,trim),nose_down_recovery)
 	var thrust := pilot.advance({"move":Vector2(demand,-gas),"boat":{"brace":hold}},rotation,
 		Vector2(-52.0*beam,6.0),grip,dt,angular_velocity,inertia,speed,mass)
 	var drive_scale := 7.5
 	apply_central_force(Vector2(thrust.force) * drive_scale)
 	# More authority on deliberate nose-down trim, but no target attitude.
-	var steering_gain := lerpf(1.0,lerpf(1.78,0.11,smoothstep(0.18,0.56,rotation)),smoothstep(0.0,1.0,trim)) if bow_trim_trial else 1.0
-	apply_torque(float(thrust.propulsion_torque)*drive_scale + float(thrust.steering_torque)*22.0*steering_gain + float(thrust.brace_torque))
+	var steering_gain := lerpf(1.0,lerpf(1.78,0.11,smoothstep(0.18,0.56,pose)),smoothstep(0.0,1.0,trim)) if bow_trim_trial else 1.0
+	applied_steering_torque = float(thrust.steering_torque)*22.0*lerpf(steering_gain,maxf(2.25,steering_gain),nose_down_recovery)
+	apply_torque(float(thrust.propulsion_torque)*drive_scale + applied_steering_torque + float(thrust.brace_torque))
 	var drag := (0.0008 + 0.0033 * wet) * (1.15 if hold else 1.0)
 	apply_central_force(Vector2(-linear_velocity.x*(0.065*wet + absf(linear_velocity.x)*drag),0.0)*mass)
 	apply_torque(-angular_velocity*inertia*wet*0.9)
