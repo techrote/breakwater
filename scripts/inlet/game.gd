@@ -121,6 +121,8 @@ var _micros := 0
 
 var pad_device := -1
 var pad_swap_shoulders := false
+var toggle_brace := false
+var _brace_latched := false
 var pad_prompt := false
 var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
 var _pad_buttons := {}
@@ -173,6 +175,8 @@ func _load_options() -> void:
 	muted = bool(opts.get_value("audio","muted",false))
 	var swap: Variant = opts.get_value("controller","swap_shoulders",false)
 	pad_swap_shoulders = swap is bool and swap
+	var brace_mode: Variant = opts.get_value("controller","toggle_brace",false)
+	toggle_brace = brace_mode is bool and brace_mode
 
 func _save_options() -> void:
 	var opts := ConfigFile.new()
@@ -180,6 +184,7 @@ func _save_options() -> void:
 	opts.set_value("display","close_camera",zoomed)
 	opts.set_value("audio","muted",muted)
 	opts.set_value("controller","swap_shoulders",pad_swap_shoulders)
+	opts.set_value("controller","toggle_brace",toggle_brace)
 	if opts.save(OPTIONS)!=OK: push_warning("Play options could not be saved.")
 
 func _exit_tree() -> void:
@@ -470,6 +475,7 @@ func _helm_key(key: int) -> bool:
 	return bool(_survey_held.get(key,false)) if (deep_survey_run or sluice_run) and survey_tap_helm else Input.is_key_pressed(key)
 
 func _build(dock: bool) -> void:
+	_brace_latched = false
 	_survey_clear_latches()
 	if dock: survey_tap_helm = false
 	if dock:
@@ -657,6 +663,10 @@ func _pad_connection(device: int, connected: bool) -> void:
 	if is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
 	if is_instance_valid(hud): hud.queue_redraw()
 
+func brace_toggle_active() -> bool:
+	# Survey Tap Helm already latches Space. Do not route it twice.
+	return toggle_brace and not ((deep_survey_run or sluice_run) and survey_tap_helm)
+
 func _pad_axis(value: float) -> float:
 	return signf(value)*maxf(absf(value)-.18,0.)/.82
 
@@ -686,13 +696,17 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
 				JOY_BUTTON_Y: _key(KEY_I)
 				JOY_BUTTON_RIGHT_STICK: _key(KEY_F10)
+				JOY_BUTTON_LEFT_STICK: _key(KEY_F11)
 		elif run.done!="":
 			if event.button_index==JOY_BUTTON_A: _key(KEY_ENTER)
 			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
 			if event.button_index==JOY_BUTTON_X: _key(KEY_X)
-			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]: _take_helm()
+			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+				_take_helm()
+				if brace_toggle_active() and event.button_index == _pad_shoulder(false):
+					_brace_latched = not _brace_latched
 	hud.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -713,6 +727,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _pause(enable: bool) -> void:
 	if enable != frozen:
 		if enable:
+			_brace_latched = false
 			_throw_input = 0
 			_want_cargo = false
 			_survey_clear_latches()
@@ -732,6 +747,12 @@ func _key(key: int) -> void:
 		hud.queue_redraw()
 		return
 	if show_help: return
+	if menu and key==KEY_F11:
+		toggle_brace = not toggle_brace
+		_brace_latched = false
+		_save_options()
+		hud.queue_redraw()
+		return
 	if menu and key==KEY_F10:
 		pad_swap_shoulders = not pad_swap_shoulders
 		_save_options()
@@ -838,6 +859,7 @@ func _key(key: int) -> void:
 		sluice.request()
 	elif (deep_survey_run or sluice_run) and key==KEY_F7:
 		survey_tap_helm = not survey_tap_helm
+		_brace_latched = false
 		_survey_clear_latches()
 		hud.queue_redraw()
 	elif (deep_survey_run or sluice_run) and survey_tap_helm and key in SURVEY_LATCH_KEYS:
@@ -852,7 +874,9 @@ func _key(key: int) -> void:
 	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
 		_take_helm()
 		if intercept_run and key in [KEY_X,KEY_F,KEY_Z]: return
-		if key==KEY_X:
+		if key==KEY_SPACE and brace_toggle_active():
+			_brace_latched = not _brace_latched
+		elif key==KEY_X:
 			_throw_input = 1
 		elif key==KEY_F:
 			assist = not assist
@@ -906,13 +930,13 @@ func _physics_process(delta: float) -> void:
 	var steer := 0.0
 	var brace := false
 	if not menu:
-		brace = _helm_key(KEY_SPACE)
+		brace = _brace_latched if brace_toggle_active() else _helm_key(KEY_SPACE)
 		gas = float(_helm_key(KEY_W) or _helm_key(KEY_UP))-float(_helm_key(KEY_S) or _helm_key(KEY_DOWN))
 		steer = float(_helm_key(KEY_D) or _helm_key(KEY_RIGHT))-float(_helm_key(KEY_A) or _helm_key(KEY_LEFT))
 		if not ((deep_survey_run or sluice_run) and survey_tap_helm):
 			if is_zero_approx(gas): gas = _pad_motion.y-_pad_motion.z
 			if is_zero_approx(steer): steer = _pad_motion.x
-			brace = brace or bool(_pad_buttons.get(_pad_shoulder(false),false))
+			if not brace_toggle_active(): brace = brace or bool(_pad_buttons.get(_pad_shoulder(false),false))
 		if assist: gas = 0.72
 		if careful_cruise: gas = 0.36
 		if pilot == "full": gas = 1.0

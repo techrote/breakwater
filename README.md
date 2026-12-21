@@ -77,3 +77,5 @@ Standard mapped gamepad: D-pad left/right selects a course at the dock, X select
 Scripted verification uses Godot joypad events and the controller connection signal; a physical-controller and small-window playthrough remain separate release checks.
 
 At the dock, click the right stick or press F10 to swap the controller brace and boost shoulders. The setting is saved; keyboard controls are unchanged.
+
+**Toggle brace:** In the dock select the Brace control, press F11, or click the left stick (L3). Hold is the default. In Toggle mode, a fresh Space or mapped brace-shoulder press toggles brace; key repeat does not retrigger it. Pausing, losing focus or the pad, retrying, and docking start the next control interval unbraced. The setting persists, not the latched action. Survey Tap Helm retains its own Space behaviour.
