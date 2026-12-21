@@ -56,3 +56,5 @@ See [credits and dependency provenance](NOTICES.md). No open-source license has 
 
 
 **Underkeel Survey (O at the dock):** A separate, unranked two-mark dive and recovery on Still Reach. [Controls and objective](docs/underkeel-survey.md).
+
+**Outer Bar Trial (Y at the dock):** Optional unranked Heavy Barge in a bigger Squall Line. [Controls and test scope](docs/outer-bar-trial.md).
