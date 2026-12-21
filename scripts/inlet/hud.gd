@@ -289,6 +289,9 @@ func _draw() -> void:
 	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:
 		notice = Hazard.TITLE[r.hazards.active]+" / WINDUP"
+	var strike_notice: bool = not r.outboard_contacts.is_empty() and r.tick - int(r.outboard_contacts.back().tick) < 72
+	if strike_notice:
+		notice = "OUTBOARD STRIKE"
 	if not show_results and r.hazards != null and r.hazards.active >= 0:
 		var hazard_id: int = r.hazards.active
 		var window: int = r.hazards.warn_ticks if warning else r.hazards.warn_ticks+r.hazards.live_ticks
@@ -297,8 +300,8 @@ func _draw() -> void:
 		_text(423,39,("%s %d.%dS"%["THREAT IN" if warning else "FIELD LIVE",tenths/10,tenths%10]),Hazard.TINT[hazard_id])
 	if not notice.is_empty() and not show_results:
 		var w: int = notice.length()*12+28
-		_panel(320-w/2,54,w,25,_course_tint(ui.route))
-		_text(335-w/2,59,notice,LEMON,2)
+		_panel(320-w/2,54,w,25,RED if strike_notice else _course_tint(ui.route))
+		_text(335-w/2,59,notice,RED if strike_notice else LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
 	_text(10,331,"CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)

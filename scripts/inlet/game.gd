@@ -740,7 +740,7 @@ func _physics_process(delta: float) -> void:
 			sound.cue("gate")
 			if _ranked_origin() and run.split>0 and run.split<=_reference_splits.size():
 				var diff := (run.tick-int(_reference_splits[run.split-1]))/60.0
-				run.split_delta_text = "SPLIT %+.2FS"%diff
+				run.split_delta_text = "SPLIT %s%.2fS"%["-" if diff < 0.0 else "+",absf(diff)]
 				if run.hazards==null or run.hazards.active<0:
 					run.say(run.split_delta_text,0.95)
 		if run.hull.impact>0.32: sound.cue("splash",minf(run.hull.impact*0.8,1))
