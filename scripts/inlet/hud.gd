@@ -111,6 +111,7 @@ func _course_card(tint: Color) -> void:
 		if not threats.has(contact): threats.append(contact)
 	var brief := "NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)
 	if route==0: brief = "BRACE THROUGH / AMBER BELL: OPTIONAL JET"
+	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
 	_text(333,86,brief,ICE)
 	_text(333,103,"PAR %dS   LIMIT %dS"%[int(Sea.PAR[route]),Sea.LIMITS[route]],PAPER)
 	_text(508,103,"BEST MEDALS %d/3"%medals,tint)
@@ -293,13 +294,20 @@ func _draw() -> void:
 			_ribbon(412,35,216,16,INK)
 			_text(423,39,palm,LEMON if palm.begins_with("RISING") else ICE)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
-	var warning: bool = r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
+	if ui.route==4 and notice=="TRACTOR CARRIER / WINDUP": notice=""
+	var warning: bool = ui.route!=4 and r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:
 		notice = Hazard.TITLE[r.hazards.active]+" / WINDUP"
 	var strike_notice: bool = not r.outboard_contacts.is_empty() and r.tick - int(r.outboard_contacts.back().tick) < 72
 	if strike_notice:
 		notice = "OUTBOARD STRIKE"
-	if not show_results and r.hazards != null and r.hazards.active >= 0:
+	var dock_status := ""
+	if not show_results and ui.route==4 and r.hazards!=null:
+		dock_status = r.hazards.dock_51_indicator_text()
+	if not dock_status.is_empty():
+		_ribbon(412,35,216,16,INK)
+		_text(423,39,dock_status,Hazard.TINT[Hazard.BEAM])
+	elif not show_results and ui.route!=4 and r.hazards != null and r.hazards.active >= 0:
 		var hazard_id: int = r.hazards.active
 		var window: int = r.hazards.warn_ticks if warning else r.hazards.warn_ticks+r.hazards.live_ticks
 		var tenths: int = ceili(maxi(0,window-r.hazards.clock)/6.0)

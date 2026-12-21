@@ -772,9 +772,11 @@ func _physics_process(delta: float) -> void:
 		if threw: sound.cue("pulse",0.32)
 		if salvage.hit_count != old_hits: sound.cue("break",0.68)
 	if not menu:
-		if run.hazards!=null and run.hazards.event_phase==1 and run.hazards.event_kind>=0:
+		if run.hazards!=null and route==4 and run.hazards.dock_lock_entered:
+			sound.cue("field_live",0.66)
+		elif run.hazards!=null and run.hazards.event_phase==1 and run.hazards.event_kind>=0:
 			sound.cue(["shark_alert","gull_alert","beam_alert"][run.hazards.event_kind],0.83)
-		elif run.hazards!=null and run.hazards.event_phase==2:
+		elif run.hazards!=null and route!=4 and run.hazards.event_phase==2:
 			sound.cue("field_live",0.66)
 		if n>run.crew.aboard(): sound.cue("overboard")
 		if old_gate!=run.split:

@@ -50,6 +50,7 @@ var wrecks: Array[int] = []
 var last_loss_source := ""
 var event_kind := -1
 var event_phase := -1
+var dock_lock_entered := false
 var _bodies: Dictionary = {}
 var _drops: Array[AcidDrop] = []
 
@@ -136,12 +137,18 @@ func _disable(id: int, tick: int) -> bool:
 var _last_tick := 0
 # Most recent accepted native bow contact; demolition and retirement do not write this.
 var last_bow_swat: Dictionary = {}
+# A bounded receipt of actual accepted salvage contact, never a click or near miss.
+var last_dock_salvage: Dictionary = {}
 
 func disable_by_salvage(body: RigidBody2D) -> bool:
 	if not body is Actor: return false
 	var id: int=body.entity_id
 	if not _bodies.has(id) or _bodies[id].body!=body: return false
-	return _disable(id,_last_tick)
+	var was_locked: bool=_bodies[id].beam
+	if not _disable(id,_last_tick): return false
+	if sea!=null and sea.route==4 and int(body.get("kind"))==BEAM:
+		last_dock_salvage={"id":id,"tick":_last_tick,"rid":body.get_rid(),"was_locked":was_locked}
+	return true
 
 func damage(id: int, _point: Vector2) -> bool:
 	if not _bodies.has(id): return false
@@ -252,6 +259,9 @@ func _drive(row: Dictionary, b: RigidBody2D, crew: Node, tick: int, brace: bool)
 							row.beam=true
 							contacts+=1
 							captures+=1
+							if sea.route==4:
+								dock_lock_entered=true
+								row.dock_had_lock=true
 						var force:=delta.normalized()*minf(166.0,maxf(0.0,delta.length()-32.0)*2.9)
 						b.apply_force(force*b.mass*(0.68 if brace else 1.0),socket-b.global_position)
 						unit.apply_central_force(-force*minf(b.mass,unit.mass)*0.52)
@@ -272,6 +282,7 @@ func step(b: RigidBody2D, crew: Node, tick: int, brace: bool) -> String:
 	last_loss_source=""
 	event_phase=-1
 	event_kind=-1
+	dock_lock_entered=false
 	if _bodies.size()<MAX_ACTORS and next<marks.size() and b.position.x>=float(marks[next][0])-WAKE_DISTANCE:
 		_place(next,tick)
 		next+=1
@@ -304,6 +315,51 @@ func step(b: RigidBody2D, crew: Node, tick: int, brace: bool) -> String:
 	if event_phase==WINDUP: return TITLE[event_kind]+" / WINDUP"
 	return ""
 
+## Dock 51's carrier cue follows the actual source, not nearest generic timer.
+## Pure readback: control, native forces, targeting and records never read this.
+func dock_51_readback() -> Dictionary:
+	if sea==null or sea.route!=4: return {}
+	var hull: Node = get_parent().get("hull")
+	if not is_instance_valid(hull): return {}
+	var selected: Dictionary = {}
+	var best := INF
+	for slot: int in _bodies:
+		var row: Dictionary = _bodies[slot]
+		var unit: Actor = row.body
+		if not is_instance_valid(unit) or unit.kind!=BEAM or row.gone or row.deleted_at>=0: continue
+		var rank := absf(unit.position.x-float(hull.position.x))
+		if row.beam: rank-=100000.0
+		if rank<best:
+			best=rank
+			selected=row
+	if not selected.is_empty() and bool(selected.beam):
+		var source: Actor=selected.body
+		return {"state":"LOCK","id":source.entity_id,"lock":true,"left":0}
+	if not last_dock_salvage.is_empty() and _last_tick-int(last_dock_salvage.tick)<=58:
+		return {"state":"CUT" if last_dock_salvage.was_locked else "DISABLED","id":last_dock_salvage.id,"lock":false,"left":0}
+	if selected.is_empty(): return {}
+	var unit: Actor=selected.body
+	var phase: int=unit.phase
+	var passage := "RELEASE" if selected.get("dock_had_lock",false) else "CLEAR"
+	var states := ["TRACK","WINDUP","SEARCH",passage,"DISABLED"]
+	var left := maxi(0,WARM[BEAM]-(_last_tick-int(selected.phase_tick))) if phase==WINDUP else 0
+	return {"state":states[phase],"id":unit.entity_id,"lock":false,"left":left}
+
+func dock_51_indicator_text() -> String:
+	var current := dock_51_readback()
+	match current.get("state",""):
+		"TRACK": return "CARRIER TRACKING / BRACE"
+		"WINDUP":
+			var tenth := ceili(int(current.left)/6.0)
+			return "CARRIER WINDUP %d.%dS"%[tenth/10,tenth%10]
+		"SEARCH": return "FIELD SEARCH / NO LOCK"
+		"LOCK": return "TRACTOR LOCK / HOLD BRACE"
+		"RELEASE": return "TRACTOR RELEASED"
+		"CLEAR": return "FIELD PASSED / NO LOCK"
+		"CUT": return "SALVAGE CUT THE LINK"
+		"DISABLED": return "SALVAGE DISABLED CARRIER"
+	return ""
+
 func _draw() -> void:
 	if sea==null: return
 	for row: Dictionary in _bodies.values():
@@ -314,5 +370,19 @@ func _draw() -> void:
 		if not is_instance_valid(hull): continue
 		var dest:=to_local(hull.global_position+Vector2(-18,-4).rotated(hull.rotation)) if row.beam else to_local(row.aim)
 		var alpha:=0.76 if row.beam else 0.16+unit.phase_ratio*0.13
+		# Unlinked carrier projects an explicitly broken sight guide. The
+		# solid linked line exists only on a tick with native tractor force.
+		if sea.route==4 and not row.beam:
+			var gap:=dest-source
+			var distance:=gap.length()
+			if distance>0.0:
+				var direction:=gap/distance
+				for i: int in range(0,ceili(distance),13):
+					draw_line(source+direction*float(i),source+direction*minf(distance,float(i+6)),Color(TINT[BEAM],alpha+0.10),1.0)
+			continue
 		draw_line(source,dest,Color(TINT[BEAM],alpha),5.0 if row.beam else 1.0,true)
-		if row.beam: draw_line(source,dest,Color("ffeaff"),1.2,true)
+		if row.beam:
+			draw_line(source,dest,Color("ffeaff"),1.2,true)
+			if sea.route==4:
+				draw_circle(source,4.0,Color("e4baff"),false,1.4,true)
+				draw_arc(dest,6.0,0.0,TAU,16,Color("ffeaff"),1.5,true)
