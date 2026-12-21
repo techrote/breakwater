@@ -920,14 +920,33 @@ func _camera(dt: float) -> void:
 	var b := run.hull
 	var z := (1.46 if menu else (1.42 if zoomed else 1.04))
 	var follow := 0.40 if menu else 0.36
-	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*6.0)
+	var dive_frame := sluice_run and is_instance_valid(sluice) and not menu
+	var envelope := Rect2()
+	var mix := 0.0
+	if dive_frame:
+		envelope = sluice.vessel_envelope().grow(5.0)
+		var water: float = run.sea.height(b.position.x)
+		# Treat the local waterline as part of the shot while the hull descends.
+		mix = smoothstep(10.0,75.0,b.position.y-water)
+		if mix>0.0:
+			envelope = envelope.expand(Vector2(b.position.x,water-10.0))
+			z = minf(lerpf(z,minf(z,1.15),mix),232.0/maxf(envelope.size.y,1.0))
+			follow = lerpf(follow,0.94,mix)
+	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*lerpf(6.0,10.0,mix))
 	_zoom = lerpf(_zoom,z,alpha)
 	look_astern = not menu and Input.is_key_pressed(KEY_V)
 	var anchor := 260.0 if menu else 234.0-clampf(b.linear_velocity.x/6.0,-21.0,39.0)
 	if look_astern:
 		anchor = 456.0
 	_x = lerpf(_x,b.position.x-anchor/_zoom,alpha)
-	_y = lerpf(_y,Sea.LEVEL+(b.position.y-Sea.LEVEL)*follow-(215 if menu else 224)/_zoom,alpha)
+	var vertical_anchor := 215.0 if menu else lerpf(224.0,201.0,mix)
+	_y = lerpf(_y,Sea.LEVEL+(b.position.y-Sea.LEVEL)*follow-vertical_anchor/_zoom,alpha)
+	if dive_frame:
+		# Clamp the *current* shot after easing, so a fast drop cannot outrun the camera.
+		# Buffers include pixel rounding and the largest gameplay shake.
+		_zoom = minf(_zoom,minf(232.0/maxf(envelope.size.y,1.0),548.0/maxf(envelope.size.x,1.0)))
+		_x = clampf(_x,envelope.end.x-594.0/_zoom,envelope.position.x-46.0/_zoom)
+		_y = clampf(_y,envelope.end.y-302.0/_zoom,envelope.position.y-70.0/_zoom)
 	_camera_ready = true
 	_shake = maxf(0.0,_shake-dt*17.0)
 	var shift := Vector2(-_x,-_y)*_zoom+Vector2(sin(timer*113),cos(timer*74))*_shake

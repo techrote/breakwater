@@ -72,7 +72,7 @@ func apply(sea: RefCounted) -> void:
 	ship.apply_central_force(Vector2(-vel*0.90,drop_accel)*ship.mass)
 	ship.apply_torque((-ship.rotation*12.0-ship.angular_velocity*4.0)*ship.inertia)
 
-func _envelope() -> Rect2:
+func vessel_envelope() -> Rect2:
 	var pts:=PackedVector2Array()
 	for v: Vector2 in Hull.KEEL: pts.append(ship.to_global(v*Vector2(ship.beam,1)))
 	# Include the drawn cabin and padded live ragdoll body envelopes, not just the keel.
@@ -92,7 +92,7 @@ func step(sea: RefCounted,tick: int) -> void:
 	if called_tick>=0:
 		drop=clampf((tick-called_tick-225)/90.0,0.0,1.0)*-151.0
 		door.position.y=drop
-	var box:=_envelope()
+	var box:=vessel_envelope()
 	var water: float=sea.height(ship.position.x)
 	# Sea changes across the length of the boat: use the deepest surface in the full envelope.
 	for i in range(0,8):
