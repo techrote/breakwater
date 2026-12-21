@@ -18,9 +18,9 @@ if ($Verify) {
         Write-Host "Test files in $profileRoot"
         Invoke-BreakwaterCheck @("--import")
         Invoke-BreakwaterCheck @("--quit-after","30")
-        foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","test_enemy_actors","test_rescue_trim","test_stern_boost","test_sandbox_boost","test_jet_retry","test_lab_dive_recovery","courses") {
+        foreach ($test in "test_crew","soundcheck","check","drive","test_ui","test_ordnance","test_practice","test_enemy_actors","test_rescue_trim","test_stern_boost","test_sandbox_boost","test_jet_retry","test_jet_pause","test_route_throws","test_salvage_capture_order","test_lab_dive_recovery","courses") {
             $options = @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/$test.gd")
-            if ($test -in "test_ui","test_ordnance","test_practice","test_sandbox_boost") { $options += @("--","--mute") }
+            if ($test -in "test_ui","test_ordnance","test_practice","test_sandbox_boost","test_jet_pause","test_salvage_capture_order") { $options += @("--","--mute") }
             if ($test -eq "drive") { $options += @("--","--classic-helm") }
             Invoke-BreakwaterCheck $options
         }
