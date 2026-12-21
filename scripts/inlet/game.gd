@@ -169,6 +169,7 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0)
+	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_F))
 	_reference_splits = records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque
@@ -279,6 +280,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _pause(enable: bool) -> void:
 	if enable != frozen:
+		if not enable:
+			run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_F))
 		var now := Time.get_ticks_usec()
 		if enable and _active_anchor >= 0:
 			_sample_active_time(now)
@@ -446,8 +449,12 @@ func _physics_process(delta: float) -> void:
 	var mouse_fire := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var key_fire := Input.is_action_pressed("pulse_fire")
 	var trigger := not menu and pilot=="" and (key_fire or mouse_fire)
-	var boost := not menu and pilot == "" and Input.is_key_pressed(KEY_F)
+	var boost_allowed := not menu and pilot == ""
+	var raw_boost := Input.is_key_pressed(KEY_F)
+	var boost := boost_allowed and raw_boost
 	run.step(gas,steer,brace,trigger,boost,boost and Input.is_key_pressed(KEY_G))
+	if not boost_allowed:
+		run.hull.sync_stern_boost_input(raw_boost)
 	if not menu and run.launched:
 		_pulse_step(trigger, key_fire and not mouse_fire)
 	if not menu:

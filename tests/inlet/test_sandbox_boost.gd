@@ -36,10 +36,12 @@ func ignition(mode: StringName, dive: bool, hold: bool) -> Dictionary:
 	var diving: bool = b.stern_boost_diving
 	var active := 0
 	var vy := 0.0
+	var early_ready := false
 	for i in 132:
 		await physics_frame
 		if b.stern_boost_time > 0.0: active += 1
 		if i == 11: vy = b.linear_velocity.y-initial_vy
+		if i == 30: early_ready = b.stern_boost_ready
 		b.sail(ocean,DT,0.0,0.0,true,hold,dive)
 	var before := b.stern_boost_count
 	var fully_airborne := not b.stern_supported
@@ -47,7 +49,7 @@ func ignition(mode: StringName, dive: bool, hold: bool) -> Dictionary:
 	await physics_frame
 	b.sail(ocean,DT,0.0,0.0,true,true,false)
 	var out := {"active":active,"vy":vy,"diving":diving,"before":before,
-		"after":b.stern_boost_count,"air":fully_airborne}
+		"after":b.stern_boost_count,"air":fully_airborne,"early_ready":early_ready}
 	b.queue_free()
 	await process_frame
 	return out
@@ -71,16 +73,16 @@ func _run() -> void:
 	var released: Dictionary = await ignition(&"sandbox_duration",false,false)
 	var dive: Dictionary = await ignition(&"sandbox_dive",true,true)
 	var ordinary: Dictionary = await ignition(&"sandbox_dive",false,true)
-	expect(stock.air and stock.active>=10 and stock.active<=17 and stock.before==1 and stock.after==1
-		and not stock.diving and stock.vy<0.0, "default must retain finite/upward rocket, no airborne restart or dive")
+	expect(stock.air and stock.active>=10 and stock.active<=17 and stock.before==1 and stock.after==2
+		and not stock.diving and stock.vy<0.0 and not stock.early_ready, "default must retain finite/upward rocket, no early airborne rearm or dive")
 	expect(recharge.air and recharge.before==1 and recharge.after==2 and recharge.active==stock.active
-		and not recharge.diving, "air recharge should change only fresh airborne ignition")
+		and not recharge.diving and recharge.early_ready, "air recharge should change only when fresh airborne ignition is available")
 	expect(duration.air and duration.active>=90 and duration.active<=112 and duration.before==1
-		and duration.after==1 and not duration.diving, "duration should extend a held burn but cap and not restart")
-	expect(released.active<duration.active and released.after==1, "release should end or limit the extended burn")
-	expect(dive.diving and dive.vy>0.0 and dive.active==stock.active and dive.after==1,
+		and duration.after==2 and not duration.diving, "duration should extend a held burn but cap and not restart")
+	expect(released.active<duration.active and released.after==2, "release should end or limit the extended burn")
+	expect(dive.diving and dive.vy>0.0 and dive.active==stock.active and dive.after==2,
 		"dive should change actual jet direction only")
-	expect(not ordinary.diving and ordinary.vy<0.0 and ordinary.after==1, "F alone should not dive with dive enabled")
+	expect(not ordinary.diving and ordinary.vy<0.0 and ordinary.after==2, "F alone should not dive with dive enabled")
 
 	var game := Game.instantiate()
 	root.add_child(game)

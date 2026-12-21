@@ -8,6 +8,8 @@ if defined BREAKWATER_GODOT (
   set "ENGINE=%GAME%\Godot_v4.7-stable_win64_console.exe"
 ) else if exist "C:\Tools\Godot\Godot_v4.7-stable_win64_console.exe" (
   set "ENGINE=C:\Tools\Godot\Godot_v4.7-stable_win64_console.exe"
+) else if exist "C:\Godot47\Godot_v4.7-stable_win64_console.exe" (
+  set "ENGINE=C:\Godot47\Godot_v4.7-stable_win64_console.exe"
 ) else (
   set "ENGINE=godot.exe"
   where.exe godot.exe >nul 2>&1

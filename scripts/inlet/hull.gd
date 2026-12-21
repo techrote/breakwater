@@ -8,10 +8,10 @@ const NAMES := ["INLET RUNNER", "LIGHT SKIFF", "RESCUE RUNNER"]
 const KEEL := [Vector2(-56,-7),Vector2(41,-7),Vector2(60,-11),
 	Vector2(48,1),Vector2(30,8),Vector2(18,10),Vector2(-48,10),Vector2(-56,6)]
 const G := 300.0
-const BOOST_REWET := 0.10
-const BOOST_COOLDOWN := 0.85
+const BOOST_COOLDOWN := 1.10
 const BOOST_DURATION := 0.24
-const BOOST_ACCEL := 1550.0
+const BOOST_ACCEL := 1040.0
+const LAB_BOOST_ACCEL := 1550.0
 var craft: int
 var helm := preload("res://scripts/inlet/helm.gd").new()
 var pilot := Pilot.new()
@@ -29,7 +29,6 @@ var stern_boost_ready := true
 var stern_boost_count := 0
 var stern_boost_time := 0.0
 var stern_boost_cooldown := 0.0
-var _stern_contact_time := 0.0
 var _stern_boost_held := false
 var sandbox_recharge := false
 var sandbox_duration := false
@@ -136,15 +135,17 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 
 	_step_stern_boost(dt, boost, aft_support >= 2 and wet >= 0.19, dive)
 
-# One timed burn per flight. A fresh hull starts with one charge even in
-# air; only settled, load-bearing stern contact can replenish that charge.
+# Synchronize key state across a new attempt or a context where input is not
+# allowed to fire. A held F is not a new press when control resumes.
+func sync_stern_boost_input(pressed: bool) -> void:
+	_stern_boost_held = pressed
+
+# Charge returns on a timer, independent of whether the hull is in water.
+# Ignition still takes a fresh press, even while the timer has expired.
 func _step_stern_boost(dt: float, pressed: bool, supported: bool, dive := false) -> void:
 	stern_supported = supported
 	stern_boost_cooldown = maxf(0.0, stern_boost_cooldown - dt)
-	var can_rearm := stern_boost_time <= 0.0 and stern_boost_cooldown <= 0.0 and supported
-	_stern_contact_time = minf(BOOST_REWET, _stern_contact_time + dt) if can_rearm else 0.0
-	if _stern_contact_time >= BOOST_REWET or (sandbox_recharge and stern_boost_time <= 0.0):
-		stern_boost_ready = true
+	stern_boost_ready = stern_boost_time <= 0.0 and (stern_boost_cooldown <= 0.0 or sandbox_recharge)
 
 	var edge := pressed and not _stern_boost_held
 	_stern_boost_held = pressed
@@ -154,7 +155,6 @@ func _step_stern_boost(dt: float, pressed: bool, supported: bool, dive := false)
 		_stern_burn_elapsed = 0.0
 		stern_boost_diving = sandbox_dive and dive
 		stern_boost_cooldown = BOOST_COOLDOWN
-		_stern_contact_time = 0.0
 		stern_boost_ready = false
 
 	if stern_boost_time > 0.0:
@@ -165,7 +165,8 @@ func _step_stern_boost(dt: float, pressed: bool, supported: bool, dive := false)
 		var axis := Vector2.from_angle(rotation + cant)
 		var taper := 1.0 - smoothstep(280.0, 420.0, linear_velocity.dot(axis))
 		var mount := Vector2(-48.0 * beam, (-25.5 if stern_boost_diving else 23.0) * beam).rotated(rotation)
-		apply_force(axis * (mass * BOOST_ACCEL * time_fraction * taper), mount)
+		var thrust_accel := LAB_BOOST_ACCEL if sandbox_duration or stern_boost_diving else BOOST_ACCEL
+		apply_force(axis * (mass * thrust_accel * time_fraction * taper), mount)
 		stern_boost_time = maxf(0.0, stern_boost_time - dt)
 		_stern_burn_elapsed += dt * time_fraction
 		if sandbox_duration and pressed and stern_boost_time < dt and _stern_burn_elapsed < 1.80:

@@ -174,7 +174,7 @@ func _field_guide() -> void:
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
 	_text(70,122,"BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
-	_text(70,159,"W/S POWER. A/D PITCH. SHIFT BRACES. F JET BOOST. RECHARGES AFLOAT.")
+	_text(70,159,"W/S POWER. A/D PITCH. SHIFT BRACES. F JET BOOST; TAP AGAIN AFTER RECHARGE.")
 	_text(70,173,"P PAUSES. R RETRIES. ESC DOCKS. C CAMERA. V FX. M SOUND.",ICE)
 	_text(70,196,"HAZARDS / READ THE WATER",LEMON)
 	_text(70,210,"THE BRIEF MAPS THREAT MARKERS. THE WARNING PRECEDES THE HIT.")
@@ -256,7 +256,12 @@ func _draw() -> void:
 	_text(10,331,"W/S POWER  A/D BOW  SHIFT BRACE  F JET  X FIRE  C CAM  P PAUSE  R RETRY  ESC DOCK",ICE)
 	var jet_firing: bool = b.stern_boost_time > 0.0
 	var jet_ready: bool = b.stern_boost_ready
-	_text(536,331,"DIVE BURN" if b.stern_boost_diving else ("G+F DIVE" if b.sandbox_dive and jet_ready else ("JET BURNING" if jet_firing else ("JET READY" if jet_ready else "JET SPENT"))),LEMON if jet_firing else (CYAN if jet_ready else ICE))
+	var jet_text := "JET %.1fS" % (ceilf(b.stern_boost_cooldown * 10.0) / 10.0)
+	if jet_firing:
+		jet_text = "DIVE BURN" if b.stern_boost_diving else "JET BURNING"
+	elif jet_ready:
+		jet_text = "G+F DIVE" if b.sandbox_dive else "JET READY"
+	_text(536,331,jet_text,LEMON if jet_firing else (CYAN if jet_ready else ICE))
 	_text(10,346,("BRACED" if r.braced else "LOOSE"),LEMON if r.braced else PAPER)
 	_text(80,346,("CAREFUL" if ui.careful_cruise else ("CRUISE" if ui.assist else "MOTOR")),CYAN)
 	_bar(125,347,68,5,NAVY)
