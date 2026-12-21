@@ -456,13 +456,14 @@ func _physics_process(delta: float) -> void:
 	var boost_allowed := not menu and pilot == ""
 	var raw_boost := Input.is_key_pressed(KEY_SHIFT)
 	var boost := boost_allowed and raw_boost
+	var old_hits := salvage.hit_count
 	var threw := boost_allowed and _take_throw_input()
+	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
 	run.step(gas,steer,brace,threw,boost,boost and Input.is_key_pressed(KEY_G))
 	if not boost_allowed:
 		run.hull.sync_stern_boost_input(raw_boost)
 	if not menu and run.launched:
-		var old_hits := salvage.hit_count
-		salvage.step(run.hazards)
+		salvage.step(run.hazards, false)
 		if threw: sound.cue("pulse",0.32)
 		if salvage.hit_count != old_hits: sound.cue("break",0.68)
 	if not menu:

@@ -69,7 +69,32 @@ func _spawn(hull: RigidBody2D, direction: Vector2) -> bool:
 	_cooldown=COOL_TICKS
 	return true
 
-func step(hazards: Node) -> void:
+func _retire(i: int) -> void:
+	var item := _active[i]
+	item.set_deferred("collision_layer",0)
+	item.set_deferred("collision_mask",0)
+	item.queue_free()
+	_active.remove_at(i)
+
+# Read only contacts already delivered by the last native frame. Do not tick
+# the salvage clock or treat the just-created click body as an observed hit.
+func harvest_contacts(hazards: Node, skip_new := false) -> void:
+	for i in range(_active.size()-1,-1,-1):
+		var item:=_active[i]
+		if skip_new and item.age==0: continue
+		for other: Node2D in item.get_colliding_bodies():
+			if not other is RigidBody2D or (other.collision_layer & ENEMY_LAYER)==0:
+				continue
+			contact_count+=1
+			var target_velocity: Vector2=_target_velocity.get(other.get_rid(),other.linear_velocity)
+			if (item.last_velocity-target_velocity).length()>=HIT_SPEED:
+				if is_instance_valid(hazards) and hazards.disable_by_salvage(other):
+					hit_count+=1
+			_retire(i)
+			break
+
+func step(hazards: Node, harvest := true) -> void:
+	if harvest: harvest_contacts(hazards)
 	_cooldown=maxi(0,_cooldown-1)
 	var next_velocities := {}
 	if is_instance_valid(hazards) and hazards.has_method("targets"):
@@ -79,23 +104,8 @@ func step(hazards: Node) -> void:
 	for i in range(_active.size()-1,-1,-1):
 		var item:=_active[i]
 		item.age+=1
-		var contacts:=item.get_colliding_bodies()
-		var spent:=false
-		for other: Node2D in contacts:
-			if not other is RigidBody2D or (other.collision_layer & ENEMY_LAYER)==0:
-				continue
-			contact_count+=1
-			var target_velocity: Vector2=_target_velocity.get(other.get_rid(),other.linear_velocity)
-			if (item.last_velocity-target_velocity).length()>=HIT_SPEED:
-				if is_instance_valid(hazards) and hazards.disable_by_salvage(other):
-					hit_count+=1
-			spent=true
-			break
-		if spent or item.age>=LIFETIME:
-			item.set_deferred("collision_layer",0)
-			item.set_deferred("collision_mask",0)
-			item.queue_free()
-			_active.remove_at(i)
+		if item.age>=LIFETIME:
+			_retire(i)
 		else:
 			item.last_velocity=item.linear_velocity
 	_target_velocity=next_velocities
