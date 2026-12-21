@@ -21,7 +21,7 @@ The dock retains Enter to drive, F/G demonstrations, the existing buttons and pr
 
 ## Contact contract
 
-A click releases a real bounded Rapier rigid body. Gravity, travel time and boat momentum affect where it goes. The boat and its own passengers are excluded from this object's collision masks. Only an observed live-enemy body contact at sufficient relative speed can disable that enemy; the old pulse path, target-assist and ray substitute are not part of player attack. A miss never disables anything. Visible chunks are capped and expire; not a new physical or visible water solver. Preserve a clean no-throw passage and physical bow swats. Report an actual native hit/miss separately from a scripted route or a human playthrough.
+A click releases a real bounded Rapier rigid body. Gravity, travel time and boat momentum affect where it goes. The boat and its own passengers are excluded from this object's collision masks. Only an observed live-enemy body contact at sufficient relative speed can disable that enemy; the old pulse path, target-assist and ray substitute are not part of player attack. A miss never disables anything. A contact already reported by Rapier is resolved before the rival acts on that tick, so a struck carrier cannot start another tractor pull after it is disabled. This does not undo effects of a previously accepted tick. Visible chunks are capped and expire; not a new physical or visible water solver. Preserve a clean no-throw passage and physical bow swats. Report an actual native hit/miss separately from a scripted route or a human playthrough.
 
 ## Using the jet twice
 

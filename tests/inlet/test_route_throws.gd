@@ -37,8 +37,9 @@ func run() -> void:
 					elif mode!="no_throw":
 						fired=o.throw_towards(b,aim)
 			var trim := clampf((-.10-b.rotation)*2.-b.angular_velocity*.40,-1.,1.)
+			o.harvest_contacts(h, true)
 			s.step(minf(.60,h.care_throttle(b.position.x)),trim,true)
-			o.step(h)
+			o.step(h, false)
 			if o.hit_count > 0 and hit_tick < 0: hit_tick=s.tick
 		var expected := mode in ["forward","aimed"]
 		if (shot_tick<0 or fired!=(mode!="no_throw") or o.throw_count!=int(mode!="no_throw")
