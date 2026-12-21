@@ -69,3 +69,9 @@ See [credits and dependency provenance](NOTICES.md). No open-source license has 
 **F5 Heroic** starts [Heroic Endangerment](docs/heroic-endangerment.md). Execute an airborne jet-assisted bow swat, land braced and take both crew all the way home for double stunt points. Unlike F4, this runs the full Fowl Play course. Session score only; no campaign records.
 
 In unranked **F6 Deep Survey**, press **F7** for optional Tap Helm. Tap W/A/S/D, arrows, Ctrl or Space to hold that input, and tap the same key again to release it. F8 starts one bounded dive only when the jet is ready; an early tap is never queued. Pause, focus loss, Retry, or switching the mode off clears held controls. Ordinary courses keep the standard inputs.
+
+### Controller preview
+
+Standard mapped gamepad: D-pad left/right selects a course at the dock, X selects the boat, and A departs. Right/left triggers drive forward/reverse, left stick trims, LB braces, RB ignites the jet, X throws, and Start pauses/resumes. At results, A retries and B returns to the dock. Keyboard remains available. The latest input type selects button hints for this session. Losing the active controller clears held pad input and pauses an ordinary live run. Release and press RB again after Retry or Resume.
+
+Scripted verification uses Godot joypad events and the controller connection signal; a physical-controller and small-window playthrough remain separate release checks.

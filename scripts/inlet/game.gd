@@ -119,7 +119,13 @@ var _active_anchor := -1
 var _ticks := 0
 var _micros := 0
 
+var pad_device := -1
+var pad_prompt := false
+var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
+var _pad_buttons := {}
+
 func _ready() -> void:
+	Input.joy_connection_changed.connect(_pad_connection)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sound)
 	var win := get_window()
@@ -377,7 +383,7 @@ func palm_bell_hint() -> String:
 	if b.position.x < PALM_READ_FROM or b.position.x > PALM_READ_TO: return ""
 	if b.stern_boost_time > 0.0 or (b.stern_boost_count > 0 and b.air_time > 0.06):
 		return "SETTLE BOW / KEEP BRACE"
-	if absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not Input.is_key_pressed(KEY_SHIFT):
+	if absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not _raw_boost():
 		return "RISING FACE / JET OPTIONAL"
 	return "AMBER BELL / BRACE THROUGH"
 
@@ -387,7 +393,7 @@ func _draw_palm_bell() -> void:
 	var water := Vector2(PALM_BELL_X,run.sea.height(PALM_BELL_X))
 	var top := water-Vector2(0,21)
 	var metal := Color("1f3037")
-	var available := absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not Input.is_key_pressed(KEY_SHIFT)
+	var available := absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not _raw_boost()
 	var amber := Color("ffe099") if available else Color("b38753")
 	# A navigational post overlay only. Has no body, timer or progression gate.
 	draw_line(water+Vector2(0,3),top,metal,3.0)
@@ -524,7 +530,7 @@ func _build(dock: bool) -> void:
 		cargo_job = CargoJob.new()
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea)
-	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
+	run.hull.sync_stern_boost_input(_raw_boost())
 	_reference_splits = [] if dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
@@ -632,7 +638,61 @@ func _end() -> void:
 	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE","CARGO DELIVERED","INTERCEPT COMPLETE"] else "loss")
 	_finish_wait = 1.0
 
+func _raw_boost() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT) or bool(_pad_buttons.get(JOY_BUTTON_RIGHT_SHOULDER,false))
+
+func _pad_connection(device: int, connected: bool) -> void:
+	if connected or device != pad_device: return
+	pad_device = -1
+	pad_prompt = false
+	_pad_motion = Vector3.ZERO
+	_pad_buttons.clear()
+	if is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
+	if is_instance_valid(hud): hud.queue_redraw()
+
+func _pad_axis(value: float) -> float:
+	return signf(value)*maxf(absf(value)-.18,0.)/.82
+
+func _pad_event(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: return
+	if pad_device>=0 and event.device!=pad_device: return
+	if event is InputEventJoypadMotion and absf(event.axis_value)<.18 and pad_device<0: return
+	if event is InputEventJoypadButton and not event.pressed and pad_device<0: return
+	pad_device = event.device
+	pad_prompt = true
+	if event is InputEventJoypadMotion:
+		var value := _pad_axis(event.axis_value)
+		match event.axis:
+			JOY_AXIS_LEFT_X: _pad_motion.x = value
+			JOY_AXIS_TRIGGER_RIGHT: _pad_motion.y = maxf(value,0.)
+			JOY_AXIS_TRIGGER_LEFT: _pad_motion.z = maxf(value,0.)
+		if not menu and not frozen and run.done=="" and absf(value)>.01: _take_helm()
+	elif event is InputEventJoypadButton:
+		var prior := bool(_pad_buttons.get(event.button_index,false))
+		_pad_buttons[event.button_index]=event.pressed
+		if not event.pressed or prior: return
+		if menu:
+			match event.button_index:
+				JOY_BUTTON_A: _key(KEY_ENTER)
+				JOY_BUTTON_X: _key(KEY_TAB)
+				JOY_BUTTON_DPAD_LEFT: _key(KEY_LEFT)
+				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
+				JOY_BUTTON_Y: _key(KEY_I)
+		elif run.done!="":
+			if event.button_index==JOY_BUTTON_A: _key(KEY_ENTER)
+			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
+		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
+		elif not frozen:
+			if event.button_index==JOY_BUTTON_X: _key(KEY_X)
+			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]: _take_helm()
+	hud.queue_redraw()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_pad_event(event)
+		return
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+		pad_prompt = false
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var choice: int = hud.click(event.position)
 		if choice: _key(choice)
@@ -649,7 +709,7 @@ func _pause(enable: bool) -> void:
 			_want_cargo = false
 			_survey_clear_latches()
 		else:
-			run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
+			run.hull.sync_stern_boost_input(_raw_boost())
 		var now := Time.get_ticks_usec()
 		if enable and _active_anchor >= 0:
 			_sample_active_time(now)
@@ -773,7 +833,7 @@ func _key(key: int) -> void:
 		careful_cruise = false
 	elif deep_survey_run and survey_tap_helm and key==KEY_F8:
 		# A bounded hold, matching the taught dive. Early presses do not queue.
-		_survey_dive_ticks = SURVEY_TAP_BURN_TICKS if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not Input.is_key_pressed(KEY_SHIFT) else 0
+		_survey_dive_ticks = SURVEY_TAP_BURN_TICKS if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not _raw_boost() else 0
 	elif cargo_run and key==KEY_E:
 		_want_cargo = true
 	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
@@ -836,6 +896,10 @@ func _physics_process(delta: float) -> void:
 		brace = _helm_key(KEY_SPACE)
 		gas = float(_helm_key(KEY_W) or _helm_key(KEY_UP))-float(_helm_key(KEY_S) or _helm_key(KEY_DOWN))
 		steer = float(_helm_key(KEY_D) or _helm_key(KEY_RIGHT))-float(_helm_key(KEY_A) or _helm_key(KEY_LEFT))
+		if not ((deep_survey_run or sluice_run) and survey_tap_helm):
+			if is_zero_approx(gas): gas = _pad_motion.y-_pad_motion.z
+			if is_zero_approx(steer): steer = _pad_motion.x
+			brace = brace or bool(_pad_buttons.get(JOY_BUTTON_LEFT_SHOULDER,false))
 		if assist: gas = 0.72
 		if careful_cruise: gas = 0.36
 		if pilot == "full": gas = 1.0
@@ -851,7 +915,7 @@ func _physics_process(delta: float) -> void:
 	var old_gate := run.split
 	var rising := run.hull.air_time
 	var boost_allowed := not menu and pilot == ""
-	var raw_boost := Input.is_key_pressed(KEY_SHIFT)
+	var raw_boost := _raw_boost()
 	var survey_dive := _survey_dive_ticks>0 and (deep_survey_run or sluice_run) and survey_tap_helm and not raw_boost
 	_survey_dive_ticks = maxi(0,_survey_dive_ticks-1) if survey_dive else 0
 	var boost := boost_allowed and (raw_boost or survey_dive)

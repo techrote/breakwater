@@ -45,6 +45,10 @@ func click(p: Vector2) -> int:
 	return 0
 
 func _button(x: int,y: int,width: int,label: String,key: int,tint: Color,lit:=false) -> void:
+	if ui.pad_prompt:
+		if key==KEY_ENTER: label = label.replace("ENTER","A")
+		elif key==KEY_TAB: label = label.replace("TAB","X" if ui.menu else "B")
+		elif key==KEY_P: label = label.replace("P  ","START ")
 	var area := Rect2(x,y,width,19)
 	targets[area] = key
 	var over := area.has_point(get_local_mouse_position())
