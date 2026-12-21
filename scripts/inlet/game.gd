@@ -10,6 +10,11 @@ const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
 const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
 const HeroicLedger := preload("res://scripts/heroic_ledger.gd")
 const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
+const SURVEY_LATCH_KEYS := [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_CTRL,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]
+var survey_tap_helm := false
+var _survey_held: Dictionary = {}
+const SURVEY_TAP_BURN_TICKS := 24
+var _survey_dive_ticks := 0
 const SURVEY_MARKS := [232.0,256.0]
 const SURVEY_EXIT_LIMIT := 485.0
 const DEEP_MARKS := [532.0,552.0]
@@ -306,14 +311,21 @@ func dive_survey_status_text() -> String:
 	if deep_survey_run and not dive_survey.completed:
 		if dive_survey_leg==1 and run.hull.stern_boost_count<2:
 			if not run.hull.stern_boost_ready: return "2/2 / BRACE, WAIT FOR JET"
-			if absf(run.hull.position.x-DEEP_DIVE_BUOY)<=12.0: return "2/2 / DIVE NOW"
-			return "2/2 / DIVE AT DIAMOND"
+			if run.hull.position.x >= DEEP_DIVE_BUOY-12.0 and run.hull.position.x <= DEEP_DIVE_BUOY+16.0: return "2/2 / DIVE NOW"
+			return "2/2 / BEACON BEHIND" if run.hull.position.x>DEEP_DIVE_BUOY+16.0 else "2/2 / DIVE AT DIAMOND"
 		return ("1/2 / " if dive_survey_leg==0 else "2/2 / ")+dive_survey.phase_text()
 	return dive_survey.phase_text()
 
 func dive_survey_result_text() -> String:
 	if not dive_survey_run or run.done.is_empty(): return ""
 	return run.done
+
+func deep_survey_miss_hint() -> String:
+	if not deep_survey_run or run.done!="SURVEY MISSED" or dive_survey==null: return ""
+	var leg := dive_survey_leg+1
+	if run.hull.stern_boost_count<leg: return "DIVE %d / JET NEVER FIRED"%leg
+	if dive_survey.mark_count<2: return "DIVE %d / %d OF 2 MARKS"%[leg,dive_survey.mark_count]
+	return "DIVE %d / NO UPRIGHT RECOVERY"%leg
 
 func _step_dive_survey() -> void:
 	if dive_survey == null or not run.launched: return
@@ -427,7 +439,16 @@ func _draw_intercept_gate(x: float, tint: Color, shape: int) -> void:
 		3:
 			draw_rect(Rect2(top+Vector2(-5,-5),Vector2(10,10)),tint)
 
+func _survey_clear_latches() -> void:
+	_survey_held.clear()
+	_survey_dive_ticks = 0
+
+func _helm_key(key: int) -> bool:
+	return bool(_survey_held.get(key,false)) if deep_survey_run and survey_tap_helm else Input.is_key_pressed(key)
+
 func _build(dock: bool) -> void:
+	_survey_clear_latches()
+	if dock: survey_tap_helm = false
 	if dock:
 		_leave_intercept()
 		_leave_dive_survey()
@@ -603,6 +624,7 @@ func _pause(enable: bool) -> void:
 		if enable:
 			_throw_input = 0
 			_want_cargo = false
+			_survey_clear_latches()
 		else:
 			run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
 		var now := Time.get_ticks_usec()
@@ -713,6 +735,17 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
+	elif deep_survey_run and key==KEY_F7:
+		survey_tap_helm = not survey_tap_helm
+		_survey_clear_latches()
+		hud.queue_redraw()
+	elif deep_survey_run and survey_tap_helm and key in SURVEY_LATCH_KEYS:
+		_survey_held[key] = not _survey_held.get(key,false)
+		assist = false
+		careful_cruise = false
+	elif deep_survey_run and survey_tap_helm and key==KEY_F8:
+		# A bounded hold, matching the taught dive. Early presses do not queue.
+		_survey_dive_ticks = SURVEY_TAP_BURN_TICKS if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not Input.is_key_pressed(KEY_SHIFT) else 0
 	elif cargo_run and key==KEY_E:
 		_want_cargo = true
 	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
@@ -772,9 +805,9 @@ func _physics_process(delta: float) -> void:
 	var steer := 0.0
 	var brace := false
 	if not menu:
-		brace = Input.is_key_pressed(KEY_SPACE)
-		gas = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-		steer = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+		brace = _helm_key(KEY_SPACE)
+		gas = float(_helm_key(KEY_W) or _helm_key(KEY_UP))-float(_helm_key(KEY_S) or _helm_key(KEY_DOWN))
+		steer = float(_helm_key(KEY_D) or _helm_key(KEY_RIGHT))-float(_helm_key(KEY_A) or _helm_key(KEY_LEFT))
 		if assist: gas = 0.72
 		if careful_cruise: gas = 0.36
 		if pilot == "full": gas = 1.0
@@ -782,7 +815,7 @@ func _physics_process(delta: float) -> void:
 			gas = run.hazards.care_throttle(run.hull.position.x) if run.hazards != null else 0.70
 			steer = clampf((-0.1-run.hull.rotation)*2.0-run.hull.angular_velocity*0.4,-1.0,1.0)
 			brace = true
-	precision_throttle = not menu and pilot == "" and Input.is_key_pressed(KEY_CTRL)
+	precision_throttle = not menu and pilot == "" and _helm_key(KEY_CTRL)
 	if precision_throttle:
 		gas *= 0.48
 	var t := Time.get_ticks_usec()
@@ -791,11 +824,13 @@ func _physics_process(delta: float) -> void:
 	var rising := run.hull.air_time
 	var boost_allowed := not menu and pilot == ""
 	var raw_boost := Input.is_key_pressed(KEY_SHIFT)
-	var boost := boost_allowed and raw_boost
+	var survey_dive := _survey_dive_ticks>0 and deep_survey_run and survey_tap_helm and not raw_boost
+	_survey_dive_ticks = maxi(0,_survey_dive_ticks-1) if survey_dive else 0
+	var boost := boost_allowed and (raw_boost or survey_dive)
 	var old_hits := salvage.hit_count
 	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
-	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and Input.is_key_pressed(KEY_G))
+	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or Input.is_key_pressed(KEY_G)))
 	if not menu and dive_survey_run: _step_dive_survey()
 	if not menu and heroic_run: _step_heroic()
 	elif not menu and intercept_run: _step_intercept()

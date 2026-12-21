@@ -67,3 +67,5 @@ See [credits and dependency provenance](NOTICES.md). No open-source license has 
 **F3 Cargo** starts [Cargo Recovery](docs/cargo-recovery.md) on Still Reach. Bring the floating crate to the twin posts, slow it down, and press **E** to secure or unload. Unranked; campaign records are untouched.
 
 **F5 Heroic** starts [Heroic Endangerment](docs/heroic-endangerment.md). Execute an airborne jet-assisted bow swat, land braced and take both crew all the way home for double stunt points. Unlike F4, this runs the full Fowl Play course. Session score only; no campaign records.
+
+In unranked **F6 Deep Survey**, press **F7** for optional Tap Helm. Tap W/A/S/D, arrows, Ctrl or Space to hold that input, and tap the same key again to release it. F8 starts one bounded dive only when the jet is ready; an early tap is never queued. Pause, focus loss, Retry, or switching the mode off clears held controls. Ordinary courses keep the standard inputs.

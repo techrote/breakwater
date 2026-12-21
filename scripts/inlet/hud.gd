@@ -320,6 +320,12 @@ func _draw() -> void:
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
 	_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+	if ui.deep_survey_run and not show_results:
+		_ribbon(412,35,216,16,INK)
+		_text(423,39,"TAP ON / F7 OFF / F8 DIVE" if ui.survey_tap_helm else "F7 ENABLE TAP HELM",CYAN)
+		if ui.survey_tap_helm:
+			_bar(0,326,531,16,INK)
+			_text(10,331,"TAP CTRL+W+D TO DIAMOND / TAP AGAIN TO RELEASE / SPACE BRACE / F8 DIVE" if ui.dive_survey_leg==0 else "SPACE BRACE / F8 DIVE AT THE DIAMOND",ICE)
 	var jet_text := jet_status_text()
 	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
 	_text(536,331,jet_text,jet_tint)
@@ -335,7 +341,7 @@ func _draw() -> void:
 	if not r.launched and not ui.frozen:
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
-		if ui.dive_survey_run: tip = "CTRL+W+D  /  AIM FOR THE DIAMOND" if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
+		if ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
 		if ui.cargo_run: tip = "CTRL+W TO THE CRATE / E TO SECURE"
 		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
@@ -423,7 +429,10 @@ func _card() -> void:
 		_text(x+10,y+9,"STILL REACH / DIVE SURVEY",ICE)
 		_text(x+10,y+22,"DIVE SURVEY",PAPER,2)
 		_text(x+10,y+43,_short_title(ui.dive_survey_result_text(),46),LEMON)
-		_text(x+10,y+58,"HELD %d/2  TIME %sS"%[n,_time(r.tick)],ICE)
+		var survey_hint: String = ui.deep_survey_miss_hint()
+		var survey_line := "HELD %d/2  TIME %sS"%[n,_time(r.tick)]
+		if not survey_hint.is_empty(): survey_line = "%s / HELD %d/2"%[survey_hint,n]
+		_text(x+10,y+58,survey_line,ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
