@@ -106,6 +106,20 @@ func run() -> void:
 	game._key(KEY_R)
 	check(game.salvage!=old_manager and game.salvage.hit_count==0 and game.salvage.throw_count==0
 		and game.run.hazards.wrecks.is_empty(),"retry kept a throwable or hit/encounter state from prior run")
+	game._key(KEY_ENTER)
+	var x := InputEventKey.new()
+	x.keycode = KEY_X
+	x.pressed = true
+	game._unhandled_input(x)
+	for i in 4: await physics_frame
+	var forward := game.salvage.get_child(0) as RigidBody2D if game.salvage.get_child_count()>0 else null
+	check(game.salvage.throw_count==1 and forward!=null and forward.linear_velocity.x>0.0,
+		"fresh X should dispatch exactly one forward native chunk")
+	for i in 12: await physics_frame
+	x.echo = true
+	game._unhandled_input(x)
+	for i in 4: await physics_frame
+	check(game.salvage.throw_count==1,"X repeat must not release a second chunk after cooldown")
 	game.queue_free()
 	await process_frame
 	print("NATIVE THROW CHECKS ",checks," FAILURES ",failures," HIT ",hit," MISS ",miss)
