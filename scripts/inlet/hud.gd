@@ -176,20 +176,34 @@ func _field_guide() -> void:
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
 	_text(70,159,"W/S POWER. A/D TRIM. SHIFT BOOST. SPACE BRACE. CTRL PRECISION.")
 	_text(70,173,"F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
-	_text(70,185,"P PAUSE. R RETRY. ESC DOCK. M MUTE.",ICE)
+	_text(70,185,"JET RECHARGES. RELEASE SHIFT, THEN PRESS AGAIN WHEN READY.",ICE)
 	_text(70,196,"HAZARDS / READ THE WATER",LEMON)
 	_text(70,210,"THE BRIEF MAPS THREAT MARKERS. THE WARNING PRECEDES THE HIT.")
 	_text(70,224,"EASE OFF OR BRACE. WAIT FOR CLEAR WATER OR THROW SALVAGE.",ICE)
 	_text(70,236,"X THROWS FORWARD. CLICK AIMS AND THROWS. NO AUTO-AIM.",ICE)
 	_text(70,247,"SCORING / THREE MEDALS",LEMON)
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
-	_text(70,275,"ROUTE PIPS SHOW YOUR BEST. DEMOS NEVER COUNT, EVEN AFTER TAKEOVER.",ICE)
+	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / M MUTE. DEMOS NEVER COUNT.",ICE)
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
 	_button(70,300,174,"I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
 
 
 func _time(tick: int) -> String:
 	return "%02d.%02d"%[tick/60,tick%60*100/60]
+
+# The ignition edge is separate from the charge. A charged jet is not
+# actionable until a previously held Shift has been released.
+func jet_status_text() -> String:
+	var boat = ui.run.hull
+	if boat.stern_boost_time > 0.0:
+		return "DIVE BURN" if boat.stern_boost_diving else "JET BURNING"
+	if not boat.stern_boost_ready:
+		return "JET %.1fS" % (ceilf(boat.stern_boost_cooldown * 10.0) / 10.0) if boat.stern_boost_cooldown > 0.0 else "JET CHARGING"
+	if Input.is_key_pressed(KEY_SHIFT):
+		return "RELEASE SHIFT"
+	if boat.sandbox_dive:
+		return "G+SHIFT DIVE"
+	return "LAB JET READY" if boat.sandbox_recharge else "JET READY"
 
 func _draw() -> void:
 	if not is_instance_valid(ui) or not is_instance_valid(ui.run):return
@@ -249,14 +263,9 @@ func _draw() -> void:
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
 	_text(10,331,"W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
-	var jet_firing: bool = b.stern_boost_time > 0.0
-	var jet_ready: bool = b.stern_boost_ready
-	var jet_text := "JET %.1fS" % (ceilf(b.stern_boost_cooldown * 10.0) / 10.0) if b.stern_boost_cooldown > 0.0 else "JET CHARGING"
-	if jet_firing:
-		jet_text = "DIVE BURN" if b.stern_boost_diving else "JET BURNING"
-	elif jet_ready:
-		jet_text = "G+SHIFT DIVE" if b.sandbox_dive else "JET READY"
-	_text(536,331,jet_text,LEMON if jet_firing else (CYAN if jet_ready else ICE))
+	var jet_text := jet_status_text()
+	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
+	_text(536,331,jet_text,jet_tint)
 	_text(10,346,("BRACED" if r.braced else "LOOSE"),LEMON if r.braced else PAPER)
 	_text(80,346,("PREC" if ui.precision_throttle else ("CAREFUL" if ui.careful_cruise else ("CRUISE" if ui.assist else "MOTOR"))),CYAN)
 	_bar(125,347,68,5,NAVY)

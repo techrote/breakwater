@@ -28,10 +28,12 @@ func _run() -> void:
 	game._key(KEY_ENTER)
 	await physics_frame
 	expect(not game.menu and game.pilot == "" and not game.sandbox_run,"official manual stock start")
+	expect(game.hud.jet_status_text() == "JET READY", "clean start should advertise a charged jet")
 	raw_key(KEY_F,true)
 	for i in 4: await physics_frame
 	expect(game.run.hull.stern_boost_count == 0 and game.assist, "old F ignited boost or failed to toggle cruise")
 	raw_key(KEY_F,false)
+	expect(game.hud.jet_status_text() == "JET READY", "clean start should advertise a charged jet")
 	raw_key(KEY_F,true)
 	raw_key(KEY_F,false)
 	await physics_frame
@@ -76,6 +78,19 @@ func _run() -> void:
 	for i in 4: await physics_frame
 	expect(retry_hull.stern_boost_count == 1 and retry_hull.stern_boost_time > 0.0,
 		"fresh raw Shift press did not fire after Retry")
+	expect(game.hud.jet_status_text() == "JET BURNING", "HUD did not identify the active stock burn")
+	for i in 18: await physics_frame
+	expect(game.hud.jet_status_text().begins_with("JET 0."), "HUD did not show the actual recharge countdown")
+	for i in 60: await physics_frame
+	expect(game.hud.jet_status_text() == "RELEASE SHIFT" and retry_hull.stern_boost_count == 1,
+		"held Shift after recharge must advertise release rather than repeat")
+	raw_key(KEY_SHIFT,false)
+	await physics_frame
+	expect(game.hud.jet_status_text() == "JET READY", "releasing Shift must show ready immediately")
+	raw_key(KEY_SHIFT,true)
+	for i in 4: await physics_frame
+	expect(game.hud.jet_status_text() == "JET BURNING" and retry_hull.stern_boost_count == 2,
+		"fresh Shift must ignite again once the HUD advertises ready")
 	raw_key(KEY_SHIFT,false)
 	game.queue_free()
 	await process_frame
