@@ -12,6 +12,9 @@ const HeroicLedger := preload("res://scripts/heroic_ledger.gd")
 const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
 const SURVEY_MARKS := [232.0,256.0]
 const SURVEY_EXIT_LIMIT := 485.0
+const DEEP_MARKS := [532.0,552.0]
+const DEEP_EXIT_LIMIT := 770.0
+const DEEP_DIVE_BUOY := 445.0
 const SURVEY_DIVE_BUOY := 155.0
 const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
@@ -66,6 +69,8 @@ var cargo_job: CargoJob
 var _want_cargo := false
 var _cargo_return := Vector2i.ZERO
 var dive_survey_run := false
+var deep_survey_run := false
+var dive_survey_leg := 0
 var dive_survey: UnderkeelSurvey
 var _survey_return_route := 0
 var _survey_return_boat := 0
@@ -265,7 +270,7 @@ func _leave_cargo() -> void:
 	boat = _cargo_return.y
 	cargo_run = false
 
-func _begin_dive_survey() -> void:
+func _begin_dive_survey(deep := false) -> void:
 	_survey_return_route = route
 	_survey_return_boat = boat
 	route = 5
@@ -273,6 +278,7 @@ func _begin_dive_survey() -> void:
 	pilot = ""
 	practice_run = false
 	dive_survey_run = true
+	deep_survey_run = deep
 	_build(false)
 
 func _leave_dive_survey() -> void:
@@ -280,20 +286,27 @@ func _leave_dive_survey() -> void:
 	route = _survey_return_route
 	boat = _survey_return_boat
 	dive_survey_run = false
+	deep_survey_run = false
+	dive_survey_leg = 0
 	dive_survey = null
 	queue_redraw()
 
 func dive_survey_marks() -> PackedFloat32Array:
-	return PackedFloat32Array(SURVEY_MARKS)
+	return PackedFloat32Array(DEEP_MARKS if dive_survey_leg==1 else SURVEY_MARKS)
 
 func dive_survey_progress() -> float:
 	if dive_survey == null: return 0.0
 	if dive_survey.completed: return 1.0
 	var recovering: float = minf(dive_survey.recovery_ticks/15.0,dive_survey.recovery_distance/20.0)
-	return (dive_survey.mark_count+clampf(recovering,0.0,1.0))/3.0
+	var leg_progress: float = (dive_survey.mark_count+clampf(recovering,0.0,1.0))/3.0
+	return (float(dive_survey_leg)+leg_progress)/2.0 if deep_survey_run else leg_progress
 
 func dive_survey_status_text() -> String:
 	if dive_survey == null: return ""
+	if deep_survey_run and not dive_survey.completed:
+		if dive_survey_leg==1 and run.hull.stern_boost_count<2:
+			return "2/2 / DIVE AT AMBER" if run.hull.stern_boost_ready else "2/2 / BRACE, WAIT FOR JET"
+		return ("1/2 / " if dive_survey_leg==0 else "2/2 / ")+dive_survey.phase_text()
 	return dive_survey.phase_text()
 
 func dive_survey_result_text() -> String:
@@ -311,8 +324,12 @@ func _step_dive_survey() -> void:
 	if dive_survey.mark_count > before:
 		sound.cue("gate",0.75)
 	if dive_survey.completed:
+		if deep_survey_run and dive_survey_leg==0:
+			dive_survey_leg = 1
+			dive_survey.setup(DEEP_MARKS[0],DEEP_MARKS[1])
+			return
 		run.done = "SURVEY COMPLETE"
-	elif run.hull.position.x > SURVEY_EXIT_LIMIT:
+	elif run.hull.position.x > (DEEP_EXIT_LIMIT if dive_survey_leg==1 else SURVEY_EXIT_LIMIT):
 		run.done = "SURVEY MISSED"
 	if not run.done.is_empty():
 		run.stars = 0
@@ -361,14 +378,15 @@ func _draw() -> void:
 		_draw_intercept_gate(InterceptJob.RELEASE_X,Color("8ad1ff"),2)
 		if not heroic_run: _draw_intercept_gate(InterceptJob.LIMIT_X,Color("7ce6c5"),3)
 	if not dive_survey_run or dive_survey==null or not is_instance_valid(run): return
-	var lead: float = SURVEY_DIVE_BUOY
+	var lead: float = DEEP_DIVE_BUOY if dive_survey_leg==1 else SURVEY_DIVE_BUOY
 	var lead_y: float = run.sea.height(lead)
 	var amber := Color("ffc672")
 	draw_line(Vector2(lead,lead_y-21),Vector2(lead,lead_y-2),amber,1.0)
 	draw_colored_polygon(PackedVector2Array([Vector2(lead,lead_y-21),Vector2(lead+10,lead_y-18),Vector2(lead,lead_y-14)]),amber)
 	draw_line(Vector2(lead-3,lead_y-1),Vector2(lead+3,lead_y-1),amber,2.0)
-	for i: int in range(SURVEY_MARKS.size()):
-		var x: float = SURVEY_MARKS[i]
+	var marks := dive_survey_marks()
+	for i: int in range(marks.size()):
+		var x: float = marks[i]
 		var y: float = run.sea.height(x)
 		var tint := Color("e3b97a") if dive_survey.mark_count <= i else Color("7ce6c5")
 		draw_line(Vector2(x,y-25),Vector2(x,y+9),tint,1.0)
@@ -402,6 +420,7 @@ func _build(dock: bool) -> void:
 	_heroic_boost_count = 0
 	_heroic_ignition = -1
 	_heroic_gull_rid = RID()
+	dive_survey_leg = 0
 	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
 	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
 	queue_redraw()
@@ -650,6 +669,9 @@ func _key(key: int) -> void:
 				return
 			KEY_O:
 				_begin_dive_survey()
+				return
+			KEY_F6:
+				_begin_dive_survey(true)
 				return
 			KEY_B:
 				practice_run = true
