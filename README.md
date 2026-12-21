@@ -53,3 +53,6 @@ Read the [development handoff](docs/development.md) for the physics model, known
 This is an independent arcade game extracted from the December 2026 PixelBoats experiment. Its ocean uses analytic waves with optional shader lighting; the original arcade physics are preserved. CyberSand's pixel simulation, editor and native extension are outside this project.
 
 See [credits and dependency provenance](NOTICES.md). No open-source license has been selected for original game code or art.
+
+
+**Underkeel Survey (O at the dock):** A separate, unranked two-mark dive and recovery on Still Reach. [Controls and objective](docs/underkeel-survey.md).
