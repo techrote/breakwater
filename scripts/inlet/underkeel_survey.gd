@@ -65,7 +65,7 @@ func step(hull: RigidBody2D, sea, _dt := 1.0 / 60.0) -> void:
 				mark_count = 2
 	if mark_count == 2:
 		var pitch := absf(wrapf(hull.global_rotation, -PI, PI))
-		var recovered := is_finite(full_depth) and full_depth <= -MIN_SUBMERGENCE and float(hull.get("wet")) >= RECOVERY_MIN_WET
+		var recovered := is_finite(full_depth) and full_depth <= -MIN_SUBMERGENCE and float(hull.get("wet")) >= RECOVERY_MIN_WET and bool(hull.get("stern_supported"))
 		recovered = recovered and x >= second_x and pitch <= RECOVERY_MAX_PITCH and hull.linear_velocity.x >= RECOVERY_MIN_VX
 		if recovered and _have_last and x > _last_x:
 			if recovery_ticks == 0:

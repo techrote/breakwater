@@ -227,7 +227,7 @@ func _draw() -> void:
 	_text(126,6,_time(r.tick),PAPER,2)
 	_text(191,9,"DIVE" if ui.dive_survey_run else "PAR "+str(int(r.PAR[ui.route]))+"S",LEMON)
 	_bar(239,14,215,3,NAVY)
-	_bar(239,14,int(215*r.distance),3,CYAN)
+	_bar(239,14,int(215*(ui.dive_survey_progress() if ui.dive_survey_run else r.distance)),3,CYAN)
 	for i in 5:
 		_bar(238+roundi(i*53.7),12,3,7,PAPER if r.distance*4>=i else NAVY)
 	_route_ticks(ui.route,239,13,215,1)
@@ -324,7 +324,7 @@ func _card() -> void:
 	var x := rect.position.x
 	var y := rect.position.y
 	if ui.dive_survey_run:
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if home else RED)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if r.done=="SURVEY COMPLETE" else RED)
 		_text(x+10,y+9,"STILL REACH / DIVE SURVEY",ICE)
 		_text(x+10,y+22,"DIVE SURVEY",PAPER,2)
 		_text(x+10,y+43,_short_title(ui.dive_survey_result_text(),46),LEMON)

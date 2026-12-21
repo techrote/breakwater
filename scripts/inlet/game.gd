@@ -170,6 +170,12 @@ func _leave_dive_survey() -> void:
 func dive_survey_marks() -> PackedFloat32Array:
 	return PackedFloat32Array(SURVEY_MARKS)
 
+func dive_survey_progress() -> float:
+	if dive_survey == null: return 0.0
+	if dive_survey.completed: return 1.0
+	var recovering: float = minf(dive_survey.recovery_ticks/15.0,dive_survey.recovery_distance/20.0)
+	return (dive_survey.mark_count+clampf(recovering,0.0,1.0))/3.0
+
 func dive_survey_status_text() -> String:
 	if dive_survey == null: return ""
 	return dive_survey.phase_text()
