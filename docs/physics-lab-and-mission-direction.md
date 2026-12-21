@@ -29,3 +29,9 @@ Stock baseline (DevRig, Still Reach, Rescue Runner, start pose and velocity seed
 ## Acceptance and delivery
 
 Each hourly pass should produce a tested playable improvement, not just a new fixture. Report the clean rescue, intended stunt and understandable failure that the changes enable; keep first Windows evaluator delivery independent from later experiments. Current and future checkpoints stay on the isolated preview branch until reviewed. No public deployment, merge or release by implication.
+
+### First controlled Lab result
+
+Pinned Godot 4.7 / Rapier 0.35.2, Still Reach, Rescue Runner; identical seeded +55-degree entry (center 5 px above the local surface, forward velocity 90 px/s), then scripted native controls, no ongoing transform forcing. Hold boost for the first 72 ticks and apply corrective trim from tick 20. In this matched run: stock and dive-only never fully submerged; dive plus duration fully submerged for 126 consecutive ticks (2.10 s), peaking at 96.3 px clearance above the highest hull point. Both riders were still held in all three cases. The combined run left full submersion but did not regain upright supported travel within four seconds (final pitch about 53 degrees). This proves a candidate descent, not a controllable excursion or reachable keyboard setup. Next make the exit work, then try an ordinary-input entry, a submerged gate and a matched stock/assist comparison.
+
+The focused Lab suite passed 46 native checks, including each switch separately and no PB, split or medal writes for modified attempts. A fresh clean attempt still qualifies. No real-world controls or hardware are implied by these arcade probes.
