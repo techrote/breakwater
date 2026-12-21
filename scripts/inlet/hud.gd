@@ -325,14 +325,14 @@ func _draw() -> void:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(),LEMON)
 		_ribbon(412,35,216,16,INK)
-		_text(423,39,"BALLAST "+("IN" if ui.sluice.ballast else "OUT")+" / DEPTH %d"%int(ui.sluice.clearance),CYAN)
+		_text(423,39,("SUBMERGED / TOP %d"%int(ui.sluice.clearance) if ui.sluice.clearance>=12.0 else (("WASH / RISING" if b.linear_velocity.y<-8.0 else "WATERLINE") if ui.sluice.clearance>=-10.0 else "SURFACE")),CYAN)
 	if ui.deep_survey_run and not show_results:
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,"TAP ON / F7 OFF / F8 DIVE" if ui.survey_tap_helm else "F7 ENABLE TAP HELM",CYAN)
 		if ui.survey_tap_helm:
 			_bar(0,326,531,16,INK)
 			_text(10,331,"TAP CTRL+W+D TO DIAMOND / TAP AGAIN TO RELEASE / SPACE BRACE / F8 DIVE" if ui.dive_survey_leg==0 else "SPACE BRACE / F8 DIVE AT THE DIAMOND",ICE)
-	var jet_text := jet_status_text()
+	var jet_text := "TAP HELM ON" if ui.sluice_run and ui.survey_tap_helm else ("F7 TAP HELM" if ui.sluice_run else jet_status_text())
 	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
 	_text(536,331,jet_text,jet_tint)
 	_text(10,346,("BRACED" if r.braced else "LOOSE"),LEMON if r.braced else PAPER)

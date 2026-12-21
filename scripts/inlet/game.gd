@@ -529,8 +529,8 @@ func _build(dock: bool) -> void:
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
-	run.hull.sandbox_duration = (sandbox_run and sandbox_duration) or dive_survey_run or sluice_run
-	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run or sluice_run
+	run.hull.sandbox_duration = (sandbox_run and sandbox_duration) or dive_survey_run
+	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run
 	for near: bool in [false,true]:
 		var art := BoatArt.new()
 		art.boat = run.hull
@@ -761,8 +761,6 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
-	elif sluice_run and key==KEY_B:
-		sluice.ballast=not sluice.ballast
 	elif sluice_run and key==KEY_E:
 		sluice.request()
 	elif (deep_survey_run or sluice_run) and key==KEY_F7:
@@ -773,7 +771,7 @@ func _key(key: int) -> void:
 		_survey_held[key] = not _survey_held.get(key,false)
 		assist = false
 		careful_cruise = false
-	elif (deep_survey_run or sluice_run) and survey_tap_helm and key==KEY_F8:
+	elif deep_survey_run and survey_tap_helm and key==KEY_F8:
 		# A bounded hold, matching the taught dive. Early presses do not queue.
 		_survey_dive_ticks = SURVEY_TAP_BURN_TICKS if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not Input.is_key_pressed(KEY_SHIFT) else 0
 	elif cargo_run and key==KEY_E:
@@ -860,14 +858,14 @@ func _physics_process(delta: float) -> void:
 	var old_hits := salvage.hit_count
 	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
-	if sluice_run: sluice.apply(run.sea)
+	if sluice_run: sluice.apply(run.sea,steer)
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or Input.is_key_pressed(KEY_G)))
 	if sluice_run:
 		sluice.step(run.sea,run.tick)
 		if run.done=="HOME":
 			run.stars=0
 			if run.crew.aboard()!=2: run.done="CREW SHORT"
-			elif sluice.through.is_empty() or (sluice.through=="SUBMERGED" and not sluice.recovered): run.done="PASSAGE INCOMPLETE"
+			elif sluice.through.is_empty() or (sluice.prior_wet and not sluice.recovered): run.done="PASSAGE INCOMPLETE"
 	if not menu and dive_survey_run: _step_dive_survey()
 	if not menu and heroic_run: _step_heroic()
 	elif not menu and intercept_run: _step_intercept()

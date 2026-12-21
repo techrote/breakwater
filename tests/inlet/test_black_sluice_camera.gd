@@ -1,6 +1,8 @@
 extends SceneTree
 const Game := preload("res://breakwater.tscn")
 var held: Dictionary={}
+var start_dive:=725.0
+var end_dive:=1390.0
 func _initialize() -> void: run_all.call_deferred()
 func key(code: Key, value: bool) -> void:
 	if held.get(code,false)==value: return
@@ -34,32 +36,29 @@ func arm(game: Node, name: String) -> Dictionary:
 	for f in 4400 if name!="closed" else 1250:
 		if r.done!="": break
 		var x: float=ship.position.x
-		if name=="dive" and not asked and x>910.0:
-			tap(KEY_B); asked=true
-		if name=="dive" and asked and not pumped and x>1440.0:
-			tap(KEY_B); pumped=true
 		if name=="surface" and not asked and x>760.0:
 			tap(KEY_E); asked=true
 		if name!="closed":
-			var u: float=(-0.10-ship.rotation)*3.0-ship.angular_velocity*.45
-			key(KEY_A,u<-.09); key(KEY_D,u>.09)
-			var full: bool=s.ballast or (x<900.0 and name=="dive")
+			var submerged_approach: bool=name=="dive" and x>start_dive and x<end_dive
 			var waiting: bool=name=="surface" and x>985.0 and s.drop>-142.0
+			var u: float=(-0.10-ship.rotation)*3.0-ship.angular_velocity*.45
 			key(KEY_W,not waiting)
 			key(KEY_S,waiting and ship.linear_velocity.x>12.0)
-			key(KEY_CTRL,not full)
+			key(KEY_CTRL,not submerged_approach)
+			key(KEY_A,not submerged_approach and u<-.09)
+			key(KEY_D,submerged_approach or u>.09)
 		await physics_frame
 		depth=maxf(depth,s.clearance)
 		max_x=maxf(max_x,ship.position.x)
 		wet_run=wet_run+1 if s.clearance>=12.0 else 0
 		wet_max=maxi(wet_max,wet_run)
-		if name=="dive" and r.tick%60==0 and ship.position.x>800 and ship.position.x<1520:
+		if name=="dive" and r.tick%30==0 and ship.position.x>800 and ship.position.x<1520:
 			print("DIVE TRACE ",r.tick," ",ship.position," ",s.clearance," : ",s.through," hits ",s.door_hits)
 	for k: Key in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_CTRL]: key(k,false)
 	var after: Array=[]
 	for rider in r.crew._riders:
 		for part: RigidBody2D in rider.parts: after.append(part.get_rid())
-	var result:={"mode":name,"finish":r.done,"time":r.tick/60.0,"length":r.sea.finish-138.0,"x":ship.position.x,"max_x":max_x,"max_top_depth":depth,"longest_sustained_ticks":wet_max,"native_hits":s.door_hits,"native_hit_ticks":s.contact_ticks,"floor_hits":s.bed_hits,"gate_ticks":s.wet_cross_ticks,"gate":s.through,"recovered":s.recovered,"crew":r.crew.aboard(),"record":game._ranked_origin(),"identity":token==ship.get_rid() and riders==after}
+	var result:={"mode":name,"finish":r.done,"time":r.tick/60.0,"length":r.sea.finish-138.0,"x":ship.position.x,"max_x":max_x,"max_top_depth":depth,"longest_sustained_ticks":wet_max,"native_hits":s.door_hits,"native_hit_ticks":s.contact_ticks,"floor_hits":s.bed_hits,"min_cross_depth":s.least_cross_depth,"gate_ticks":s.wet_cross_ticks,"gate":s.through,"recovered":s.recovered,"crew":r.crew.aboard(),"record":game._ranked_origin(),"identity":token==ship.get_rid() and riders==after}
 	print("BLACK SLUICE ",JSON.stringify(result))
 	tap(KEY_ESCAPE)
 	await physics_frame

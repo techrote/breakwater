@@ -5,13 +5,10 @@ const WIDTH := 32.0
 const TOP := 139.0
 const BOTTOM := 246.0
 const BED := 392.0
-const TARGET_DEPTH := 104.0
 var door: AnimatableBody2D
 var floor_body: StaticBody2D
 var ship: Hull
 var crew: Node
-var ballast := false
-var tank_depth := 0.0
 var called_tick := -1
 var current_tick := 0
 var drop := 0.0
@@ -27,6 +24,7 @@ var started_pass := false
 var below_for_pass := true
 var above_for_pass := true
 var clearance := 0.0
+var least_cross_depth := 1000.0
 
 func setup(h: Hull, riders: Node) -> void:
 	ship=h
@@ -62,15 +60,27 @@ func _touch(body: Node) -> void:
 func request() -> void:
 	if called_tick<0 and absf(ship.position.x-X)<525.0: called_tick=current_tick
 
-func apply(sea: RefCounted) -> void:
-	tank_depth=move_toward(tank_depth,TARGET_DEPTH if ballast else 0.0,3.0 if ballast else 0.62)
-	if not ballast and tank_depth<=0.0: return
-	var water: float=sea.height(ship.position.x)
-	var depth: float=ship.position.y-water
-	var drop_accel:=clampf(740.0*smoothstep(5.0,45.0,depth)+(tank_depth-depth)*29.0-ship.linear_velocity.y*14.0,0,2800)
-	var vel:=ship.linear_velocity.x
-	ship.apply_central_force(Vector2(-vel*0.90,drop_accel)*ship.mass)
-	ship.apply_torque((-ship.rotation*12.0-ship.angular_velocity*4.0)*ship.inertia)
+func apply(sea: RefCounted, trim: float) -> void:
+	# Flooded fins only develop control force when there is forward water flow.
+	# No dive state, key chord, speed kick, or requested depth.
+	var water: float = sea.height(ship.position.x)
+	var depth: float = ship.position.y - water
+	var velocity := ship.linear_velocity
+	var relative_y: float = velocity.y-sea.velocity(ship.position.x)*(1.0-smoothstep(8.0,45.0,depth))
+	var speed: float = maxf(0.0,velocity.dot(ship.transform.x))
+	var engagement := smoothstep(0.16,0.88,ship.wet)
+	var strip := smoothstep(10.0,42.0,depth)
+	var incidence := clampf(ship.rotation+0.22*trim,-0.55,0.55)
+	var flow := clampf(speed/120.0,0.0,1.46)
+	var foil := clampf(incidence*4200.0*flow*flow,-140.0,2160.0)*engagement
+	var reserve := maxf(0.0,depth-89.0)*40.0*engagement
+	var emergence := smoothstep(5.0,26.0,depth)
+	var resistance := 0.5*engagement+5.8*strip+(15.0*emergence if relative_y<0.0 else 0.0)
+	var vertical := foil - reserve - relative_y*resistance
+	ship.apply_central_force(Vector2(-velocity.x*0.30*strip,vertical)*ship.mass)
+	# Water damps pitch. Normal trim still changes the foil angle and hull attitude.
+	var target := 0.36*trim
+	ship.apply_torque(((target-ship.rotation)*17.0-ship.angular_velocity*5.0)*ship.inertia*strip)
 
 func vessel_envelope() -> Rect2:
 	var pts:=PackedVector2Array()
@@ -104,6 +114,7 @@ func step(sea: RefCounted,tick: int) -> void:
 	if ship.get_colliding_bodies().has(door): contact_ticks+=1
 	if box.end.x>X-WIDTH/2 and box.position.x<X+WIDTH/2 and through.is_empty():
 		started_pass=true
+		least_cross_depth=minf(least_cross_depth,clearance)
 		var safe_under: bool=clearance>=12.0 and box.position.y>=BOTTOM+drop+6.0 and crew.aboard()==2
 		below_for_pass=below_for_pass and safe_under and drop>-12.0
 		above_for_pass=above_for_pass and box.end.y<TOP+drop-2.0
@@ -115,21 +126,26 @@ func step(sea: RefCounted,tick: int) -> void:
 		below_for_pass=true
 		above_for_pass=true
 		wet_cross_ticks=0
-	if not through.is_empty() and prior_wet and not ballast and clearance<0.0 and ship.wet>0.10 and absf(ship.rotation)<0.40: recovered=true
+	if not through.is_empty() and prior_wet and clearance<0.0 and ship.wet>0.10 and absf(ship.rotation)<0.40: recovered=true
 	queue_redraw()
 
 func instruction() -> String:
-	if through=="SUBMERGED": return ("PUMP OUT / KEEP BOTH HOME" if ballast else "ASCENDING / KEEP BOTH HOME") if not recovered else "RESURFACED / KEEP BOTH HOME"
-	if not through.is_empty(): return through+" / KEEP BOTH HOME"
-	if current_tick>=0 and absf(ship.position.x-X)<525.0:
-		if ballast: return "BALLAST FLOODED / UNDER THE GATE"
-		if called_tick>=0: return "LOCK LIFTING" if drop<0.0 else "LOCK CALLED / HOLD OFF"
-		return "B FLOOD BALLAST / E CALL LOCK"
+	if not through.is_empty():
+		if prior_wet and not recovered:
+			return "STERN CLEAR / EASE POWER OR LIFT BOW"
+		return "RESURFACED / KEEP BOTH HOME" if recovered else through+" / KEEP BOTH HOME"
+	if drop<-125.0: return "GATE OPEN / SURFACE ROUTE"
+	if called_tick>=0: return "LOCK LIFTING" if drop<0.0 else "LOCK CALLED / HOLD OFF"
+	if started_pass and clearance>0.0: return "UNDER GATE / HOLD YOUR LINE"
+	if ship.position.x>X-720.0: return "POWER + NOSE DOWN / E CALL LOCK"
 	return "DELIVER BOTH / BLACK SLUICE AHEAD"
-
 func _draw() -> void:
 	var edge:=Color("576871")
 	var deep:=Color("17282c")
+	var approach:=X-400.0
+	draw_line(Vector2(approach,226),Vector2(approach,252),Color("254452"),4)
+	draw_rect(Rect2(approach-7,242,14,5),Color("2f6979"))
+	draw_colored_polygon(PackedVector2Array([Vector2(approach-8,220),Vector2(approach+8,220),Vector2(approach,232)]),Color("a6dedf"))
 	draw_rect(Rect2(X-78,BED,156,44),deep)
 	draw_rect(Rect2(X-78,BED,156,5),edge)
 	for i in range(7):

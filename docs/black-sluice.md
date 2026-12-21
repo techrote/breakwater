@@ -1,8 +1,7 @@
-# Black Sluice
+# Black Sluice — movement-driven dive preview
 
-F9 at the dock opens a separate unranked rescue on the full Lost Mooring crossing. Get both riders home. The gate and underwater sill have native Rapier collision.
+Press F9 at the dock for the unranked full-length rescue. Both riders need to make it home. Standard controls: W power, D nose down, A nose up, Space brace. Build speed and point the bow down on the lead-in to the closed gate. The wet foils develop downforce from forward motion and hull angle; there is no dive switch, selected depth, ballast toggle, or G+Shift requirement. After the stern clears, ease the throttle or lift the bow to lose downforce and rise under buoyancy.
 
-W/S power, A/D trim, Ctrl precision, Space brace. B floods the ballast: start the descent on approach, stay underwater until clear of the gate, then B again to pump out. Or slow down and tap E near the gate to call the operator; wait for the actual gate to lift before proceeding. F7 enables optional tap controls, F8 gives one bounded dive-jet burst. The jet is not required for the sustained dive. R retries; Esc returns to the dock. F6 still opens the older marker drill; O opens the one-dive version.
+For the slower surface alternative, call the lock with E on approach, slow down and wait until the actual collider lifts. Normal F7 tap-accessibility controls are optional and only hold the ordinary keys. F6/O are separate earlier drills. Black Sluice remains unranked and does not write campaign records.
 
-Qualification checks the whole visible boat including mast and padded rider envelopes against water across its full width. Both alternatives take the same boat and riders home; full throttle into the closed gate does not. Run tests/inlet/test_black_sluice.gd with -- --mute --isolated-sluice using an empty profile.
-Camera follow adapts to the full vessel, mast and riders during dives. Close view temporarily widens enough to keep the local waterline and boat visible. This is scoped to F9.
+Run tests/inlet/test_black_sluice.gd with -- --isolated-hydro-sluice in a fresh profile. It uses raw dock and movement keys and no ballast or dive command. The native camera sampler can run as a separate check using test_black_sluice_camera.gd.
