@@ -127,6 +127,7 @@ func _dock() -> void:
 	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
 	_course_card(tint)
 	_button(16,102,182,"F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
+	_button(204,102,104,"F9 BLACK SLUICE",KEY_F9,CYAN)
 	_bar(0,217,640,143,INK)
 	_bar(0,217,640,2,NAVY)
 	_bar(16,217,116,2,tint)
@@ -228,7 +229,7 @@ func _draw() -> void:
 	var b = r.hull
 	var crew: int = r.crew.aboard()
 	var capacity: int = r.crew.total()
-	var phase: String = Sea.NAMES[ui.route]
+	var phase: String = "BLACK SLUICE" if ui.sluice_run else Sea.NAMES[ui.route]
 	_bar(0,0,640,30,INK)
 	_bar(0,29,640,1,NAVY)
 	_bar(0,29,104,1,_course_tint(ui.route))
@@ -320,6 +321,11 @@ func _draw() -> void:
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
 	_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+	if ui.sluice_run and not show_results:
+		_ribbon(9,35,394,16,INK)
+		_text(18,39,ui.sluice.instruction(),LEMON)
+		_ribbon(412,35,216,16,INK)
+		_text(423,39,"BALLAST "+("IN" if ui.sluice.ballast else "OUT")+" / DEPTH %d"%int(ui.sluice.clearance),CYAN)
 	if ui.deep_survey_run and not show_results:
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,"TAP ON / F7 OFF / F8 DIVE" if ui.survey_tap_helm else "F7 ENABLE TAP HELM",CYAN)
@@ -341,6 +347,7 @@ func _draw() -> void:
 	if not r.launched and not ui.frozen:
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
+		if ui.sluice_run: tip = "W POWER / BRACE / DELIVER BOTH CREW"
 		if ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
 		if ui.cargo_run: tip = "CTRL+W TO THE CRATE / E TO SECURE"
 		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
@@ -423,6 +430,16 @@ func _card() -> void:
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
+		return
+	if ui.sluice_run:
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if home else RED)
+		_text(x+10,y+9,"BLACK SLUICE / CREW DELIVERY",ICE)
+		_text(x+10,y+22,r.done,PAPER,2)
+		_text(x+10,y+43,ui.sluice.through if not ui.sluice.through.is_empty() else "LOCK NOT CLEARED",LEMON)
+		_text(x+10,y+58,"HELD %d/2 / TIME %sS"%[n,_time(r.tick)],ICE)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"UNRANKED / NO CAMPAIGN RECORD",ICE)
 		return
 	if ui.dive_survey_run:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if r.done=="SURVEY COMPLETE" else RED)

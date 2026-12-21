@@ -10,6 +10,10 @@ const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
 const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
 const HeroicLedger := preload("res://scripts/heroic_ledger.gd")
 const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
+const Sluice := preload("res://scripts/inlet/black_sluice.gd")
+var sluice_run := false
+var sluice: Sluice
+var _sluice_return := Vector2i.ZERO
 const SURVEY_LATCH_KEYS := [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_CTRL,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]
 var survey_tap_helm := false
 var _survey_held: Dictionary = {}
@@ -275,6 +279,15 @@ func _leave_cargo() -> void:
 	boat = _cargo_return.y
 	cargo_run = false
 
+func _begin_sluice() -> void:
+	_sluice_return=Vector2i(route,boat)
+	route=11
+	boat=2
+	pilot=""
+	practice_run=false
+	sluice_run=true
+	_build(false)
+
 func _begin_dive_survey(deep := false) -> void:
 	_survey_return_route = route
 	_survey_return_boat = boat
@@ -444,13 +457,18 @@ func _survey_clear_latches() -> void:
 	_survey_dive_ticks = 0
 
 func _helm_key(key: int) -> bool:
-	return bool(_survey_held.get(key,false)) if deep_survey_run and survey_tap_helm else Input.is_key_pressed(key)
+	return bool(_survey_held.get(key,false)) if (deep_survey_run or sluice_run) and survey_tap_helm else Input.is_key_pressed(key)
 
 func _build(dock: bool) -> void:
 	_survey_clear_latches()
 	if dock: survey_tap_helm = false
 	if dock:
 		_leave_intercept()
+		if sluice_run:
+			route=_sluice_return.x
+			boat=_sluice_return.y
+		sluice_run=false
+		sluice=null
 		_leave_dive_survey()
 		_leave_cargo()
 		_leave_outer_bar()
@@ -479,7 +497,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run)
+	sandbox_run = not dock and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -497,17 +515,22 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run)
+	if sluice_run:
+		sluice=Sluice.new()
+		sluice.z_index=3
+		run.add_child(sluice)
+		sluice.setup(run.hull,run.crew)
 	if cargo_run:
 		cargo_job = CargoJob.new()
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea)
 	run.hull.sync_stern_boost_input(Input.is_key_pressed(KEY_SHIFT))
-	_reference_splits = [] if dive_survey_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
-	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run
-	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run
-	run.hull.sandbox_duration = (sandbox_run and sandbox_duration) or dive_survey_run
-	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run
+	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
+	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
+	run.hull.sandbox_duration = (sandbox_run and sandbox_duration) or dive_survey_run or sluice_run
+	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run or sluice_run
 	for near: bool in [false,true]:
 		var art := BoatArt.new()
 		art.boat = run.hull
@@ -579,7 +602,7 @@ func _sample_active_time(now: int) -> void:
 	_active_anchor = now
 
 func _ranked_origin() -> bool:
-	return not intercept_run and not cargo_run and not dive_survey_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
+	return not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -713,6 +736,9 @@ func _key(key: int) -> void:
 			KEY_F6:
 				_begin_dive_survey(true)
 				return
+			KEY_F9:
+				_begin_sluice()
+				return
 			KEY_B:
 				practice_run = true
 				pilot = ""
@@ -735,15 +761,19 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
-	elif deep_survey_run and key==KEY_F7:
+	elif sluice_run and key==KEY_B:
+		sluice.ballast=not sluice.ballast
+	elif sluice_run and key==KEY_E:
+		sluice.request()
+	elif (deep_survey_run or sluice_run) and key==KEY_F7:
 		survey_tap_helm = not survey_tap_helm
 		_survey_clear_latches()
 		hud.queue_redraw()
-	elif deep_survey_run and survey_tap_helm and key in SURVEY_LATCH_KEYS:
+	elif (deep_survey_run or sluice_run) and survey_tap_helm and key in SURVEY_LATCH_KEYS:
 		_survey_held[key] = not _survey_held.get(key,false)
 		assist = false
 		careful_cruise = false
-	elif deep_survey_run and survey_tap_helm and key==KEY_F8:
+	elif (deep_survey_run or sluice_run) and survey_tap_helm and key==KEY_F8:
 		# A bounded hold, matching the taught dive. Early presses do not queue.
 		_survey_dive_ticks = SURVEY_TAP_BURN_TICKS if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not Input.is_key_pressed(KEY_SHIFT) else 0
 	elif cargo_run and key==KEY_E:
@@ -824,13 +854,20 @@ func _physics_process(delta: float) -> void:
 	var rising := run.hull.air_time
 	var boost_allowed := not menu and pilot == ""
 	var raw_boost := Input.is_key_pressed(KEY_SHIFT)
-	var survey_dive := _survey_dive_ticks>0 and deep_survey_run and survey_tap_helm and not raw_boost
+	var survey_dive := _survey_dive_ticks>0 and (deep_survey_run or sluice_run) and survey_tap_helm and not raw_boost
 	_survey_dive_ticks = maxi(0,_survey_dive_ticks-1) if survey_dive else 0
 	var boost := boost_allowed and (raw_boost or survey_dive)
 	var old_hits := salvage.hit_count
 	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
+	if sluice_run: sluice.apply(run.sea)
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or Input.is_key_pressed(KEY_G)))
+	if sluice_run:
+		sluice.step(run.sea,run.tick)
+		if run.done=="HOME":
+			run.stars=0
+			if run.crew.aboard()!=2: run.done="CREW SHORT"
+			elif sluice.through.is_empty() or (sluice.through=="SUBMERGED" and not sluice.recovered): run.done="PASSAGE INCOMPLETE"
 	if not menu and dive_survey_run: _step_dive_survey()
 	if not menu and heroic_run: _step_heroic()
 	elif not menu and intercept_run: _step_intercept()

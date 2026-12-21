@@ -1,0 +1,161 @@
+extends Node2D
+const Hull := preload("res://scripts/inlet/hull.gd")
+const X := 1260.0
+const WIDTH := 32.0
+const TOP := 139.0
+const BOTTOM := 246.0
+const BED := 392.0
+const TARGET_DEPTH := 104.0
+var door: AnimatableBody2D
+var floor_body: StaticBody2D
+var ship: Hull
+var crew: Node
+var ballast := false
+var tank_depth := 0.0
+var called_tick := -1
+var current_tick := 0
+var drop := 0.0
+var through := ""
+var door_hits := 0
+var bed_hits := 0
+var contact_ticks := 0
+var wet_cross_ticks := 0
+var fully_below_ticks := 0
+var prior_wet := false
+var recovered := false
+var started_pass := false
+var below_for_pass := true
+var above_for_pass := true
+var clearance := 0.0
+
+func setup(h: Hull, riders: Node) -> void:
+	ship=h
+	crew=riders
+	door=AnimatableBody2D.new()
+	door.collision_layer=2
+	door.collision_mask=1
+	add_child(door)
+	var rect:=RectangleShape2D.new()
+	rect.size=Vector2(WIDTH,BOTTOM-TOP)
+	var shape:=CollisionShape2D.new()
+	shape.shape=rect
+	shape.position=Vector2(X,(TOP+BOTTOM)*0.5)
+	door.add_child(shape)
+	floor_body=StaticBody2D.new()
+	floor_body.collision_layer=2
+	floor_body.collision_mask=1
+	add_child(floor_body)
+	var bed_shape:=RectangleShape2D.new()
+	bed_shape.size=Vector2(156,44)
+	var bed:=CollisionShape2D.new()
+	bed.shape=bed_shape
+	bed.position=Vector2(X,BED+22.0)
+	floor_body.add_child(bed)
+	ship.contact_monitor=true
+	ship.max_contacts_reported=12
+	ship.body_entered.connect(_touch)
+
+func _touch(body: Node) -> void:
+	if body==door: door_hits+=1
+	if body==floor_body: bed_hits+=1
+
+func request() -> void:
+	if called_tick<0 and absf(ship.position.x-X)<525.0: called_tick=current_tick
+
+func apply(sea: RefCounted) -> void:
+	tank_depth=move_toward(tank_depth,TARGET_DEPTH if ballast else 0.0,3.0 if ballast else 0.62)
+	if not ballast and tank_depth<=0.0: return
+	var water: float=sea.height(ship.position.x)
+	var depth: float=ship.position.y-water
+	var drop_accel:=clampf(740.0*smoothstep(5.0,45.0,depth)+(tank_depth-depth)*29.0-ship.linear_velocity.y*14.0,0,2800)
+	var vel:=ship.linear_velocity.x
+	ship.apply_central_force(Vector2(-vel*0.90,drop_accel)*ship.mass)
+	ship.apply_torque((-ship.rotation*12.0-ship.angular_velocity*4.0)*ship.inertia)
+
+func _envelope() -> Rect2:
+	var pts:=PackedVector2Array()
+	for v: Vector2 in Hull.KEEL: pts.append(ship.to_global(v*Vector2(ship.beam,1)))
+	# Include the drawn cabin and padded live ragdoll body envelopes, not just the keel.
+	for v: Vector2 in [Vector2(-51,-47),Vector2(-34,-40),Vector2(17,-28),Vector2(30,-17),Vector2(-65,11)]:
+		pts.append(ship.to_global(v*Vector2(ship.beam,1)))
+	for rider in crew._riders:
+		if rider.seat==null: continue
+		for p: RigidBody2D in rider.parts:
+			pts.append(p.global_position-Vector2(8,9))
+			pts.append(p.global_position+Vector2(8,9))
+	var box:=Rect2(pts[0],Vector2.ZERO)
+	for q: Vector2 in pts: box=box.expand(q)
+	return box
+
+func step(sea: RefCounted,tick: int) -> void:
+	current_tick=tick
+	if called_tick>=0:
+		drop=clampf((tick-called_tick-225)/90.0,0.0,1.0)*-151.0
+		door.position.y=drop
+	var box:=_envelope()
+	var water: float=sea.height(ship.position.x)
+	# Sea changes across the length of the boat: use the deepest surface in the full envelope.
+	for i in range(0,8):
+		water=maxf(water,sea.height(lerpf(box.position.x,box.end.x,i/7.0)))
+	clearance=box.position.y-water
+	if clearance>=12.0 and crew.aboard()==2:
+		fully_below_ticks+=1
+		prior_wet=true
+	if ship.get_colliding_bodies().has(door): contact_ticks+=1
+	if box.end.x>X-WIDTH/2 and box.position.x<X+WIDTH/2 and through.is_empty():
+		started_pass=true
+		var safe_under: bool=clearance>=12.0 and box.position.y>=BOTTOM+drop+6.0 and crew.aboard()==2
+		below_for_pass=below_for_pass and safe_under and drop>-12.0
+		above_for_pass=above_for_pass and box.end.y<TOP+drop-2.0
+		if safe_under: wet_cross_ticks+=1
+	elif box.position.x>X+WIDTH/2 and started_pass and through.is_empty():
+		through="SUBMERGED" if below_for_pass and wet_cross_ticks>=16 else ("OVER TOP" if above_for_pass else ("SURFACE LOCK" if drop<-125.0 else "CONTACT PASS"))
+	elif box.end.x<X-WIDTH/2 and through.is_empty():
+		started_pass=false
+		below_for_pass=true
+		above_for_pass=true
+		wet_cross_ticks=0
+	if not through.is_empty() and prior_wet and not ballast and clearance<0.0 and ship.wet>0.10 and absf(ship.rotation)<0.40: recovered=true
+	queue_redraw()
+
+func instruction() -> String:
+	if through=="SUBMERGED": return ("PUMP OUT / KEEP BOTH HOME" if ballast else "ASCENDING / KEEP BOTH HOME") if not recovered else "RESURFACED / KEEP BOTH HOME"
+	if not through.is_empty(): return through+" / KEEP BOTH HOME"
+	if current_tick>=0 and absf(ship.position.x-X)<525.0:
+		if ballast: return "BALLAST FLOODED / UNDER THE GATE"
+		if called_tick>=0: return "LOCK LIFTING" if drop<0.0 else "LOCK CALLED / HOLD OFF"
+		return "B FLOOD BALLAST / E CALL LOCK"
+	return "DELIVER BOTH / BLACK SLUICE AHEAD"
+
+func _draw() -> void:
+	var edge:=Color("576871")
+	var deep:=Color("17282c")
+	draw_rect(Rect2(X-78,BED,156,44),deep)
+	draw_rect(Rect2(X-78,BED,156,5),edge)
+	for i in range(7):
+		var x:=X-72+i*23
+		draw_line(Vector2(x,BED+9),Vector2(x-10,BED+26),Color("354950"),2)
+	# Background winch trellis and a readable fixed guide rail; only door and bed collide.
+	var frame:=Color("233940")
+	draw_rect(Rect2(X-68,83,136,13),frame)
+	draw_rect(Rect2(X-58,73,116,9),edge)
+	for i in range(5):
+		var col:=X-54+i*24
+		draw_line(Vector2(col,84),Vector2(col+16,107),edge,2)
+	draw_rect(Rect2(X-27,71,54,31),deep)
+	draw_rect(Rect2(X-24,74,48,2),edge)
+	for i in range(4):
+		draw_rect(Rect2(X-18+i*10,82,5,6),Color("497784"))
+	var y:=TOP+drop
+	draw_line(Vector2(X-10,65),Vector2(X-10,y),edge,2)
+	draw_line(Vector2(X+10,65),Vector2(X+10,y),edge,2)
+	draw_rect(Rect2(X-WIDTH/2,y,WIDTH,BOTTOM-TOP),deep)
+	draw_rect(Rect2(X-WIDTH/2,y,WIDTH,BOTTOM-TOP),edge,false,3)
+	for i in range(5):
+		var row:=y+8+18*i
+		draw_line(Vector2(X-11,row),Vector2(X+10,row+6),Color("3b4b51"),2)
+	var lamp:=Color("dd6d4a") if drop>-125.0 else Color("8bdccc")
+	draw_rect(Rect2(X-11,y+12,5,7),lamp)
+	draw_rect(Rect2(X+6,y+12,5,7),lamp)
+	draw_line(Vector2(X-15,y+BOTTOM-TOP-4),Vector2(X+15,y+BOTTOM-TOP-4),Color("cc9a56"),3)
+
