@@ -67,7 +67,7 @@ func setup(id: int) -> void:
 	settings.throttle_slew = 2.25 if id == 0 else 3.0
 	settings.steering_torque = float(src.torque)
 	settings.brace_damping = 2.0
-	settings.thrust_multiplier = [2.35, 2.05, 1.55, 3.4][id]
+	settings.thrust_multiplier = [2.35, 2.05, 1.55, 2.7][id]
 	# Keep the same pilot slew, 55% reverse and dry-prop rule as the Workshop.
 	# Convert its force units below. Only the arcade hull interprets these units.
 	var configured := pilot.configure(settings,float(src.thrust))
