@@ -30,6 +30,7 @@ if ($Verify) {
             if ($test -eq "drive") { $options += @("--","--classic-helm") }
             Invoke-BreakwaterCheck $options
         }
+        Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_outer_bar_drive.gd","--","--mute")
         Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_stern_boost.gd","--","--native-swat")
         $reference = @(Get-ChildItem "$root/evidence/helm3/*.csv")
         $actual = @(Get-ChildItem $profileRoot -Recurse -Filter *.csv)

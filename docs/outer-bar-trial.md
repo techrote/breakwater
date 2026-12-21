@@ -9,3 +9,16 @@ This is a test of size, mass, wave scale and control trade-offs, not a score mul
 ## Qualification
 
 Godot 4.7 and Rapier 0.35.2 on DevRig, isolated profiles. The 46-check lifecycle test verifies actual dock entry, Retry, stock preference restoration, same surface wave amplitude, Lab isolation, and exact personal-best, split and clearance bytes across an intentionally injected fast HOME. That injected HOME is a scoring guard, not a gameplay result. Native driving measurements are recorded separately.
+
+## Matched play evidence
+
+All four arms use the native Crossing at ordinary spawn, Godot 4.7 / Rapier 0.35.2. No rocket, no thrown objects, no Lab controls. Both Heavy Barge arms use the same sea, hull and full throttle. The braced line trims toward level (small bow lift) instead of leaving the rudder neutral.
+
+| Craft and input | Finish | Riders | Peak landing severity |
+| --- | --- | --- | --- |
+| Heavy Barge, Outer Bar, full throttle with brace and trim | Home at tick 2236 | 2/2 | 1.426 |
+| Heavy Barge, Outer Bar, full throttle without brace or trim | Home at tick 2704 | 0/2 | 1.772 |
+| Rescue Runner, same raised Outer Bar, 70% braced with trim | Home at tick 2297 | 0/2 | 1.645 |
+| Rescue Runner, ordinary Squall Line, 70% braced with trim | Home at tick 1902 | 1/2 | 1.371 |
+
+The lower 52/60/70% braced Heavy Barge lines timed out in alternate controls. Raw Ctrl+W+Space with no trim also timed out with one aboard. Throttle reduction alone is not the safe line; active trim and bracing are what worked in the scripted full-power line. This proves a bumpy successful recovery and a failed no-trim approach in the exact engine, not hands-on playfeel or real-time renderer pacing.
