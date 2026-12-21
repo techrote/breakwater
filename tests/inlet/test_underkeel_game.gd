@@ -80,6 +80,7 @@ func run_test() -> void:
 		print("UNDERKEEL SURVEY CHECKS ",checks," FAILURES ",failures)
 		quit(1)
 		return
+	expect(game._reference_splits.is_empty(),"Survey must not load ranked split comparisons")
 	var survey: Variant=game.dive_survey
 	var hull: Variant=game.run.hull
 	expect(hull.sandbox_duration and hull.sandbox_dive and not hull.helm.sandbox_torque and not hull.sandbox_recharge,
@@ -97,6 +98,10 @@ func run_test() -> void:
 	game._end()
 	expect(FileAccess.get_file_as_bytes(SLOT)==seed and game.best()==99.0 and game.clearance(TARGET_ROUTE)==1,
 		"real survey completion changed solo statistics")
+	survey=game.dive_survey
+	game._key(KEY_N)
+	expect(game.dive_survey_run and game.dive_survey==survey and game.route==TARGET_ROUTE,
+		"Survey results must not follow the ranked next-course shortcut")
 	game._key(KEY_ENTER)
 	configure_game(game)
 	expect(game.dive_survey_run and game.dive_survey!=survey and game.dive_survey.mark_count==0
@@ -115,9 +120,15 @@ func run_test() -> void:
 	game._end()
 	expect(FileAccess.get_file_as_bytes(SLOT)==seed and game.best()==99.0
 		and game.clearance(TARGET_ROUTE)==1,"forced HOME changed PB, splits or medal")
+	game._key(KEY_TAB)
+	configure_game(game)
+	expect(game.menu and not game.dive_survey_run and game.route==9 and game.boat==0,
+		"results Tab must restore the prior dock selection")
+	game._key(KEY_O)
+	configure_game(game)
 	game._key(KEY_ESCAPE)
 	configure_game(game)
-	expect(game.menu and not game.dive_survey_run,"Esc must exit the survey to dock")
+	expect(game.menu and not game.dive_survey_run,"Esc must exit active Survey to dock")
 	expect(game.route==9 and game.boat==0,"dock selection was not restored")
 	game.route=TARGET_ROUTE
 	game.boat=TARGET_BOAT
@@ -125,6 +136,7 @@ func run_test() -> void:
 	configure_game(game)
 	expect(not game.dive_survey_run and not game.run.hull.sandbox_duration and not game.run.hull.sandbox_dive,
 		"ordinary Still Reach inherited survey or experimental controls")
+	expect(game._reference_splits==[600,1200,1800],"ordinary run lost its ranked reference splits")
 	var stock: Dictionary=await drive_native(game,false)
 	expect(not game.dive_survey_run and stock.done!="SURVEY COMPLETE","ordinary matched native control accidentally enters survey")
 	game.run.done="HOME"
