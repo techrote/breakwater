@@ -615,6 +615,7 @@ func _build(dock: bool) -> void:
 	run.add_child(outboard_gibs)
 	if run.has_signal("outboard_strike"):
 		run.connect("outboard_strike", outboard_gibs.burst)
+		run.connect("robot_cable_snap", outboard_gibs.burst)
 	spray.set_water_effects(water_effects)
 	_throw_input = 0
 	_throw_aim = Vector2.ZERO

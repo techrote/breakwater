@@ -5,6 +5,7 @@ const Crew := preload("res://scripts/inlet/crew.gd")
 const Hazards := preload("res://scripts/inlet/hazards.gd")
 const OutboardContact := preload("res://scripts/inlet/outboard_contact.gd")
 signal outboard_strike(event: Dictionary)
+signal robot_cable_snap(event: Dictionary)
 var outboard_strikes: Array[Dictionary] = []
 var outboard_contacts: Array[Dictionary] = []
 var robot_breakaways: Array[Dictionary] = []
@@ -105,6 +106,9 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 		launched = true
 		tick += 1
 	crew.tick(DT,brace)
+	for event in crew.take_tear_events():
+		event["tick"] = tick
+		robot_cable_snap.emit(event.duplicate())
 	crew.float_time(b.air_time)
 	var before := crew.aboard()
 	if launched: _observe_outboard(DT)

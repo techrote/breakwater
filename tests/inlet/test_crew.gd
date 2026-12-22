@@ -213,13 +213,15 @@ func _breakaway_fixture() -> void:
 	var ids: Array[int] = []
 	for body in rider.parts: ids.append(body.get_instance_id())
 	var opened := crew.shatter_robot(1,0,hit,60.0)
-	_check(not opened.is_empty() and opened.part_ids==ids and ids.size()==10,"Core hit frees the ten original bodies without substitution")
-	_check(rider.parents.is_empty() and rider.pins.is_empty() and int(opened.pins_before)==9,
-		"All nine joints and spring relationships are released")
+	_check(not opened.is_empty() and opened.part_ids==ids and ids.size()==10,"Core hit preserves the ten original bodies without substitution")
+	_check(rider.parents.is_empty() and rider.pins.is_empty() and int(opened.pins_before)==9 and rider.cables.size()==9,
+		"All nine hard pins become cables")
 	var full := true
 	for body in rider.parts:
 		full = full and body.detached and body.collision_layer==1024 and body.collision_mask==2
-	_check(full and not crew._riders[0].root_broken,"Every part of the struck robot is independent, other rider remains intact")
+	_check(full and not crew._riders[0].root_broken,"The struck robot is isolated, other rider remains intact")
+	_check(rider.cables.filter(func(c: Dictionary) -> bool: return bool(c.core)).size()==2,
+		"Head and lower assembly share the continuous cable through the chassis")
 	_check(crew.shatter_robot(1,3,hit,60.0).is_empty() and crew.aboard()==0,
 		"Duplicate contacts do not re-shatter the robot or modify custody")
 	await _retire()

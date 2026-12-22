@@ -91,6 +91,13 @@ class Part extends RigidBody2D:
 
 
 class Rider:
+	var cables: Array[Dictionary] = []
+	var yank_part: Part
+	var yank_axis := Vector2.ZERO
+	var yank_speed := 0.0
+	var yank_steps := 0
+	var tear_tick := 0
+	var cable_snaps: Array[Dictionary] = []
 	var parts: Array[Part] = []
 	var pins: Array[PinJoint2D] = []
 	var parents: Dictionary = {}
@@ -257,7 +264,9 @@ func impact(severity: float, landing_airtime := 0.0) -> void:
 		if severity < threshold: continue
 		_unseat(r,minf(118.0,64.0 * severity))
 
-# One confirmed prop strike releases all the original robot bodies.
+# Replace a struck robot's hard pins with load-bearing, breakable wiring.
+# The outboard only pulls the actual contacted body. Cables transmit that
+# load; their length and tension decide which parts peel away.
 func shatter_robot(rider_id: int, part_index: int, point: Vector2, speed: float) -> Dictionary:
 	if rider_id < 0 or rider_id >= _riders.size(): return {}
 	var r := _riders[rider_id]
@@ -266,33 +275,135 @@ func shatter_robot(rider_id: int, part_index: int, point: Vector2, speed: float)
 	var piece := r.parts[part_index]
 	var receipt := {"rider":rider_id,"part_index":part_index,"part":piece.kind,
 		"body_id":piece.get_instance_id(),"start_pose":piece.global_transform,
-		"start_velocity":piece.linear_velocity,"pins_before":r.pins.size()}
+		"start_velocity":piece.linear_velocity,"pins_before":r.pins.size(),"snaps":r.cable_snaps}
 	for pin in r.pins:
+		var a: Part = pin.get_node(pin.node_a)
+		var b: Part = pin.get_node(pin.node_b)
+		# Anchor at the current ends of the physical panels, not the joint's
+		# original spawn location (the loose robot may be metres away).
+		var aa := a.to_local(b.global_position).limit_length(a.axis.length()*0.42)
+		var bb := b.to_local(a.global_position).limit_length(b.axis.length()*0.42)
+		var length := a.to_global(aa).distance_to(b.to_global(bb))
+		var core := (a == r.vest and (b == r.face or b == r.parts[2]))
+		if core:
+			aa = Vector2(0.0,-0.5)
+			bb = Vector2.ZERO
+			length = a.to_global(aa).distance_to(b.to_global(bb))
+		r.cables.append({"a":a,"b":b,"aa":aa,"bb":bb,"slack":maxf(2.6,length+(6.5 if core else 0.48)),
+			"limit":21.5 if core else (7.0 if a==r.vest else 11.0),"load":0.0,"core":core,"taut":0})
 		PhysicsServer2D.joint_clear(pin.get_rid())
 		pin.queue_free()
 	r.pins.clear()
 	r.parents.clear()
 	var ids: Array[int] = []
-	var kicks: Array[Vector2] = []
-	var phase := (r.vest.global_position-point).angle()
-	var power := clampf(320.0+speed*0.75,355.0,530.0)
-	for i in r.parts.size():
-		var body := r.parts[i]
+	for body in r.parts:
 		body.detached = true
 		body.collision_layer = ROBOT_DEBRIS_LAYER
 		body.collision_mask = 2
-		body.angular_damp = 0.8
-		var kick := Vector2.from_angle(phase+TAU*float(i)/float(r.parts.size())) * power * (0.78+0.11*float(i%4))
-		body.apply_central_impulse(kick * body.mass)
-		body.angular_velocity += (13.0 + float(i%4)*3.0) * (1.0 if i%2==0 else -1.0)
-		body.self_modulate = Color(1.24,1.26,1.35)
+		body.angular_damp = 0.95
 		body.queue_redraw()
 		ids.append(body.get_instance_id())
-		kicks.append(kick)
+	var aft := -_hull.global_transform.x.normalized()
+	var side := clampf((piece.global_position-point).dot(aft.orthogonal()) * 0.09,-0.37,0.37)
+	r.yank_part = piece
+	r.yank_axis = aft.rotated(side)
+	r.yank_speed = clampf(380.0+speed*0.95,435.0,670.0)
+	r.yank_steps = 12
+	piece.apply_central_impulse(r.yank_axis * r.yank_speed * 0.67 * piece.mass)
+	piece.angular_velocity += side * 17.0
 	receipt["part_ids"] = ids
-	receipt["kicks"] = kicks
-	receipt["pins_after"] = r.pins.size()
+	receipt["pins_after"] = 0
+	receipt["cables_start"] = r.cables.size()
+	receipt["pull_axis"] = r.yank_axis
+	receipt["grab_speed"] = r.yank_speed
+	queue_redraw()
 	return receipt
+
+func _tear_cables(r: Rider, rider: int, delta: float) -> void:
+	r.tear_tick += 1
+	if r.yank_steps > 0:
+		r.yank_steps -= 1
+		var p := r.yank_part
+		var deficit := r.yank_speed-p.linear_velocity.dot(r.yank_axis)
+		p.apply_central_impulse(r.yank_axis * clampf(deficit*0.42,0.0,155.0)*p.mass)
+	if r.cables.is_empty(): return
+	var rope_length := 0.0
+	var rope_slack := 0.0
+	var spine_links := 0
+	for c in r.cables:
+		if not bool(c.core): continue
+		var a: Part = c.a
+		var b: Part = c.b
+		rope_length += a.to_global(c.aa).distance_to(b.to_global(c.bb))
+		rope_slack += float(c.slack)
+		spine_links += 1
+	for i in range(r.cables.size()-1,-1,-1):
+		var c := r.cables[i]
+		var a: Part = c.a
+		var b: Part = c.b
+		var pa := a.to_global(c.aa)
+		var pb := b.to_global(c.bb)
+		var span := pb-pa
+		var length := span.length()
+		var stretch := length-float(c.slack)
+		# Both spans pull against the same free-running cable through the chest eye.
+		if bool(c.core) and spine_links == 2:
+			stretch = (rope_length-rope_slack)*0.5
+		if stretch <= 0.0:
+			c.load = maxf(0.0,float(c.load)-delta*1.1)
+			c.taut = 0
+			continue
+		var axis := span/maxf(length,0.01)
+		var av := a.linear_velocity + (pa-a.global_position).orthogonal()*a.angular_velocity
+		var bv := b.linear_velocity + (pb-b.global_position).orthogonal()*b.angular_velocity
+		var separating := (bv-av).dot(axis)
+		var pull := clampf(stretch*(18.0 if c.core else 34.0) + separating*0.66,0.0,410.0)
+		var impulse := axis*pull*(a.mass*b.mass/(a.mass+b.mass))
+		a.apply_impulse(impulse,pa-a.global_position)
+		b.apply_impulse(-impulse,pb-b.global_position)
+		c.taut = int(c.taut)+1
+		c.load = float(c.load) + delta*(maxf(0.0,stretch-1.0)*15.0 + pull*0.052)
+		var is_drive_end := a == r.yank_part or b == r.yank_part
+		if int(c.taut) < (3 if c.core else 2) or (is_drive_end and r.tear_tick < (12 if not c.core else 16)): continue
+		if stretch < float(c.limit) and (stretch < (8.0 if c.core else 1.2) or float(c.load) < (2.8 if c.core else 0.48)): continue
+		var release_impulse := axis * clampf(pull*0.31,16.0,64.0)
+		a.apply_central_impulse(-release_impulse*a.mass)
+		b.apply_central_impulse(release_impulse*b.mass)
+		var end := pb if b.linear_velocity.dot(r.yank_axis) >= a.linear_velocity.dot(r.yank_axis) else pa
+		var event := {"rider":rider,"point":end,"motor_velocity":r.yank_axis*90.0,
+			"rider_velocity":r.yank_axis*195.0,"relative_speed":pull,"stretch":stretch,
+			"link":b.kind,"core":bool(c.core),"serial":r.cable_snaps.size()+1}
+		r.cable_snaps.append(event)
+		_tear_events.append(event)
+		r.cables.remove_at(i)
+	queue_redraw()
+
+var _tear_events: Array[Dictionary] = []
+
+func take_tear_events() -> Array[Dictionary]:
+	var events := _tear_events
+	_tear_events = []
+	return events
+
+func _draw() -> void:
+	for r in _riders:
+		for c in r.cables:
+			var a: Part = c.a
+			var b: Part = c.b
+			var p := to_local(a.to_global(c.aa))
+			var q := to_local(b.to_global(c.bb))
+			var gap := p.distance_to(q)
+			if gap < 2.0: continue
+			var load := smoothstep(float(c.slack),float(c.slack)+6.0,gap)
+			var mid := (p+q)*0.5 + Vector2.DOWN * lerpf(5.5,0.0,load)
+			var grit := Color("253747")
+			var lit := (Color("54cbdd").lerp(Color("caffff"),load) if c.core else Color("82d9a2").lerp(Color("d9ff6b"),load))
+			var points := PackedVector2Array([p,mid,q])
+			draw_polyline(points,grit,3.6 if c.core else 2.6)
+			draw_polyline(points,lit,1.8 if c.core else 1.2)
+			if c.core:
+				draw_circle(p,2.0,Color("9ce5e8"))
+				draw_polyline(PackedVector2Array([p,mid+Vector2(1,3),q]),Color("45aeb7"),1.2)
 
 func _spring(a: RigidBody2D, b: Part, stiffness: float, damping: float, goal := 0.0) -> void:
 	if b.detached or (a is Part and a.detached): return
@@ -315,7 +426,9 @@ func _float_part(p: Part) -> void:
 
 func tick(delta: float, bracing: bool) -> void:
 	_braced = bracing
-	for r: Rider in _riders:
+	for rider in _riders.size():
+		var r := _riders[rider]
+		if r.root_broken: _tear_cables(r,rider,delta)
 		r.shock = maxf(0.0,r.shock-delta*1.7)
 		var held := r.seat != null
 		if held:
@@ -362,6 +475,8 @@ func dispose() -> void:
 			p.queue_free()
 	_riders.clear()
 	_spray.clear()
+	_tear_events.clear()
+	queue_redraw()
 	_hull = null
 	_water = Callable()
 	_braced = false

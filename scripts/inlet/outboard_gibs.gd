@@ -1,7 +1,7 @@
 extends Node2D
 ## Cosmetic only. The crossing supplies confirmed strikes; this node never queries or changes physics.
 
-const SPRAY_PER_HIT := 26
+const SPRAY_PER_HIT := 6
 const LIMIT := 104
 const TONES := [Color("71ff15"),Color("caff56"),Color("00ecac"),Color("efffc1")]
 const FALL := Vector2(0.0, 310.0)
@@ -23,25 +23,28 @@ func burst(event: Dictionary) -> void:
 	if not enabled:
 		return
 	var rider := int(event.get("rider", -1))
-	if rider < 0 or fired.has(rider):
+	var serial := int(event.get("serial",0))
+	var key := rider*16 + serial
+	if rider < 0 or fired.has(key):
 		return
-	fired[rider] = true
+	fired[key] = true
 	var point: Vector2 = to_local(event["point"])
-	flash_point = point
-	flash_age = 0.0
+	if serial == 0:
+		flash_point = point
+		flash_age = 0.10
 	var motor: Vector2 = event["motor_velocity"]
 	var body: Vector2 = event["rider_velocity"]
 	var away := (body - motor).normalized()
 	if away.is_zero_approx():
 		away = Vector2.UP
 	var rng := RandomNumberGenerator.new()
-	rng.seed = int(event["tick"]) * 941 + rider * 31
+	rng.seed = int(event["tick"]) * 941 + rider * 31 + serial * 199
 	var energy := clampf(195.0 + float(event["relative_speed"]) * 0.58, 225.0, 380.0)
-	for i in range(SPRAY_PER_HIT):
+	for i in range(4 if serial>0 else SPRAY_PER_HIT):
 		if flecks.size() >= LIMIT:
 			flecks.pop_front()
-		var bright := i < 8
-		var radial := away.rotated(TAU * float(i) / SPRAY_PER_HIT + rng.randf_range(-0.16, 0.16))
+		var bright := i < (1 if serial>0 else 3)
+		var radial := away.rotated(rng.randf_range(-0.88,0.88))
 		var launch := radial * energy * rng.randf_range(0.4, 1.0)
 		launch += motor.limit_length(130.0) * 0.27 + Vector2(0.0,-rng.randf_range(55.0,120.0))
 		flecks.append({
@@ -97,5 +100,5 @@ func _draw() -> void:
 				draw_circle(point,1.2,Color(0.91,1.0,0.81,color.a))
 	if flash_age < 0.22:
 		var strength := 1.0 - flash_age/0.22
-		draw_arc(flash_point, 5.0 + 100.0 * flash_age, 0.0, TAU, 20, Color(0.40,1.0,0.08,strength * 0.75), 2.0)
+		draw_line(flash_point+Vector2(-6,-2),flash_point+Vector2(2,1),Color(0.66,1.0,0.24,strength),1.6)
 		draw_circle(flash_point, 5.0 * strength, Color(0.80,1.0,0.39,strength))
