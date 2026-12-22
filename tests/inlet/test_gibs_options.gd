@@ -36,7 +36,14 @@ func run() -> void:
 		quit(2)
 		return
 	var expected := not args.has("--production-defaults") and not args.has("--no-outboard-gibs") and not args.has("--expect-production-marker")
+	if args.has("--legacy-options"):
+		var legacy := ConfigFile.new()
+		legacy.set_value("display","water",false)
+		legacy.set_value("audio","muted",true)
+		check(legacy.save(OPTIONS) == OK,"Seeded old profile without gibs key")
 	var game: Node = await boot()
+	if args.has("--legacy-options"):
+		check(not game.water_effects and game.muted,"Existing display and audio preferences survived the upgrade")
 	check(game.menu and game.show_outboard_gibs == expected and game.outboard_gibs.enabled == expected,"Fresh profile follows dev/release defaults or command-line override")
 	tap(KEY_M)
 	var opts := ConfigFile.new()

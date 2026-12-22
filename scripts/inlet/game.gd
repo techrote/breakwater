@@ -186,10 +186,11 @@ func _load_options() -> void:
 	if opts.load(OPTIONS)!=OK: return
 	water_effects = bool(opts.get_value("display","water",true))
 	zoomed = bool(opts.get_value("display","close_camera",false))
-	var saved_gibs: Variant = opts.get_value("display","outboard_gibs",null)
-	if saved_gibs is bool:
-		_saved_gibs = saved_gibs
-		show_outboard_gibs = saved_gibs
+	if opts.has_section_key("display","outboard_gibs"):
+		var saved_gibs: Variant = opts.get_value("display","outboard_gibs")
+		if saved_gibs is bool:
+			_saved_gibs = saved_gibs
+			show_outboard_gibs = saved_gibs
 	muted = bool(opts.get_value("audio","muted",false))
 	var swap: Variant = opts.get_value("controller","swap_shoulders",false)
 	pad_swap_shoulders = swap is bool and swap
