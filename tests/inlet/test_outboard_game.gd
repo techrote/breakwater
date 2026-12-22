@@ -51,8 +51,11 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 	var hit_flecks := 0
 	var event_count := 0
 	var reverse_steps := 0
+	var grab_tick := -1
+	var capture := OS.get_cmdline_user_args().has("--capture-breakup") and DisplayServer.get_name() != "headless"
 	var loose_ids: Dictionary = {}
 	var moved_apart := false
+	var moved_parts := {}
 	for _i: int in range(2100):
 		var tick: int = game.run.tick
 		var x := hull.position.x
@@ -83,23 +86,42 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 				hit_receipt = {"id":int(e.rider),"tick":int(e.tick),"part":str(e.part),
 					"speed":float(e.relative_speed),"x":Vector2(e.point).x,"y":Vector2(e.point).y}
 				hit_flecks=game.outboard_gibs.flecks.size()
+				grab_tick = int(e.tick)
 		for witness: Dictionary in game.run.robot_breakaways:
 			var rider = game.run.crew._riders[int(witness.rider)]
 			var part: RigidBody2D = rider.parts[int(witness.part_index)]
 			if not loose_ids.has(witness.body_id):
 				check(part.get_instance_id()==int(witness.body_id) and bool(part.get("detached"))
-					and part.collision_layer==512 and part.collision_mask==2,
+					and part.collision_layer==1024 and part.collision_mask==2,
 					"The original struck body continues as isolated native robot debris")
-				check(int(witness.pins_after)==int(witness.pins_before)-1 and rider.seat==null
-					and not rider.parents.has(part.get_instance_id()),
-					"Exactly one connection to the already-released rig was removed")
+				check(int(witness.pins_after)==0 and int(witness.pins_before)==9 and rider.seat==null
+					and rider.parents.is_empty() and witness.part_ids.size()==10,
+					"One genuine strike frees all original parts by clearing all nine joints")
+				var all_detached := true
+				var quadrants := {}
+				for i in rider.parts.size():
+					var original: RigidBody2D = rider.parts[i]
+					var kick: Vector2 = witness.kicks[i]
+					all_detached = all_detached and bool(original.get("detached")) and original.get_instance_id()==int(witness.part_ids[i]) and kick.length()>250.0
+					quadrants[Vector2i(1 if kick.x>0.0 else -1,1 if kick.y>0.0 else -1)] = true
+					moved_parts[original.get_instance_id()] = original.global_position
+				check(all_detached and quadrants.size()==4,"Ten original bodies launch strongly in all four quadrants")
 				check(Vector2(witness.start_velocity).is_finite()
 					and part.global_position.distance_to(witness.start_pose.origin)<10.0,
 					"The same moving part carries its native strike pose and finite velocity")
 				loose_ids[witness.body_id] = part.global_position.distance_to(rider.vest.global_position)
-			elif game.run.tick-int(witness.tick)>=14:
-				if absf(part.global_position.distance_to(rider.vest.global_position)-float(loose_ids[witness.body_id]))>5.0:
-					moved_apart = true
+			elif game.run.tick-int(witness.tick)==14:
+				var separated := 0
+				for piece: RigidBody2D in rider.parts:
+					var separation := piece.global_position.distance_to(rider.vest.global_position)
+					if separation >= 19.0 and piece.global_position.distance_to(moved_parts[piece.get_instance_id()]) >= 19.0:
+						separated += 1
+				check(separated>=7,"At least seven real parts moved away from the core within 14 ticks")
+				moved_apart = moved_apart or separated>=7
+		if capture and grab_tick>=0 and int(game.run.tick)-grab_tick in [3,8,14,22]:
+			await RenderingServer.frame_post_draw
+			var p := "user://breakup-%s-%d.png" % [label,int(game.run.tick)-grab_tick]
+			check(root.get_texture().get_image().save_png(p)==OK,"Rendered a real contact frame")
 		if not game.run.done.is_empty(): break
 	for k: Key in [KEY_W,KEY_S,KEY_SPACE,KEY_A,KEY_SHIFT]: key(k,false)
 	var score: Dictionary = game.heroic_ledger.snapshot()
@@ -115,12 +137,12 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 		struck_riders[int(event.rider)] = true
 	check((event_count >= 1 if reverse_after_loss else event_count == 0)
 		and event_count == struck_riders.size() and event_count <= game.run.crew.total()
-		and hit_flecks==(12 if reverse_after_loss and fx else 0)
+		and hit_flecks==(26 if reverse_after_loss and fx else 0)
 		and reverse_steps==(90 if reverse_after_loss else 0),
 		"Matched check: native contacts are unique per rider, and only the powered reverse route can show a burst")
 	check((not loose_ids.is_empty() and moved_apart) if reverse_after_loss else loose_ids.is_empty(),
 		"Confirmed Rapier contact separates a real moving part; forward control never breaks a part")
-	var out := {"arm":label,"broken_parts":loose_ids.size(),"parts_moved_apart":moved_apart,"hit":hit_receipt,"flecks_on_event":hit_flecks,"native_contacts":event_count,
+	var out := {"arm":label,"broken_parts":moved_parts.size(),"parts_moved_apart":moved_apart,"hit":hit_receipt,"flecks_on_event":hit_flecks,"native_contacts":event_count,
 		"first_loss_tick":loss_tick,"first_loss_x":first_loss_x,"reverse_steps":reverse_steps,
 		"done":game.run.done,"tick":game.run.tick,"crew":game.run.crew.aboard(),"score":score,
 		"x":hull.position.x,"y":hull.position.y,"splits":game.run.split_ticks.duplicate()}
@@ -135,6 +157,9 @@ func main() -> void:
 		push_error("Outboard Game requires --isolated-outboard-profile and a fresh profile")
 		quit(2)
 		return
+	if OS.get_cmdline_user_args().has("--capture-breakup") and DisplayServer.get_name() != "headless":
+		root.unfocusable = true
+		root.position = Vector2i(-2400,-1400)
 	var on: Dictionary = await drive("positive-fx-on",true,true)
 	var off: Dictionary = await drive("positive-fx-off",true,false)
 	var neg: Dictionary = await drive("keep-forward-control",false,true)

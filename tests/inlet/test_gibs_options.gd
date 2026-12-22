@@ -59,7 +59,7 @@ func run() -> void:
 	if not game.show_outboard_gibs: tap(KEY_SEMICOLON)
 	game.outboard_gibs.burst({"rider": 0, "point": Vector2(10,20), "relative_speed": 80.0,
 		"motor_velocity": Vector2(60,0), "rider_velocity": Vector2(-20,0), "tick": 3})
-	check(game.outboard_gibs.flecks.size() == 12, "Enabled fixture makes its bounded effect")
+	check(game.outboard_gibs.flecks.size() == 26, "Enabled fixture makes its bounded effect")
 	var held_tick: int = game.run.tick
 	tap(KEY_SEMICOLON)
 	check(game.frozen and game.run.tick == held_tick and not game.show_outboard_gibs

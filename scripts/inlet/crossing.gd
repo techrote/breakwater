@@ -186,7 +186,7 @@ func _observe_outboard(dt: float) -> void:
 		var event: Dictionary = candidates[rider]
 		outboard_strikes.append(event)
 		outboard_contacts.append(event.duplicate())
-		var breakaway := crew.detach_robot_part(rider,int(event.part_index))
+		var breakaway := crew.shatter_robot(rider,int(event.part_index),Vector2(event.point),float(event.relative_speed))
 		if not breakaway.is_empty():
 			breakaway["tick"] = tick
 			robot_breakaways.append(breakaway)

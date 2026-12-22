@@ -83,9 +83,10 @@ At the dock, click the right stick or press F10 to swap the controller brace and
 ### Optional outboard effects
 
 Use **Strike FX** on the dock or pause screen, or press **semicolon**. This only
-changes spray and sparks. Already-ejected robot crew can shed the actual struck
-part on verified prop contact; that part stays in the solver with scenery-only
-collision and never counts as a passenger, salvage target or extra strike.
+controls the neon coolant burst and sparks. A verified prop strike breaks all
+nine joints of an already-ejected robot and flings its ten original Rapier
+bodies outwards. Debris collides with scenery only and never counts as a
+passenger, salvage target or extra strike. The toggle doesn't change physics or score.
 Debug/development builds default on; release exports default off. Portable
 production packages use the packer’s `--production-defaults` option. An explicit
 player choice is saved; merely changing other settings does not save the build default.

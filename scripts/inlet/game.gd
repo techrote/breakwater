@@ -610,7 +610,8 @@ func _build(dock: bool) -> void:
 	spray.setup(run,true)
 	outboard_gibs = OutboardGibs.new()
 	outboard_gibs.enabled = show_outboard_gibs
-	outboard_gibs.z_index = 5
+	outboard_gibs.z_index = 100
+	outboard_gibs.water = run.sea.height
 	run.add_child(outboard_gibs)
 	if run.has_signal("outboard_strike"):
 		run.connect("outboard_strike", outboard_gibs.burst)

@@ -22,16 +22,17 @@ func _run() -> void:
 	gibs.enabled = true
 	gibs.burst(event)
 	gibs.burst(event)
-	_check(gibs.flecks.size() == 12, "Replay of same rider event should not duplicate effects")
+	_check(gibs.flecks.size() == 26, "Replay of same rider event should not duplicate effects")
 	var sparks := gibs.flecks.filter(func(f: Dictionary) -> bool: return bool(f["spark"]))
-	_check(sparks.size()==4 and gibs.flecks.all(func(f: Dictionary) -> bool: return int(f["size"])<=3),
+	_check(sparks.size()==8 and gibs.flecks.all(func(f: Dictionary) -> bool: return int(f["size"])<=6),
 		"Optional effects are sparks and spray; no fake detached parts")
 	event["rider"] = 1
 	gibs.burst(event)
-	_check(gibs.flecks.size() == 24, "Both riders should fit inside cap")
-	event["rider"] = 2
-	gibs.burst(event)
-	_check(gibs.flecks.size() == 24, "Hard cap must survive an extra rider event")
+	_check(gibs.flecks.size() == 52, "Both riders should fit inside cap")
+	for i in range(2,7):
+		event["rider"] = i
+		gibs.burst(event)
+	_check(gibs.flecks.size() == 104, "Hard cap must survive an extra rider event")
 	_check(not gibs.is_class("CollisionObject2D") and gibs.get_child_count() == 0, "Effects must not add physics nodes")
 	await process_frame
 	await process_frame

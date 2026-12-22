@@ -14,7 +14,7 @@ const VIOLET := Color("#503267")
 const RIDER_LAYERS := [4, 8, 128, 256]
 const STOCK_CREW_MASK := 4 | 8
 const HEAVY_CREW_MASK := STOCK_CREW_MASK | 128 | 256
-const ROBOT_DEBRIS_LAYER := 512
+const ROBOT_DEBRIS_LAYER := 1024
 
 # All art uses the undeformed part's rest frame. RigidBody2D then moves
 # it with the solver. The far limbs share a palette, not their angles.
@@ -257,40 +257,45 @@ func impact(severity: float, landing_airtime := 0.0) -> void:
 		if severity < threshold: continue
 		_unseat(r,minf(118.0,64.0 * severity))
 
-# The struck original part stays in the same Rapier space and retains its
-# transform/velocity. Release just the attachment to the robot. A proximal
-# hit carries along the paired distal piece, keeping their internal joint.
-func detach_robot_part(rider_id: int, part_index: int) -> Dictionary:
+# One confirmed prop strike releases all the original robot bodies.
+func shatter_robot(rider_id: int, part_index: int, point: Vector2, speed: float) -> Dictionary:
 	if rider_id < 0 or rider_id >= _riders.size(): return {}
 	var r := _riders[rider_id]
-	if r.seat != null or r.root_broken or part_index <= 0 or part_index >= r.parts.size(): return {}
-	var part := r.parts[part_index]
-	var identity := part.get_instance_id()
-	var joint: PinJoint2D = r.parents.get(identity)
-	if part.detached or not is_instance_valid(joint): return {}
+	if r.seat != null or r.root_broken or part_index < 0 or part_index >= r.parts.size(): return {}
 	r.root_broken = true
-	var receipt := {"rider":rider_id,"part_index":part_index,"part":part.kind,
-		"body_id":identity,"start_pose":part.global_transform,"start_velocity":part.linear_velocity,
-		"start_spin":part.angular_velocity,"pins_before":r.pins.size()}
-	PhysicsServer2D.joint_clear(joint.get_rid())
-	r.parents.erase(identity)
-	r.pins.erase(joint)
-	joint.queue_free()
-	var detached: Array[Part] = [part]
-	if part.kind == "thigh" or part.kind == "sleeve": detached.append(r.parts[part_index+1])
-	var kinds: Array[String] = []
-	for body in detached:
+	var piece := r.parts[part_index]
+	var receipt := {"rider":rider_id,"part_index":part_index,"part":piece.kind,
+		"body_id":piece.get_instance_id(),"start_pose":piece.global_transform,
+		"start_velocity":piece.linear_velocity,"pins_before":r.pins.size()}
+	for pin in r.pins:
+		PhysicsServer2D.joint_clear(pin.get_rid())
+		pin.queue_free()
+	r.pins.clear()
+	r.parents.clear()
+	var ids: Array[int] = []
+	var kicks: Array[Vector2] = []
+	var phase := (r.vest.global_position-point).angle()
+	var power := clampf(320.0+speed*0.75,355.0,530.0)
+	for i in r.parts.size():
+		var body := r.parts[i]
 		body.detached = true
 		body.collision_layer = ROBOT_DEBRIS_LAYER
-		body.collision_mask = 2 # Scenery only; no craft, crew or further strike.
+		body.collision_mask = 2
+		body.angular_damp = 0.8
+		var kick := Vector2.from_angle(phase+TAU*float(i)/float(r.parts.size())) * power * (0.78+0.11*float(i%4))
+		body.apply_central_impulse(kick * body.mass)
+		body.angular_velocity += (13.0 + float(i%4)*3.0) * (1.0 if i%2==0 else -1.0)
+		body.self_modulate = Color(1.24,1.26,1.35)
 		body.queue_redraw()
-		kinds.append(body.kind)
-	receipt["subtree"] = kinds
+		ids.append(body.get_instance_id())
+		kicks.append(kick)
+	receipt["part_ids"] = ids
+	receipt["kicks"] = kicks
 	receipt["pins_after"] = r.pins.size()
 	return receipt
 
 func _spring(a: RigidBody2D, b: Part, stiffness: float, damping: float, goal := 0.0) -> void:
-	if b.detached != (a is Part and a.detached): return
+	if b.detached or (a is Part and a.detached): return
 	var err := angle_difference(b.global_rotation,a.global_rotation + goal)
 	var torque := stiffness*err + damping * (a.angular_velocity-b.angular_velocity)
 	b.apply_torque(torque)
@@ -302,7 +307,7 @@ func _float_part(p: Part) -> void:
 	var wet := clampf((depth+3.0)/6.0,0.0,1.0)
 	if wet > 0.0:
 		var buoyancy := 0.78 if p.detached else (3.7 if p.kind == "vest" else 0.98)
-		var drag := -p.linear_velocity * 5.5
+		var drag := -p.linear_velocity * (2.6 if p.detached else 5.5)
 		p.apply_central_force(drag * p.mass * wet)
 		var collar := p.global_transform.y * -3.1 if p.kind == "vest" else Vector2.ZERO
 		p.apply_force(Vector2.UP * (G * buoyancy * p.mass * wet),collar)

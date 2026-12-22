@@ -206,22 +206,22 @@ func _landing_thresholds() -> void:
 
 func _breakaway_fixture() -> void:
 	_build(false)
-	_check(crew.detach_robot_part(1,3).is_empty(),"A seated crew member cannot lose a part")
+	var hit := Vector2.ZERO
+	_check(crew.shatter_robot(1,3,hit,60.0).is_empty(),"Seated robots cannot break apart")
 	crew.release_all()
 	var rider = crew._riders[1]
-	var parent: RigidBody2D = rider.parts[2]
-	var child: RigidBody2D = rider.parts[3]
-	var child_connector: PinJoint2D = rider.parents[child.get_instance_id()]
-	_check(crew.detach_robot_part(1,0).is_empty(),"Protected central module does not report a false broken part")
-	var opened := crew.detach_robot_part(1,2)
-	_check(not opened.is_empty() and opened.subtree==["thigh","calf"]
-		and bool(parent.get("detached")) and bool(child.get("detached")),
-		"A proximal break detaches the original two-body assembly")
-	_check(rider.parents.has(child.get_instance_id()) and rider.pins.has(child_connector)
-		and not rider.parents.has(parent.get_instance_id()),
-		"The internal limb joint remains while the rig connection is gone")
-	_check(crew.detach_robot_part(1,3).is_empty() and crew.aboard()==0,
-		"Repeat hits do not create more parts or modify custody")
+	var ids: Array[int] = []
+	for body in rider.parts: ids.append(body.get_instance_id())
+	var opened := crew.shatter_robot(1,0,hit,60.0)
+	_check(not opened.is_empty() and opened.part_ids==ids and ids.size()==10,"Core hit frees the ten original bodies without substitution")
+	_check(rider.parents.is_empty() and rider.pins.is_empty() and int(opened.pins_before)==9,
+		"All nine joints and spring relationships are released")
+	var full := true
+	for body in rider.parts:
+		full = full and body.detached and body.collision_layer==1024 and body.collision_mask==2
+	_check(full and not crew._riders[0].root_broken,"Every part of the struck robot is independent, other rider remains intact")
+	_check(crew.shatter_robot(1,3,hit,60.0).is_empty() and crew.aboard()==0,
+		"Duplicate contacts do not re-shatter the robot or modify custody")
 	await _retire()
 
 func _begin() -> void:
