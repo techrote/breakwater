@@ -97,6 +97,12 @@ class Rider:
 	var yank_speed := 0.0
 	var yank_steps := 0
 	var tear_tick := 0
+	var grind_steps := 0
+	var grind_total := 0
+	var grind_angle := 0.0
+	var grind_rotor: Callable
+	var grind_last := Vector2.ZERO
+	var grind_release: Dictionary = {}
 	var cable_snaps: Array[Dictionary] = []
 	var parts: Array[Part] = []
 	var pins: Array[PinJoint2D] = []
@@ -267,7 +273,7 @@ func impact(severity: float, landing_airtime := 0.0) -> void:
 # Replace a struck robot's hard pins with load-bearing, breakable wiring.
 # The outboard only pulls the actual contacted body. Cables transmit that
 # load; their length and tension decide which parts peel away.
-func shatter_robot(rider_id: int, part_index: int, point: Vector2, speed: float) -> Dictionary:
+func shatter_robot(rider_id: int, part_index: int, point: Vector2, speed: float, rotor := Callable(), seed_tick := 0) -> Dictionary:
 	if rider_id < 0 or rider_id >= _riders.size(): return {}
 	var r := _riders[rider_id]
 	if r.seat != null or r.root_broken or part_index < 0 or part_index >= r.parts.size(): return {}
@@ -306,21 +312,56 @@ func shatter_robot(rider_id: int, part_index: int, point: Vector2, speed: float)
 	var aft := -_hull.global_transform.x.normalized()
 	var side := clampf((piece.global_position-point).dot(aft.orthogonal()) * 0.09,-0.37,0.37)
 	r.yank_part = piece
-	r.yank_axis = aft.rotated(side)
+	r.yank_axis = (aft.rotated(side)*0.76 + Vector2(-0.36,-0.70)).normalized()
 	r.yank_speed = clampf(380.0+speed*0.95,435.0,670.0)
-	r.yank_steps = 12
-	piece.apply_central_impulse(r.yank_axis * r.yank_speed * 0.67 * piece.mass)
-	piece.angular_velocity += side * 17.0
+	if rotor.is_valid():
+		var rhythm := RandomNumberGenerator.new()
+		rhythm.seed = seed_tick*127 + rider_id*13 + part_index*31
+		r.grind_steps = rhythm.randi_range(10,17)
+		r.grind_total = r.grind_steps
+		r.grind_rotor = rotor
+		r.grind_last = Vector2(rotor.call())
+		r.grind_angle = (piece.global_position-r.grind_last).angle()
+	else:
+		r.yank_steps = 12
+		piece.apply_central_impulse(r.yank_axis * r.yank_speed * 0.67 * piece.mass)
+		piece.angular_velocity += side * 17.0
 	receipt["part_ids"] = ids
 	receipt["pins_after"] = 0
 	receipt["cables_start"] = r.cables.size()
 	receipt["pull_axis"] = r.yank_axis
 	receipt["grab_speed"] = r.yank_speed
+	receipt["grind_steps"] = r.grind_total
+	receipt["release"] = r.grind_release
 	queue_redraw()
 	return receipt
 
 func _tear_cables(r: Rider, rider: int, delta: float) -> void:
 	r.tear_tick += 1
+	if r.grind_steps > 0:
+		var p := r.yank_part
+		var centre: Vector2 = r.grind_rotor.call()
+		var hub_velocity := ((centre-r.grind_last)/delta).limit_length(420.0)
+		r.grind_last = centre
+		r.grind_angle += 34.0*delta
+		var radial := Vector2.from_angle(r.grind_angle)
+		var radius := lerpf(9.2,4.8,1.0-float(r.grind_steps)/float(r.grind_total))
+		var around := centre + radial*radius
+		var target := hub_velocity + radial.orthogonal()*radius*34.0 + (around-p.global_position)*25.0
+		var change := (target-p.linear_velocity).limit_length(114.0)
+		p.apply_central_impulse(change*p.mass)
+		p.angular_velocity = lerpf(p.angular_velocity,28.0,0.35)
+		r.grind_steps -= 1
+		if r.grind_steps % 3 == 0:
+			_tear_events.append({"rider":rider,"point":centre+radial*4.0,"motor_velocity":hub_velocity,
+				"rider_velocity":hub_velocity+r.yank_axis*122.0,"relative_speed":80.0,
+				"serial":24+r.grind_steps,"grinding":true})
+		if r.grind_steps == 0:
+			var launch := r.yank_axis*r.yank_speed + hub_velocity*0.20
+			launch = Vector2(minf(launch.x,-165.0),minf(launch.y,-190.0))
+			p.apply_central_impulse((launch-p.linear_velocity)*p.mass)
+			r.yank_steps = 10
+			r.grind_release.merge({"age":r.tear_tick,"velocity":launch,"hub_distance":p.global_position.distance_to(centre)})
 	if r.yank_steps > 0:
 		r.yank_steps -= 1
 		var p := r.yank_part
@@ -364,7 +405,7 @@ func _tear_cables(r: Rider, rider: int, delta: float) -> void:
 		c.taut = int(c.taut)+1
 		c.load = float(c.load) + delta*(maxf(0.0,stretch-1.0)*15.0 + pull*0.052)
 		var is_drive_end := a == r.yank_part or b == r.yank_part
-		if int(c.taut) < (3 if c.core else 2) or (is_drive_end and r.tear_tick < (12 if not c.core else 16)): continue
+		if int(c.taut) < (3 if c.core else 2) or (is_drive_end and r.tear_tick < r.grind_total + (10 if not c.core else 15)): continue
 		if stretch < float(c.limit) and (stretch < (8.0 if c.core else 1.2) or float(c.load) < (2.8 if c.core else 0.48)): continue
 		var release_impulse := axis * clampf(pull*0.31,16.0,64.0)
 		a.apply_central_impulse(-release_impulse*a.mass)

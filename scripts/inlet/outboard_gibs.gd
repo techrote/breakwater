@@ -24,7 +24,7 @@ func burst(event: Dictionary) -> void:
 		return
 	var rider := int(event.get("rider", -1))
 	var serial := int(event.get("serial",0))
-	var key := rider*16 + serial
+	var key := rider*64 + serial
 	if rider < 0 or fired.has(key):
 		return
 	fired[key] = true
@@ -40,7 +40,7 @@ func burst(event: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(event["tick"]) * 941 + rider * 31 + serial * 199
 	var energy := clampf(195.0 + float(event["relative_speed"]) * 0.58, 225.0, 380.0)
-	for i in range(4 if serial>0 else SPRAY_PER_HIT):
+	for i in range(2 if bool(event.get("grinding",false)) else (4 if serial>0 else SPRAY_PER_HIT)):
 		if flecks.size() >= LIMIT:
 			flecks.pop_front()
 		var bright := i < (1 if serial>0 else 3)

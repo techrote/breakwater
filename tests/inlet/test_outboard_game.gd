@@ -103,24 +103,30 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 					var original: RigidBody2D = rider.parts[i]
 					all_detached = all_detached and bool(original.get("detached")) and original.get_instance_id()==int(witness.part_ids[i])
 					moved_parts[original.get_instance_id()] = original.global_position
-				check(all_detached and pull_axis.dot(-hull.global_transform.x.normalized())>0.85 and float(witness.grab_speed)>400.0,
-					"Only the contacted part receives the initial strong directional pull")
+				check(all_detached and pull_axis.x<0.0 and pull_axis.y<0.0 and float(witness.grab_speed)>400.0 and int(witness.grind_steps) in range(10,18),
+					"Only the contacted part is captured, with a brief varied wrap and an up-left exit")
 				check(Vector2(witness.start_velocity).is_finite()
 					and part.global_position.distance_to(witness.start_pose.origin)<10.0,
 					"The same moving part carries its native strike pose and finite velocity")
 				loose_ids[witness.body_id] = part.global_position.distance_to(rider.vest.global_position)
-			elif game.run.tick-int(witness.tick)==30:
+			elif game.run.tick-int(witness.tick)==45:
+				var release: Dictionary = witness.release
+				check(not release.is_empty() and int(release.get("age",-1))==int(witness.grind_steps)
+					and Vector2(release.get("velocity",Vector2.ZERO)).x < -150.0
+					and Vector2(release.get("velocity",Vector2.ZERO)).y < -180.0
+					and float(release.get("hub_distance",99.0))<17.0,
+					"The original caught body releases from the rotor and launches up-left")
 				var separated := 0
 				for piece: RigidBody2D in rider.parts:
 					var separation := piece.global_position.distance_to(rider.vest.global_position)
 					if separation >= 19.0 and piece.global_position.distance_to(moved_parts[piece.get_instance_id()]) >= 19.0:
 						separated += 1
-				print("TEAR ",witness.rider," separated ",separated," retained ",rider.cables.size()," snaps ",witness.snaps.map(func(e: Dictionary) -> int: return int(e.tick)))
-				check(separated>=2 and witness.snaps.size()>=1 and rider.cables.size()>0
+				print("TEAR ",witness.rider," separated ",separated," retained ",rider.cables.size()," snaps ",witness.snaps.map(func(e: Dictionary) -> int: return int(e.tick))," release ",witness.release)
+				check(separated>=1 and witness.snaps.size()>=2 and rider.cables.size()>0
 					and int(witness.snaps[0].tick)-int(witness.tick)>=3,
 					"Original parts visibly separate after a sustained pull, with some cables still holding")
-				moved_apart = moved_apart or separated>=2
-		if capture and grab_tick>=0 and int(game.run.tick)-grab_tick in [2,5,9,15,24]:
+				moved_apart = moved_apart or separated>=3
+		if capture and grab_tick>=0 and int(game.run.tick)-grab_tick in [5,10,17,23,34,44]:
 			await RenderingServer.frame_post_draw
 			var p := "user://breakup-%s-%d.png" % [label,int(game.run.tick)-grab_tick]
 			check(root.get_texture().get_image().save_png(p)==OK,"Rendered a real contact frame")

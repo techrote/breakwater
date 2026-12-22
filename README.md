@@ -83,8 +83,9 @@ At the dock, click the right stick or press F10 to swap the controller brace and
 ### Optional outboard effects
 
 Use **Strike FX** on the dock or pause screen, or press **semicolon**. This only
-controls neon coolant and sparks. A verified prop strike yanks the contacted
-part of an already-ejected robot aft. Its original Rapier bodies pull on
+controls neon coolant and sparks. On a verified prop strike, the contacted
+part of an already-ejected robot wraps around the rotor briefly (10–17 ticks)
+before being flung up and left. Its original Rapier bodies pull on
 stretching joint cables that can tear in sequence; a longer internal cable
 runs through the chassis and keeps the head and lower assembly threaded
 as the shell opens. Debris only collides with scenery; the toggle doesn't
