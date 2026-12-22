@@ -74,7 +74,7 @@ func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, ro
 				continue
 			var contact: Vector2 = hit.point
 			var event_point: Vector2 = old_pose.interpolate_with(new_pose,fraction) * (new_pose.affine_inverse()*contact)
-			earliest[passenger]={"tick":tick,"passenger":passenger,"rider":passenger,"part":row.part,
+			earliest[passenger]={"tick":tick,"passenger":passenger,"rider":passenger,"part":row.part,"part_index":int(row.get("part_index",-1)),
 				"point":event_point,"velocity":motor_velocity,"motor_velocity":motor_velocity,
 				"rider_velocity":rider_velocity,"relative_speed":relative_speed,"sweep_speed":sweep_speed,
 				"rotor_speed":blade_speed,"fraction":fraction}

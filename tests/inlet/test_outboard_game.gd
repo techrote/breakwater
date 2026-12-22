@@ -51,6 +51,8 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 	var hit_flecks := 0
 	var event_count := 0
 	var reverse_steps := 0
+	var loose_ids: Dictionary = {}
+	var moved_apart := false
 	for _i: int in range(2100):
 		var tick: int = game.run.tick
 		var x := hull.position.x
@@ -81,6 +83,23 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 				hit_receipt = {"id":int(e.rider),"tick":int(e.tick),"part":str(e.part),
 					"speed":float(e.relative_speed),"x":Vector2(e.point).x,"y":Vector2(e.point).y}
 				hit_flecks=game.outboard_gibs.flecks.size()
+		for witness: Dictionary in game.run.robot_breakaways:
+			var rider = game.run.crew._riders[int(witness.rider)]
+			var part: RigidBody2D = rider.parts[int(witness.part_index)]
+			if not loose_ids.has(witness.body_id):
+				check(part.get_instance_id()==int(witness.body_id) and bool(part.get("detached"))
+					and part.collision_layer==512 and part.collision_mask==2,
+					"The original struck body continues as isolated native robot debris")
+				check(int(witness.pins_after)==int(witness.pins_before)-1 and rider.seat==null
+					and not rider.parents.has(part.get_instance_id()),
+					"Exactly one connection to the already-released rig was removed")
+				check(Vector2(witness.start_velocity).is_finite()
+					and part.global_position.distance_to(witness.start_pose.origin)<10.0,
+					"The same moving part carries its native strike pose and finite velocity")
+				loose_ids[witness.body_id] = part.global_position.distance_to(rider.vest.global_position)
+			elif game.run.tick-int(witness.tick)>=14:
+				if absf(part.global_position.distance_to(rider.vest.global_position)-float(loose_ids[witness.body_id]))>5.0:
+					moved_apart = true
 		if not game.run.done.is_empty(): break
 	for k: Key in [KEY_W,KEY_S,KEY_SPACE,KEY_A,KEY_SHIFT]: key(k,false)
 	var score: Dictionary = game.heroic_ledger.snapshot()
@@ -99,7 +118,9 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 		and hit_flecks==(12 if reverse_after_loss and fx else 0)
 		and reverse_steps==(90 if reverse_after_loss else 0),
 		"Matched check: native contacts are unique per rider, and only the powered reverse route can show a burst")
-	var out := {"arm":label,"hit":hit_receipt,"flecks_on_event":hit_flecks,"native_contacts":event_count,
+	check((not loose_ids.is_empty() and moved_apart) if reverse_after_loss else loose_ids.is_empty(),
+		"Confirmed Rapier contact separates a real moving part; forward control never breaks a part")
+	var out := {"arm":label,"broken_parts":loose_ids.size(),"parts_moved_apart":moved_apart,"hit":hit_receipt,"flecks_on_event":hit_flecks,"native_contacts":event_count,
 		"first_loss_tick":loss_tick,"first_loss_x":first_loss_x,"reverse_steps":reverse_steps,
 		"done":game.run.done,"tick":game.run.tick,"crew":game.run.crew.aboard(),"score":score,
 		"x":hull.position.x,"y":hull.position.y,"splits":game.run.split_ticks.duplicate()}
@@ -119,7 +140,8 @@ func main() -> void:
 	var neg: Dictionary = await drive("keep-forward-control",false,true)
 	check(not on.hit.is_empty() and not off.hit.is_empty() and int(on.hit.id)==int(off.hit.id)
 		and str(on.hit.part)==str(off.hit.part) and int(on.native_contacts)==int(off.native_contacts)
-		and str(on.done)==str(off.done) and int(on.crew)==int(off.crew) and on.score==off.score,
+		and str(on.done)==str(off.done) and int(on.crew)==int(off.crew) and on.score==off.score
+		and int(on.broken_parts)==int(off.broken_parts),
 		"FX on/off preserve native hit identity and count, result, custody and full ledger")
 	check(absf(float(on.x)-float(off.x))<8.0 and absf(float(on.y)-float(off.y))<4.0
 		and absi(int(on.tick)-int(off.tick))<=3 and absf(float(on.hit.get("speed",0))-float(off.hit.get("speed",99)))<20.0,

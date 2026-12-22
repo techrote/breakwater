@@ -14,6 +14,7 @@ const VIOLET := Color("#503267")
 const RIDER_LAYERS := [4, 8, 128, 256]
 const STOCK_CREW_MASK := 4 | 8
 const HEAVY_CREW_MASK := STOCK_CREW_MASK | 128 | 256
+const ROBOT_DEBRIS_LAYER := 512
 
 # All art uses the undeformed part's rest frame. RigidBody2D then moves
 # it with the solver. The far limbs share a palette, not their angles.
@@ -23,25 +24,24 @@ class Part extends RigidBody2D:
 	var axis: Vector2
 	var far: bool
 	var startled := false
+	var detached := false
 
 	func _box(x: float, y: float, w: float, h: float, color: Color) -> void:
 		draw_rect(Rect2(x, y, w, h), color)
 
 	func _draw() -> void:
-		var helmet := Color("b8b5a2") if costume == 0 else Color("c79368")
-		var vest := Color("a68156") if costume == 0 else Color("628e88")
-		var shell := Color("637376") if costume == 0 else Color("746e61")
-		var trousers := Color("465256") if costume == 0 else Color("514f50")
-		if costume==2: vest=Color("846b91")
-		if costume==3: vest=Color("597888")
-		var visor_light := Color("c8ede3") if costume == 0 else Color("ffd697")
-		var soot := Color("131d22")
+		var helmet := Color("b6c6cf") if costume == 0 else Color("a6a9ca")
+		var vest: Color = [Color("526a90"),Color("3d8582"),Color("765c9d"),Color("6a778e")][costume]
+		var shell := Color("7e8fa6") if costume == 0 else Color("8296a0")
+		var trousers := Color("344862") if costume == 0 else Color("3c5064")
+		var visor_light: Color = [Color("a0f7d5"),Color("efbf72"),Color("d2abff"),Color("8cd9ff")][costume]
+		var soot := Color("101927")
 		if far:
 			shell = shell.darkened(0.32)
 			trousers = trousers.darkened(0.30)
 		if kind == "face":
-			# Open lower edge and squat respirator give an unmistakable
-			# silhouette without exaggerating features at low zoom.
+			# A single uninterrupted visor and a panel seam read as a machine
+			# without losing the original silhouette at the default zoom.
 			_box(-5,-5,9,10,soot)
 			_box(-4,-6,7,3,helmet.darkened(0.25))
 			_box(-4,-5,8,3,helmet)
@@ -53,7 +53,8 @@ class Part extends RigidBody2D:
 			_box(-1,1,5,2,shell.darkened(0.22))
 			_box(-5,0,2,3,shell)
 			_box(-4,1,1,1,visor_light.darkened(0.25))
-			_box(2,2,2,1,Color("efae79") if startled else soot)
+			_box(1,2,3,1,Color("f9d67b") if startled else visor_light.darkened(0.48))
+			_box(-5,-1,1,2,helmet)
 		elif kind == "vest":
 			_box(-5,-6,10,12,soot)
 			_box(-4,-5,8,9,vest)
@@ -76,6 +77,11 @@ class Part extends RigidBody2D:
 			draw_line(a,b,fabric,wide-1.6)
 			draw_circle(a,wide*0.35,fabric)
 			draw_circle(b,wide*0.35,fabric)
+			draw_circle(a,maxf(.8,wide*.19),soot)
+			if not far: draw_circle(b,.72,visor_light)
+			if detached:
+				draw_circle(a,1.05,Color("b1efd0"))
+				draw_line(a,a-axis.normalized()*2.0,Color("596880"),1.0)
 			if kind == "calf":
 				draw_rect(Rect2(b.x-1.7,b.y-1.2,6.0,3.2),soot)
 				draw_rect(Rect2(b.x-0.9,b.y-1.2,4.0,1.0),shell)
@@ -87,6 +93,8 @@ class Part extends RigidBody2D:
 class Rider:
 	var parts: Array[Part] = []
 	var pins: Array[PinJoint2D] = []
+	var parents: Dictionary = {}
+	var root_broken := false
 	var seat: PinJoint2D
 	var is_bow := false
 	var is_exposed_front := false
@@ -149,6 +157,7 @@ func _pin(r: Rider, parent: RigidBody2D, child: Part, point: Vector2) -> PinJoin
 	pin.node_a = pin.get_path_to(parent)
 	pin.node_b = pin.get_path_to(child)
 	r.pins.append(pin)
+	r.parents[child.get_instance_id()] = pin
 	return pin
 
 func _seat(at: Vector2) -> Rider:
@@ -248,7 +257,40 @@ func impact(severity: float, landing_airtime := 0.0) -> void:
 		if severity < threshold: continue
 		_unseat(r,minf(118.0,64.0 * severity))
 
+# The struck original part stays in the same Rapier space and retains its
+# transform/velocity. Release just the attachment to the robot. A proximal
+# hit carries along the paired distal piece, keeping their internal joint.
+func detach_robot_part(rider_id: int, part_index: int) -> Dictionary:
+	if rider_id < 0 or rider_id >= _riders.size(): return {}
+	var r := _riders[rider_id]
+	if r.seat != null or r.root_broken or part_index <= 0 or part_index >= r.parts.size(): return {}
+	var part := r.parts[part_index]
+	var identity := part.get_instance_id()
+	var joint: PinJoint2D = r.parents.get(identity)
+	if part.detached or not is_instance_valid(joint): return {}
+	r.root_broken = true
+	var receipt := {"rider":rider_id,"part_index":part_index,"part":part.kind,
+		"body_id":identity,"start_pose":part.global_transform,"start_velocity":part.linear_velocity,
+		"start_spin":part.angular_velocity,"pins_before":r.pins.size()}
+	PhysicsServer2D.joint_clear(joint.get_rid())
+	r.parents.erase(identity)
+	r.pins.erase(joint)
+	joint.queue_free()
+	var detached: Array[Part] = [part]
+	if part.kind == "thigh" or part.kind == "sleeve": detached.append(r.parts[part_index+1])
+	var kinds: Array[String] = []
+	for body in detached:
+		body.detached = true
+		body.collision_layer = ROBOT_DEBRIS_LAYER
+		body.collision_mask = 2 # Scenery only; no craft, crew or further strike.
+		body.queue_redraw()
+		kinds.append(body.kind)
+	receipt["subtree"] = kinds
+	receipt["pins_after"] = r.pins.size()
+	return receipt
+
 func _spring(a: RigidBody2D, b: Part, stiffness: float, damping: float, goal := 0.0) -> void:
+	if b.detached != (a is Part and a.detached): return
 	var err := angle_difference(b.global_rotation,a.global_rotation + goal)
 	var torque := stiffness*err + damping * (a.angular_velocity-b.angular_velocity)
 	b.apply_torque(torque)
@@ -259,7 +301,7 @@ func _float_part(p: Part) -> void:
 	var depth := p.global_position.y - level
 	var wet := clampf((depth+3.0)/6.0,0.0,1.0)
 	if wet > 0.0:
-		var buoyancy := 3.7 if p.kind == "vest" else 0.98
+		var buoyancy := 0.78 if p.detached else (3.7 if p.kind == "vest" else 0.98)
 		var drag := -p.linear_velocity * 5.5
 		p.apply_central_force(drag * p.mass * wet)
 		var collar := p.global_transform.y * -3.1 if p.kind == "vest" else Vector2.ZERO

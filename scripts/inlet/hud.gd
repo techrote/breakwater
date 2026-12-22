@@ -138,7 +138,7 @@ func _dock() -> void:
 	var brace_mode := "TOGGLE" if ui.toggle_brace else "HOLD"
 	_button(16,126,130,("L3" if ui.pad_prompt else "F11")+" BRACE "+brace_mode,KEY_F11,LEMON,ui.toggle_brace)
 	_button(153,126,155,("R3" if ui.pad_prompt else "F10")+" "+("SWAPPED" if ui.pad_swap_shoulders else "STD SHOULDERS"),KEY_F10,ICE,ui.pad_swap_shoulders)
-	_button(321,126,132,"GIBS: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
+	_button(321,126,132,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
 	_text(464,132,"COSMETIC / OPTIONAL",ICE)
 	_bar(0,217,640,143,INK)
 	_bar(0,217,640,2,NAVY)
@@ -207,7 +207,7 @@ func _field_guide() -> void:
 	_text(70,236,"X THROWS FORWARD. CLICK AIMS AND THROWS. NO AUTO-AIM.",ICE)
 	_text(70,247,"SCORING / THREE MEDALS",LEMON)
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
-	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / SEMICOLON GIBS.",ICE)
+	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / SEMICOLON STRIKE FX.",ICE)
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
 	_button(70,300,174,"Y / B  CLOSE GUIDE" if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
 	_text(260,302,"O SURVEY / F6 DEEP: CTRL+W+D TO LAUNCH",CYAN)
@@ -389,7 +389,7 @@ func _draw() -> void:
 		_text(186,176,"W OR S DISENGAGES CRUISE")
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
 		_button(324,200,124,"B  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
-		_button(186,223,124,"GIBS: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
+		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
 
 # Central notices and the lower departure panel use overlapping vertical space.
 # Notices (including an actual demo takeover) get first claim.

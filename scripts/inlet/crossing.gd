@@ -7,6 +7,7 @@ const OutboardContact := preload("res://scripts/inlet/outboard_contact.gd")
 signal outboard_strike(event: Dictionary)
 var outboard_strikes: Array[Dictionary] = []
 var outboard_contacts: Array[Dictionary] = []
+var robot_breakaways: Array[Dictionary] = []
 var _outboards: Array[OutboardContact] = []
 var _struck_riders: Dictionary = {}
 var hazards: Hazards
@@ -161,8 +162,10 @@ func _observe_outboard(dt: float) -> void:
 	var rows: Array[Dictionary] = []
 	for i in crew._riders.size():
 		var rider = crew._riders[i]
-		for part: RigidBody2D in rider.parts:
-			rows.append({"passenger":i,"body":part,"part":part.get("kind"),"released":rider.seat==null})
+		for part_index in rider.parts.size():
+			var part: Crew.Part = rider.parts[part_index]
+			if part.detached: continue
+			rows.append({"passenger":i,"body":part,"part":part.kind,"part_index":part_index,"released":rider.seat==null})
 	var candidates: Dictionary = {}
 	var throttle := absf(hull.pilot.throttle)
 	var housings := hull.outboard_housings()
@@ -183,4 +186,8 @@ func _observe_outboard(dt: float) -> void:
 		var event: Dictionary = candidates[rider]
 		outboard_strikes.append(event)
 		outboard_contacts.append(event.duplicate())
+		var breakaway := crew.detach_robot_part(rider,int(event.part_index))
+		if not breakaway.is_empty():
+			breakaway["tick"] = tick
+			robot_breakaways.append(breakaway)
 		outboard_strike.emit(event.duplicate())

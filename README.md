@@ -82,8 +82,10 @@ At the dock, click the right stick or press F10 to swap the controller brace and
 
 ### Optional outboard effects
 
-Use **Gibs** on the dock or pause screen, or press **semicolon**. This only
-changes the visual effect, not rescue physics, the accident log or scoring.
+Use **Strike FX** on the dock or pause screen, or press **semicolon**. This only
+changes spray and sparks. Already-ejected robot crew can shed the actual struck
+part on verified prop contact; that part stays in the solver with scenery-only
+collision and never counts as a passenger, salvage target or extra strike.
 Debug/development builds default on; release exports default off. Portable
 production packages use the packer’s `--production-defaults` option. An explicit
 player choice is saved; merely changing other settings does not save the build default.

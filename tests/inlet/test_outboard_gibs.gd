@@ -23,9 +23,9 @@ func _run() -> void:
 	gibs.burst(event)
 	gibs.burst(event)
 	_check(gibs.flecks.size() == 12, "Replay of same rider event should not duplicate effects")
-	var chunks := gibs.flecks.filter(func(f: Dictionary) -> bool: return bool(f["chunk"]))
-	_check(chunks.size()==4 and chunks.all(func(f: Dictionary) -> bool: return int(f["size"])>=5 and float(f["life"])>=0.66),
-		"Four readable chunks stay on screen longer without raising the event budget")
+	var sparks := gibs.flecks.filter(func(f: Dictionary) -> bool: return bool(f["spark"]))
+	_check(sparks.size()==4 and gibs.flecks.all(func(f: Dictionary) -> bool: return int(f["size"])<=3),
+		"Optional effects are sparks and spray; no fake detached parts")
 	event["rider"] = 1
 	gibs.burst(event)
 	_check(gibs.flecks.size() == 24, "Both riders should fit inside cap")

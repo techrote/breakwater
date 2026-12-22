@@ -2,8 +2,7 @@ extends Node2D
 ## Cosmetic only. The crossing supplies confirmed strikes; this node never queries or changes physics.
 
 const LIMIT := 24
-const TONES := [Color("a7404b"), Color("f57e73"), Color("99565b"), Color("ffe3b4")]
-const CHUNK_EDGE := Color("472531")
+const TONES := [Color("74e7cf"),Color("b6ffcc"),Color("fae594"),Color("55b5d5")]
 const FALL := Vector2(0.0, 310.0)
 var flecks: Array[Dictionary] = []
 var fired := {}
@@ -34,14 +33,14 @@ func burst(event: Dictionary) -> void:
 	for i in range(12):
 		if flecks.size() >= LIMIT:
 			flecks.pop_front()
-		var chunk := i < 4
+		var bright := i < 4
 		var launch := away.rotated(rng.randf_range(-1.05, 1.05)) * energy * rng.randf_range(0.35, 1.1)
 		launch += motor.limit_length(130.0) * 0.25 + Vector2(0.0, -rng.randf_range(38.0, 118.0))
 		flecks.append({
 			"point": point, "velocity": launch, "age": 0.0,
-			"life": rng.randf_range(0.66, 0.94) if chunk else rng.randf_range(0.33, 0.62),
-			"size": rng.randi_range(5, 8) if chunk else rng.randi_range(2, 3),
-			"chunk": chunk,
+			"life": rng.randf_range(0.46, 0.78) if bright else rng.randf_range(0.27, 0.56),
+			"size": rng.randi_range(2, 3),
+			"spark": bright,
 			"angle": rng.randf_range(-PI, PI), "spin": rng.randf_range(-9.0, 9.0),
 			"color": TONES[i % TONES.size()],
 		})
@@ -68,14 +67,8 @@ func _draw() -> void:
 		var color: Color = fleck["color"]
 		color.a *= clampf((float(fleck["life"]) - float(fleck["age"])) * 7.0, 0.0, 1.0)
 		draw_set_transform(point.round(), float(fleck["angle"]))
-		if bool(fleck["chunk"]):
-			var shape := PackedVector2Array([Vector2(-0.55,-0.2),Vector2(-0.18,-0.55),Vector2(0.44,-0.4),Vector2(0.6,0.25),Vector2(0.1,0.47),Vector2(-0.48,0.33)])
-			var outline := PackedVector2Array()
-			for vertex in shape: outline.append(vertex*(size+2.0))
-			draw_colored_polygon(outline,Color(CHUNK_EDGE,color.a))
-			for i in shape.size(): shape[i] *= size
-			draw_colored_polygon(shape,color)
-			draw_line(Vector2(-0.25,-0.24)*size,Vector2(0.24,-0.28)*size,Color(TONES[3],color.a*0.9),1.0)
+		if bool(fleck["spark"]):
+			draw_line(Vector2(-size,0),Vector2(size*1.4,0),color,1.2)
 		else:
-			draw_rect(Rect2(-size * 0.5, -size * 0.4, size, size * 0.8), color)
+			draw_circle(Vector2.ZERO,size*0.48,color)
 	draw_set_transform(Vector2.ZERO)

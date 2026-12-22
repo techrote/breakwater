@@ -204,11 +204,32 @@ func _landing_thresholds() -> void:
 	_check(crew.aboard()==3 and crew._riders[1].seat==null and crew._riders[3].seat!=null,"Only the actual bowmost rider is exposed on a marginal four-seat landing")
 	await _retire()
 
+func _breakaway_fixture() -> void:
+	_build(false)
+	_check(crew.detach_robot_part(1,3).is_empty(),"A seated crew member cannot lose a part")
+	crew.release_all()
+	var rider = crew._riders[1]
+	var parent: RigidBody2D = rider.parts[2]
+	var child: RigidBody2D = rider.parts[3]
+	var child_connector: PinJoint2D = rider.parents[child.get_instance_id()]
+	_check(crew.detach_robot_part(1,0).is_empty(),"Protected central module does not report a false broken part")
+	var opened := crew.detach_robot_part(1,2)
+	_check(not opened.is_empty() and opened.subtree==["thigh","calf"]
+		and bool(parent.get("detached")) and bool(child.get("detached")),
+		"A proximal break detaches the original two-body assembly")
+	_check(rider.parents.has(child.get_instance_id()) and rider.pins.has(child_connector)
+		and not rider.parents.has(parent.get_instance_id()),
+		"The internal limb joint remains while the rig connection is gone")
+	_check(crew.detach_robot_part(1,3).is_empty() and crew.aboard()==0,
+		"Repeat hits do not create more parts or modify custody")
+	await _retire()
+
 func _begin() -> void:
 	_check(Engine.physics_ticks_per_second == 60,"Requires the inlet 60 Hz clock")
 	await _level_deck()
 	await _entry()
 	await _landing_thresholds()
+	await _breakaway_fixture()
 	var clean := await _flight(false,false)
 	var duplicate := await _flight(false,true)
 	_check(clean == duplicate,"Repeated release commands leave the same body positions and velocities")
