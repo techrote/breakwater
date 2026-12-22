@@ -508,6 +508,8 @@ func _card() -> void:
 	_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 	if home and not ui.practice_run:
 		_button(x+204,y+79,92,("N REVIEW" if ui.cleared_count()==Sea.NAMES.size() else ("N THIS ROUTE" if ui.next_course()==ui.route else "N NEXT")),KEY_N,CYAN,true)
+	elif ui.opening_practice_offer():
+		_button(x+204,y+79,92,("X" if ui.pad_prompt else "B")+" PRACTICE "+str(ui.opening_practice_leg()+1),KEY_B,CYAN,true)
 	else:
 		_text(x+212,y+85,"NO CLEAR",ICE)
 	_text(x+10,y+97,_short_title(_debrief(r,n),47),LEMON if not home or n<2 else ICE)

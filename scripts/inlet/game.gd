@@ -658,6 +658,12 @@ func _sample_active_time(now: int) -> void:
 		_active_us += maxi(0,now-_active_anchor)
 	_active_anchor = now
 
+func opening_practice_offer() -> bool:
+	return not menu and route<3 and run.done in ["CAPSIZED","TOWED"] and _finish_wait<=0.0 and not result_inspect and not practice_run and not sandbox_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run
+
+func opening_practice_leg() -> int:
+	return clampi(run.split,0,3)
+
 func _ranked_origin() -> bool:
 	return not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
 
@@ -742,6 +748,7 @@ func _pad_event(event: InputEvent) -> void:
 			if event.button_index==JOY_BUTTON_A: _key(KEY_ENTER)
 			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
 			elif event.button_index==JOY_BUTTON_Y: _key(KEY_I)
+			elif event.button_index==JOY_BUTTON_X and opening_practice_offer(): _key(KEY_B)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
 			if event.button_index==JOY_BUTTON_X: _key(KEY_X)
@@ -895,6 +902,11 @@ func _key(key: int) -> void:
 		if key == KEY_I and _finish_wait<=0.0:
 			result_inspect = not result_inspect
 			hud.queue_redraw()
+		elif key == KEY_B and opening_practice_offer():
+			practice_slot = opening_practice_leg()
+			practice_run = true
+			pilot = ""
+			_build(false)
 		elif key == KEY_ENTER:
 			pilot = ""
 			_build(false)
