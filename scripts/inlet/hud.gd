@@ -352,7 +352,7 @@ func _draw() -> void:
 	_text(385,346,"HELM "+Helm.NAMES[ui.mode]+"  %03d%%"%roundi(b.helm.authority*100),ICE)
 	_text(493,346,("ASTERN" if ui.look_astern else ("F2 FX "+("ON" if ui.water_effects else "OFF"))),CYAN if ui.look_astern or ui.water_effects else ICE)
 	_text(554,346,"M "+("SOUND OFF" if ui.muted else "SOUND ON"),ICE)
-	if not r.launched and not ui.frozen:
+	if departure_tip_visible(notice,show_results):
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
 		if ui.sluice_run: tip = "W POWER / BRACE / DELIVER BOTH CREW"
@@ -372,6 +372,10 @@ func _draw() -> void:
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
 		_button(324,200,124,"ESC  DOCK",KEY_ESCAPE,ICE)
 
+# Central notices and the lower departure panel use overlapping vertical space.
+# Notices (including an actual demo takeover) get first claim.
+func departure_tip_visible(notice:String, showing_results:bool) -> bool:
+	return not ui.run.launched and not ui.frozen and not showing_results and notice.is_empty()
 # Keep the result above the normal waterline and put it away from the hull.
 func _score_rect(hull_x: float) -> Rect2i:
 	return Rect2i(Vector2i(322 if hull_x<320.0 else 12,39),SCORE_SIZE)

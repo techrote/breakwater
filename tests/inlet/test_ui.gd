@@ -68,6 +68,9 @@ func _exercise() -> void:
 	expect(game.demo_run and game.pilot=="full","Demo did not start")
 	game._key(KEY_W)
 	expect(game.demo_run and game.pilot=="","Takeover did not retain demo origin")
+	expect(hud.departure_tip_visible("",false),"Fresh idle boat lost its departure tip")
+	expect(not hud.departure_tip_visible(game.run.toast,false),"Takeover toast competes with the departure tip")
+	expect(not hud.departure_tip_visible("",true),"Departure tip leaked into result card")
 	game.run.done = "HOME"
 	game.run.tick = 360
 	game.run.stars = 3
