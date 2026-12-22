@@ -22,7 +22,7 @@ func _check(ok: bool, why: String) -> void:
 func _level(_x: float) -> float:
 	return LEVEL
 
-func _build(flying: bool, edges: bool = false) -> void:
+func _build(flying: bool, edges: bool = false, heavy := false) -> void:
 	hull = RigidBody2D.new()
 	hull.position = Vector2(200,40 if flying else 200)
 	hull.freeze = not flying
@@ -43,8 +43,11 @@ func _build(flying: bool, edges: bool = false) -> void:
 	root.add_child(crew)
 	var seats: Array[Vector2] = [Vector2(-24,-13),Vector2(25,-13)]
 	if edges: seats.assign([Vector2(-53,-13),Vector2(51,-13)])
-	crew.setup(hull,seats,_level)
-	_check(crew.aboard() == 2 and crew.overboard() == 0,"Two fresh seats")
+	if heavy:
+		# Deliberately unsorted: selection must find actual bowmost position.
+		seats.assign([Vector2(-39,-13),Vector2(41,-13),Vector2(-14,-13),Vector2(15,-13)])
+	crew.setup(hull,seats,_level,heavy)
+	_check(crew.aboard() == (4 if heavy else 2) and crew.overboard() == 0,"All fresh seats held")
 	for r in crew._riders:
 		_check(r.parts.size() == 10 and r.pins.size() == 10,"Body and pin inventory")
 
@@ -138,10 +141,6 @@ func _flight(braced: bool, duplicate: bool) -> PackedVector2Array:
 		if crew.aboard() == 1 and bow < 0: bow = step
 		if crew.aboard() == 0 and stern < 0:
 			stern = step
-			if duplicate:
-				crew.float_time(step*DT)
-				crew.impact(2.0)
-				crew.release_all()
 		await physics_frame
 		slip = maxf(slip,_hip_error())
 		for r in crew._riders:
@@ -150,7 +149,7 @@ func _flight(braced: bool, duplicate: bool) -> PackedVector2Array:
 			var rider = crew._riders[0]
 			lift = rider.vest.global_position.y - rider.parts[9].global_position.y
 	var residual := _momentum_x() - first_px
-	_check(bow == (64 if braced else 40) and stern == (76 if braced else 52),"Loss thresholds, including bracing")
+	_check(bow == -1 and stern == -1 and crew.aboard()==2,"More than one second aloft never releases a seat, braced or not")
 	_check(slip < 0.40,"No seat drift before release")
 	_check(peak < 70.0,"No high-rate joint spin")
 	_check(absf(residual) < 0.25,"No unexplained horizontal impulse")
@@ -165,6 +164,15 @@ func _flight(braced: bool, duplicate: bool) -> PackedVector2Array:
 	if not braced: _check(lift > 2.0,"Hands lift before the restraint gives way")
 	print("CAST velocity ",crew._riders[1].vest.linear_velocity," head ",crew._riders[1].face.linear_velocity)
 	print("CAST flight brace ",braced," lift ",lift," residual px ",residual," peak omega ",peak," hip error ",slip," losses ",bow,"/",stern)
+	crew.impact(0.70,4.0)
+	_check(crew.aboard()==2,"Long airtime cannot convert a gentle landing into a wipeout")
+	crew.impact(2.0,1.0)
+	_check(crew.aboard()==0,"A genuinely hard landing can still eject both")
+	if duplicate:
+		crew.float_time(4.0)
+		crew.impact(2.0,4.0)
+		crew.release_all()
+	await physics_frame
 	var sample := PackedVector2Array()
 	for r in crew._riders:
 		for p in r.parts:
@@ -173,10 +181,57 @@ func _flight(braced: bool, duplicate: bool) -> PackedVector2Array:
 	await _retire()
 	return sample
 
+func _landing_thresholds() -> void:
+	_build(false)
+	crew.tick(DT,false)
+	crew.impact(0.97,0.0)
+	_check(crew.aboard()==2,"Short landing at 0.97 remains below the stock bow threshold")
+	crew.impact(0.97,1.3)
+	_check(crew.aboard()==1 and crew._riders[0].seat!=null,"Same landing after long airtime only ejects the unbraced bow")
+	await _retire()
+	_build(false)
+	crew.tick(DT,true)
+	crew.impact(0.97,1.3)
+	_check(crew.aboard()==2,"Bracing still protects both on the same landing")
+	await _retire()
+	_build(false,false,true)
+	crew.tick(DT,false)
+	crew.float_time(12.0)
+	_check(crew.aboard()==4,"No automatic bow release on a four-seat boat")
+	crew.impact(0.86,0.0)
+	_check(crew.aboard()==4,"Four-seat fore passenger still holds on a moderate short landing")
+	crew.impact(0.86,1.3)
+	_check(crew.aboard()==3 and crew._riders[1].seat==null and crew._riders[3].seat!=null,"Only the actual bowmost rider is exposed on a marginal four-seat landing")
+	await _retire()
+
+func _breakaway_fixture() -> void:
+	_build(false)
+	var hit := Vector2.ZERO
+	_check(crew.shatter_robot(1,3,hit,60.0).is_empty(),"Seated robots cannot break apart")
+	crew.release_all()
+	var rider = crew._riders[1]
+	var ids: Array[int] = []
+	for body in rider.parts: ids.append(body.get_instance_id())
+	var opened := crew.shatter_robot(1,0,hit,60.0)
+	_check(not opened.is_empty() and opened.part_ids==ids and ids.size()==10,"Core hit preserves the ten original bodies without substitution")
+	_check(rider.parents.is_empty() and rider.pins.is_empty() and int(opened.pins_before)==9 and rider.cables.size()==9,
+		"All nine hard pins become cables")
+	var full := true
+	for body in rider.parts:
+		full = full and body.detached and body.collision_layer==1024 and body.collision_mask==2
+	_check(full and not crew._riders[0].root_broken,"The struck robot is isolated, other rider remains intact")
+	_check(rider.cables.filter(func(c: Dictionary) -> bool: return bool(c.core)).size()==2,
+		"Head and lower assembly share the continuous cable through the chassis")
+	_check(crew.shatter_robot(1,3,hit,60.0).is_empty() and crew.aboard()==0,
+		"Duplicate contacts do not re-shatter the robot or modify custody")
+	await _retire()
+
 func _begin() -> void:
 	_check(Engine.physics_ticks_per_second == 60,"Requires the inlet 60 Hz clock")
 	await _level_deck()
 	await _entry()
+	await _landing_thresholds()
+	await _breakaway_fixture()
 	var clean := await _flight(false,false)
 	var duplicate := await _flight(false,true)
 	_check(clean == duplicate,"Repeated release commands leave the same body positions and velocities")

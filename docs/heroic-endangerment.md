@@ -1,0 +1,21 @@
+# Heroic Endangerment
+
+F5 is an optional unranked exhibition on the full Fowl Play course. F4 still ends after the first intercept. Normal Rescue still scores only normal course goals.
+
+## Try the stunt
+
+1. At the dock press **F5**. Hold **W + Space** from the launch.
+2. Hold **A** at the white double pennant. Tap **Shift** at the amber diamond without releasing A. At the blue ring, release **A**.
+3. Keep driving with **W + Space**. Landing under control banks the stunt. Stay braced and bring both riders all the way home for the double.
+
+The markers suggest timing; they don't steer, initiate a burn or score the stunt. R or Enter at results starts over. Esc or the results Tab button returns to the previous dock selection. No cruise, throwing or Lab overrides in this exhibition.
+
+## Scoring
+
+- 100 base points for a real airborne bow strike on the first gull after a fresh stock ignition (within 90 ticks), followed by 12 consecutive upright, braced, supported forward ticks and at least 12 pixels of travel. That recovery must happen within 180 ticks of the hit, before any crew loss.
+- Double only at the real Fowl Play finish with both riders secured. Just clearing the stunt or crossing the line with missing riders does not double.
+- Chaos reports unique riders who actually lost their restraints, not pieces, splashes, collision callbacks or cosmetic effects. Losing crew after recovery leaves the earned base, but never pays the finish bonus. The score only lives for the attempt; there is no new persistent record format and the ledger cannot write campaign bests, splits, medals or clears.
+
+## Qualification boundary
+
+The Windows verifier runs both the scoring rules and actual Game raw-key paths from the normal launch: full-throttle risky finish, careful finish without a stunt, a loss before recovery, and a late loss after successfully banking the stunt. The risky proof includes matching native gull body identity, a dry airborne contact and the ordinary home condition. It is reproducible input evidence, not a human playtest or a claim that other stunts and routes are tuned.

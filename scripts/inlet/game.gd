@@ -2,17 +2,55 @@ extends Node2D
 const Course := preload("res://scripts/inlet/crossing.gd")
 const Backdrop := preload("res://scripts/inlet/coast.gd")
 const BoatArt := preload("res://scripts/inlet/launch_art.gd")
+const PhysicalThrow := preload("res://scripts/inlet/physical_throw.gd")
 const Water := preload("res://scripts/inlet/surf.gd")
+const OutboardGibs := preload("res://scripts/inlet/outboard_gibs.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
+const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
+const Hazard := preload("res://scripts/inlet/hazards.gd")
+const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
+const HeroicLedger := preload("res://scripts/heroic_ledger.gd")
+const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
+const Sluice := preload("res://scripts/inlet/black_sluice.gd")
+var sluice_run := false
+var sluice: Sluice
+var _sluice_return := Vector2i.ZERO
+const SURVEY_LATCH_KEYS := [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_CTRL,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]
+var survey_tap_helm := false
+var _survey_held: Dictionary = {}
+const SURVEY_TAP_BURN_TICKS := 24
+var _survey_dive_ticks := 0
+const SURVEY_MARKS := [232.0,256.0]
+const SURVEY_EXIT_LIMIT := 485.0
+const DEEP_MARKS := [532.0,552.0]
+const DEEP_EXIT_LIMIT := 770.0
+const DEEP_DIVE_BUOY := 445.0
+const SURVEY_DIVE_BUOY := 155.0
 const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
 const Track := preload("res://scripts/inlet/helm.gd")
+const PER_SECTOR := 6
+# A navigation light reading the existing Palm Cut wave, not a trigger.
+const PALM_BELL_X := 1030.0
+const PALM_READ_FROM := 790.0
+const PALM_READ_TO := 1140.0
+const OPTIONS := "user://breakwater-options.cfg"
 const SLOT := "user://inlet-times.cfg"
 var sound := preload("res://scripts/inlet/sound.gd").new()
 var hud: HUD
 var coast: Backdrop
 var back: Water
 var spray: Water
+var outboard_gibs: OutboardGibs
+# Editor/debug builds default on. Release exports and production-tagged
+# portable distributions start off until the player explicitly opts in.
+var show_outboard_gibs := OS.is_debug_build() and not FileAccess.file_exists("res://breakwater-release-defaults.flag") and not OS.get_cmdline_user_args().has("--production-defaults")
+var _saved_gibs: Variant = null
+var salvage: PhysicalThrow
+var precision_throttle := false
+var look_astern := false
+var _throw_input := 0
+var _throw_aim := Vector2.ZERO
 var run: Course
 var route := 0
 var boat := 0
@@ -20,9 +58,47 @@ var mode := 3
 var menu := true
 var frozen := false
 var assist := false
+var careful_cruise := false
+var practice_run := false
+var sandbox_torque := false
+var sandbox_recharge := false
+var sandbox_duration := false
+var sandbox_dive := false
+var sandbox_run := false
+var outer_bar_run := false
+var heavy_crew_run := false
+var _bar_return_route := 0
+var _bar_return_boat := 0
+var heroic_run := false
+var heroic_ledger: HeroicLedger
+var _heroic_boost_count := 0
+var _heroic_ignition := -1
+var _heroic_gull_rid := RID()
+var intercept_run := false
+var intercept_job: InterceptJob
+var _intercept_return := Vector2i.ZERO
+var cargo_run := false
+var lee_tow := false
+var cargo_job: CargoJob
+var _want_cargo := false
+var _cargo_return := Vector2i.ZERO
+var dive_survey_run := false
+var deep_survey_run := false
+var dive_survey_leg := 0
+var dive_survey: UnderkeelSurvey
+var _survey_return_route := 0
+var _survey_return_boat := 0
+
+func sandbox_enabled() -> bool:
+	return sandbox_torque or sandbox_recharge or sandbox_duration or sandbox_dive
+var practice_slot := 0
+var _reference_splits: Array = []
 var muted := false
 var pilot := ""
+var demo_run := false
 var zoomed := false
+var water_effects := true
+var show_help := false
 var timer := 0.0
 var records := ConfigFile.new()
 var _old_size := Vector2i.ZERO
@@ -41,12 +117,31 @@ var _path := ""
 var _file: FileAccess
 var _last_write := 0
 var _finish_wait := 0.0
+var result_inspect := false
 var _camera_ready := false
 var _started := 0
+var _active_us := 0
+var _active_anchor := -1
 var _ticks := 0
 var _micros := 0
 
+var pad_device := -1
+var pad_swap_shoulders := false
+var toggle_brace := false
+var _brace_latched := false
+var pad_prompt := false
+var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
+var _pad_buttons := {}
+
+const AUDIO_QUIT_DRAIN_SECONDS := 0.35
+var _quitting := false
+var _old_auto_accept_quit := true
+
 func _ready() -> void:
+	_old_auto_accept_quit = get_tree().auto_accept_quit
+	get_tree().auto_accept_quit = false
+	get_window().close_requested.connect(_request_quit)
+	Input.joy_connection_changed.connect(_pad_connection)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sound)
 	var win := get_window()
@@ -68,10 +163,11 @@ func _ready() -> void:
 	hud.ui = self
 	top.add_child(hud)
 	if FileAccess.file_exists(SLOT): records.load(SLOT)
+	_load_options()
 	for arg in OS.get_cmdline_user_args():
 		var val := arg.get_slice("=",1)
 		match arg.get_slice("=",0):
-			"--course": route = clampi(val.to_int(),0,2)
+			"--course": route = clampi(val.to_int(),0,Sea.NAMES.size()-1)
 			"--launch": boat = clampi(val.to_int(),0,2)
 			"--helm": mode = clampi(val.to_int(),0,3)
 			"--demo":
@@ -79,10 +175,40 @@ func _ready() -> void:
 			"--capture": _record = true
 			"--quick": _quick = true
 			"--mute": muted = true
+			"--flat-water": water_effects = false
+			"--no-outboard-gibs": show_outboard_gibs = false
+			"--outboard-gibs": show_outboard_gibs = true
 	sound.set_muted(muted)
 	_build(pilot=="" and not _quick)
 
+func _load_options() -> void:
+	var opts := ConfigFile.new()
+	if opts.load(OPTIONS)!=OK: return
+	water_effects = bool(opts.get_value("display","water",true))
+	zoomed = bool(opts.get_value("display","close_camera",false))
+	if opts.has_section_key("display","outboard_gibs"):
+		var saved_gibs: Variant = opts.get_value("display","outboard_gibs")
+		if saved_gibs is bool:
+			_saved_gibs = saved_gibs
+			show_outboard_gibs = saved_gibs
+	muted = bool(opts.get_value("audio","muted",false))
+	var swap: Variant = opts.get_value("controller","swap_shoulders",false)
+	pad_swap_shoulders = swap is bool and swap
+	var brace_mode: Variant = opts.get_value("controller","toggle_brace",false)
+	toggle_brace = brace_mode is bool and brace_mode
+
+func _save_options() -> void:
+	var opts := ConfigFile.new()
+	opts.set_value("display","water",water_effects)
+	opts.set_value("display","close_camera",zoomed)
+	if _saved_gibs is bool: opts.set_value("display","outboard_gibs",_saved_gibs)
+	opts.set_value("audio","muted",muted)
+	opts.set_value("controller","swap_shoulders",pad_swap_shoulders)
+	opts.set_value("controller","toggle_brace",toggle_brace)
+	if opts.save(OPTIONS)!=OK: push_warning("Play options could not be saved.")
+
 func _exit_tree() -> void:
+	get_tree().auto_accept_quit = _old_auto_accept_quit
 	get_tree().paused = false
 	get_viewport().canvas_transform = Transform2D.IDENTITY
 	get_window().content_scale_size = _old_size
@@ -96,16 +222,347 @@ func _close() -> void:
 		_file.close()
 		_file = null
 
+func _begin_outer_bar(heavy := false) -> void:
+	_bar_return_route = route
+	_bar_return_boat = boat
+	route = 2
+	boat = 3
+	pilot = ""
+	practice_run = false
+	outer_bar_run = true
+	heavy_crew_run = heavy
+	_build(false)
+
+func _leave_outer_bar() -> void:
+	if not outer_bar_run: return
+	route = _bar_return_route
+	boat = _bar_return_boat
+	outer_bar_run = false
+	heavy_crew_run = false
+
+func _begin_intercept(heroic := false) -> void:
+	heroic_run = heroic
+	_intercept_return = Vector2i(route,boat)
+	intercept_run = true
+	route = 3
+	boat = 2
+	pilot = ""
+	practice_run = false
+	_build(false)
+
+func _leave_intercept() -> void:
+	if not intercept_run: return
+	route = _intercept_return.x
+	boat = _intercept_return.y
+	intercept_run = false
+	heroic_run = false
+	heroic_ledger = null
+	intercept_job = null
+	queue_redraw()
+
+func _step_heroic() -> void:
+	if heroic_ledger == null or not run.launched: return
+	var hull := run.hull
+	if hull.stern_boost_count > _heroic_boost_count:
+		_heroic_boost_count = hull.stern_boost_count
+		_heroic_ignition = run.tick
+	if not _heroic_gull_rid.is_valid():
+		for row: Dictionary in run.hazards.targets():
+			if int(row.id) == InterceptJob.TARGET_ID:
+				_heroic_gull_rid = row.body.get_rid()
+				break
+	var contact: Dictionary = run.hazards.last_bow_swat
+	var swat := {}
+	if not contact.is_empty() and int(contact.tick) == run.tick and int(contact.id) == InterceptJob.TARGET_ID and _heroic_gull_rid.is_valid() and contact.rid == _heroic_gull_rid and not hull.stern_supported:
+		swat = {"id":int(contact.id), "tick":run.tick, "ignition_tick":_heroic_ignition, "air_time":hull.air_time, "wet":hull.wet}
+	var lost: Array[int] = []
+	for i in run.crew.total():
+		if run.crew._riders[i].seat == null: lost.append(i)
+	var previous := heroic_ledger.snapshot()
+	heroic_ledger.step({"tick":run.tick, "lab":sandbox_run or hull.helm.sandbox_torque or hull.sandbox_recharge or hull.sandbox_duration or hull.sandbox_dive,
+		"bow_swat":swat, "loss_ids":lost, "stern_supported":hull.stern_supported and hull.wet >= 0.12,
+		"upright":absf(wrapf(hull.rotation,-PI,PI)) < 0.45, "braced":run.braced,
+		"vx":hull.linear_velocity.x, "x":hull.position.x, "wet":hull.wet})
+	var score := heroic_ledger.snapshot()
+	if int(score.base) > int(previous.base): run.say("STUNT BANKED / GET BOTH HOME",1.3)
+	elif not swat.is_empty() and bool(score.get("pending",false)): run.say("BOW SWAT / LAND BRACED",1.0)
+	if run.done != "":
+		heroic_ledger.finish(run.done == "HOME", run.crew.aboard() == run.crew.total())
+		print("HEROIC ",JSON.stringify(heroic_ledger.snapshot()))
+		run.stars = 0
+
+func _step_intercept() -> void:
+	if intercept_job == null: return
+	var was_hit := intercept_job.swat_tick >= 0
+	intercept_job.step(run)
+	if not was_hit and intercept_job.swat_tick >= 0: run.say("BOW SWAT",0.9)
+	if not intercept_job.outcome.is_empty():
+		run.done = intercept_job.outcome
+		run.stars = 0
+
+func _begin_cargo(exposed := false) -> void:
+	_cargo_return = Vector2i(route,boat)
+	route = 5
+	boat = 2
+	pilot = ""
+	practice_run = false
+	cargo_run = true
+	lee_tow = exposed
+	_build(false)
+
+func _leave_cargo() -> void:
+	if not cargo_run: return
+	route = _cargo_return.x
+	boat = _cargo_return.y
+	cargo_run = false
+	lee_tow = false
+
+func _begin_sluice() -> void:
+	_sluice_return=Vector2i(route,boat)
+	route=11
+	boat=2
+	pilot=""
+	practice_run=false
+	sluice_run=true
+	_build(false)
+
+func _begin_dive_survey(deep := false) -> void:
+	_survey_return_route = route
+	_survey_return_boat = boat
+	route = 5
+	boat = 2
+	pilot = ""
+	practice_run = false
+	dive_survey_run = true
+	deep_survey_run = deep
+	_build(false)
+
+func _leave_dive_survey() -> void:
+	if not dive_survey_run: return
+	route = _survey_return_route
+	boat = _survey_return_boat
+	dive_survey_run = false
+	deep_survey_run = false
+	dive_survey_leg = 0
+	dive_survey = null
+	queue_redraw()
+
+func dive_survey_marks() -> PackedFloat32Array:
+	return PackedFloat32Array(DEEP_MARKS if dive_survey_leg==1 else SURVEY_MARKS)
+
+func dive_survey_progress() -> float:
+	if dive_survey == null: return 0.0
+	if dive_survey.completed: return 1.0
+	var recovering: float = minf(dive_survey.recovery_ticks/15.0,dive_survey.recovery_distance/20.0)
+	var leg_progress: float = (dive_survey.mark_count+clampf(recovering,0.0,1.0))/3.0
+	return (float(dive_survey_leg)+leg_progress)/2.0 if deep_survey_run else leg_progress
+
+func dive_survey_status_text() -> String:
+	if dive_survey == null: return ""
+	if deep_survey_run and not dive_survey.completed:
+		if dive_survey_leg==1 and run.hull.stern_boost_count<2:
+			if not run.hull.stern_boost_ready: return "2/2 / BRACE, WAIT FOR JET"
+			if run.hull.position.x >= DEEP_DIVE_BUOY-12.0 and run.hull.position.x <= DEEP_DIVE_BUOY+16.0: return "2/2 / DIVE NOW"
+			return "2/2 / BEACON BEHIND" if run.hull.position.x>DEEP_DIVE_BUOY+16.0 else "2/2 / DIVE AT DIAMOND"
+		return ("1/2 / " if dive_survey_leg==0 else "2/2 / ")+dive_survey.phase_text()
+	return dive_survey.phase_text()
+
+func dive_survey_result_text() -> String:
+	if not dive_survey_run or run.done.is_empty(): return ""
+	return run.done
+
+func deep_survey_miss_hint() -> String:
+	if not deep_survey_run or run.done!="SURVEY MISSED" or dive_survey==null: return ""
+	var leg := dive_survey_leg+1
+	if run.hull.stern_boost_count<leg: return "DIVE %d / JET NEVER FIRED"%leg
+	if dive_survey.mark_count<2: return "DIVE %d / %d OF 2 MARKS"%[leg,dive_survey.mark_count]
+	return "DIVE %d / NO UPRIGHT RECOVERY"%leg
+
+func _step_dive_survey() -> void:
+	if dive_survey == null or not run.launched: return
+	if not run.done.is_empty():
+		run.done = "SURVEY MISSED"
+		run.stars = 0
+		return
+	var before: int = dive_survey.mark_count
+	dive_survey.step(run.hull,run.sea)
+	if dive_survey.mark_count > before:
+		sound.cue("gate",0.75)
+	if dive_survey.completed:
+		if deep_survey_run and dive_survey_leg==0:
+			dive_survey_leg = 1
+			dive_survey.setup(DEEP_MARKS[0],DEEP_MARKS[1])
+			return
+		run.done = "SURVEY COMPLETE"
+	elif run.hull.position.x > (DEEP_EXIT_LIMIT if dive_survey_leg==1 else SURVEY_EXIT_LIMIT):
+		run.done = "SURVEY MISSED"
+	if not run.done.is_empty():
+		run.stars = 0
+
+func palm_bell_active() -> bool:
+	return route==0 and not menu and _ranked_origin() and is_instance_valid(run) and run.done.is_empty()
+
+func _palm_face_ready() -> bool:
+	var b := run.hull
+	# y increases downwards; sample the shared live sea, not a selected tick.
+	return run.braced and b.stern_boost_ready and b.stern_supported \
+		and b.rotation >= -0.30 and b.rotation <= 0.07 \
+		and run.sea.height(b.position.x+15.0) - run.sea.height(b.position.x-15.0) <= -6.0
+
+func palm_bell_hint() -> String:
+	if not palm_bell_active() or frozen or not run.launched: return ""
+	var b := run.hull
+	if b.position.x < PALM_READ_FROM or b.position.x > PALM_READ_TO: return ""
+	if b.stern_boost_time > 0.0 or (b.stern_boost_count > 0 and b.air_time > 0.06):
+		return "SETTLE BOW / KEEP BRACE"
+	if absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not _raw_boost():
+		return "RISING / TAP "+_palm_boost_label()
+	return "AMBER BELL / BRACE THROUGH"
+
+func _palm_boost_label() -> String:
+	if not pad_prompt: return "SHIFT"
+	return "RB" if _pad_shoulder(true)==JOY_BUTTON_RIGHT_SHOULDER else "LB"
+
+func _draw_palm_bell() -> void:
+	var b := run.hull
+	if absf(b.position.x-PALM_BELL_X)>450.0: return
+	var water := Vector2(PALM_BELL_X,run.sea.height(PALM_BELL_X))
+	var top := water-Vector2(0,21)
+	var metal := Color("1f3037")
+	var available := absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not _raw_boost()
+	var amber := Color("ffe099") if available else Color("b38753")
+	# A navigational post overlay only. Has no body, timer or progression gate.
+	draw_line(water+Vector2(0,3),top,metal,3.0)
+	draw_line(top,top+Vector2(0,13),Color("72817e"),1.0)
+	draw_colored_polygon(PackedVector2Array([top+Vector2(-5,-1),top+Vector2(0,-6),top+Vector2(5,-1),top+Vector2(4,5),top+Vector2(-4,5)]),metal)
+	draw_rect(Rect2(top+Vector2(-2,0),Vector2(5,3)),amber)
+	draw_rect(Rect2(water+Vector2(-6,-2),Vector2(13,4)),metal)
+	draw_rect(Rect2(water+Vector2(-5,-2),Vector2(11,1)),Color("9c9b7d"))
+
+func mooring_reef_hint() -> String:
+	if route!=Sea.MOORING_ROUTE or menu or frozen or not is_instance_valid(run) or not run.launched or not run.done.is_empty(): return ""
+	var x := run.hull.position.x
+	if x>=Sea.REEF_GATE-225.0 and x<Sea.REEF_LEE:
+		return "AMBER REEF / EASE OFF + BRACE"
+	if x>=Sea.REEF_LEE and x<1990.0:
+		return "LEE WATER / REGAIN SPEED"
+	return ""
+
+func _draw_mooring_marks() -> void:
+	for x in [Sea.REEF_GATE,Sea.REEF_LEE]:
+		if absf(run.hull.position.x-x)>450.0: continue
+		var p := Vector2(x,run.sea.height(x))
+		var tint := Color("ffd78b") if x==Sea.REEF_GATE else Color("91dfce")
+		draw_line(p, p-Vector2(0,28),Color("21313a"),3.0)
+		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-29),p+Vector2(10,-27),p+Vector2(0,-22)]),tint)
+		draw_line(p+Vector2(-5,0),p+Vector2(5,0),tint,1.5)
+
+func _draw() -> void:
+	if route==Sea.MOORING_ROUTE and not menu and is_instance_valid(run): _draw_mooring_marks()
+	if palm_bell_active(): _draw_palm_bell()
+	if intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
+		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
+		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)
+		_draw_intercept_gate(InterceptJob.RELEASE_X,Color("8ad1ff"),2)
+		if not heroic_run: _draw_intercept_gate(InterceptJob.LIMIT_X,Color("7ce6c5"),3)
+	if not dive_survey_run or dive_survey==null or not is_instance_valid(run): return
+	var lead: float = DEEP_DIVE_BUOY if dive_survey_leg==1 else SURVEY_DIVE_BUOY
+	var lead_y: float = run.sea.height(lead)
+	var amber := Color("ffc672")
+	draw_line(Vector2(lead,lead_y-21),Vector2(lead,lead_y-2),amber,1.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(lead,lead_y-21),Vector2(lead+10,lead_y-18),Vector2(lead,lead_y-14)]),amber)
+	draw_line(Vector2(lead-3,lead_y-1),Vector2(lead+3,lead_y-1),amber,2.0)
+	if deep_survey_run:
+		# The elevated diamond is the launch point, not either underwater mark or the orange finish buoy.
+		var top := Vector2(lead,lead_y-48)
+		var ready: bool = run.hull.stern_boost_ready and run.hull.stern_boost_count <= dive_survey_leg and run.done.is_empty()
+		if run.hull.stern_boost_count <= dive_survey_leg and run.done.is_empty():
+			var rim := Color("fff2ab") if ready else Color("9e8b62")
+			var dark := Color("101923")
+			var shell := PackedVector2Array([top+Vector2(0,-11),top+Vector2(11,0),top+Vector2(0,11),top+Vector2(-11,0),top+Vector2(0,-11)])
+			draw_line(top+Vector2(0,10),Vector2(lead,lead_y-4),dark,5.0)
+			draw_line(top+Vector2(0,10),Vector2(lead,lead_y-4),rim,2.0)
+			draw_colored_polygon(shell,dark)
+			draw_polyline(shell,rim,2.0)
+			draw_colored_polygon(PackedVector2Array([top+Vector2(-5,-3),top+Vector2(5,-3),top+Vector2(0,5)]),rim)
+			if ready:
+				var pulse := 0.25+0.28*(1.0+cos(float(run.tick)*TAU/30.0))
+				draw_arc(top,15.0,0.0,TAU,20,Color(rim,pulse),2.0)
+	var marks := dive_survey_marks()
+	for i: int in range(marks.size()):
+		var x: float = marks[i]
+		var y: float = run.sea.height(x)
+		var tint := (Color("86bac8") if deep_survey_run else Color("e3b97a")) if dive_survey.mark_count <= i else Color("7ce6c5")
+		draw_line(Vector2(x,y-25),Vector2(x,y+9),tint,1.0)
+		draw_line(Vector2(x,y+13),Vector2(x,y+20),tint,1.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(x,y-25),Vector2(x+7,y-22),Vector2(x,y-18)]),tint)
+
+func _draw_intercept_gate(x: float, tint: Color, shape: int) -> void:
+	var y: float = run.sea.height(x)
+	var top := Vector2(x,y-20)
+	draw_line(top,Vector2(x,y+5),Color("142229"),4.0)
+	draw_line(top,Vector2(x,y+4),tint,2.0)
+	match shape:
+		0:
+			draw_colored_polygon(PackedVector2Array([top+Vector2(0,-8),top+Vector2(7,0),top+Vector2(-7,0)]),tint)
+			draw_colored_polygon(PackedVector2Array([top+Vector2(0,0),top+Vector2(5,6),top+Vector2(-5,6)]),tint)
+		1:
+			draw_colored_polygon(PackedVector2Array([top+Vector2(0,-9),top+Vector2(8,0),top+Vector2(0,9),top+Vector2(-8,0)]),tint)
+		2:
+			draw_arc(top,7.0,0.0,TAU,12,tint,2.0)
+		3:
+			draw_rect(Rect2(top+Vector2(-5,-5),Vector2(10,10)),tint)
+
+func _survey_clear_latches() -> void:
+	_survey_held.clear()
+	_survey_dive_ticks = 0
+
+func _helm_key(key: int) -> bool:
+	return bool(_survey_held.get(key,false)) if (deep_survey_run or sluice_run) and survey_tap_helm else Input.is_key_pressed(key)
+
 func _build(dock: bool) -> void:
+	result_inspect = false
+	_brace_latched = false
+	_survey_clear_latches()
+	if dock: survey_tap_helm = false
+	if dock:
+		_leave_intercept()
+		if sluice_run:
+			route=_sluice_return.x
+			boat=_sluice_return.y
+		sluice_run=false
+		sluice=null
+		_leave_dive_survey()
+		_leave_cargo()
+		_leave_outer_bar()
+	intercept_job = InterceptJob.new() if intercept_run and not heroic_run else null
+	heroic_ledger = HeroicLedger.new() if heroic_run else null
+	_heroic_boost_count = 0
+	_heroic_ignition = -1
+	_heroic_gull_rid = RID()
+	dive_survey_leg = 0
+	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
+	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
+	queue_redraw()
 	_close()
+	_want_cargo = false
+	if is_instance_valid(cargo_job): cargo_job.release_for_exit()
+	cargo_job = null
 	if is_instance_valid(run):
 		remove_child(run)
 		run.queue_free()
 	assist = false
+	careful_cruise = false
+	if dock: practice_run = false
 	menu = dock
+	show_help = false
 	frozen = false
 	get_tree().paused = false
 	_finish_wait = 0
+	demo_run = pilot != ""
+	sandbox_run = not dock and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
+	_active_us = 0
+	_active_anchor = -1
 	_camera_ready = false
 	_shake = 0
 	_ticks = 0
@@ -120,8 +577,23 @@ func _build(dock: bool) -> void:
 	run = Course.new()
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
-	run.prepare(route,boat)
+	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
+	if sluice_run:
+		sluice=Sluice.new()
+		sluice.z_index=3
+		run.add_child(sluice)
+		sluice.setup(run.hull,run.crew)
+	if cargo_run:
+		cargo_job = CargoJob.new()
+		run.add_child(cargo_job)
+		cargo_job.setup(run.hull,run.sea,lee_tow)
+	run.hull.sync_stern_boost_input(_raw_boost())
+	_reference_splits = [] if dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
+	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
+	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
+	run.hull.sandbox_duration = (sandbox_run and sandbox_duration) or dive_survey_run
+	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run
 	for near: bool in [false,true]:
 		var art := BoatArt.new()
 		art.boat = run.hull
@@ -136,67 +608,312 @@ func _build(dock: bool) -> void:
 	spray.z_index = 4
 	run.add_child(spray)
 	spray.setup(run,true)
+	outboard_gibs = OutboardGibs.new()
+	outboard_gibs.enabled = show_outboard_gibs
+	outboard_gibs.z_index = 100
+	outboard_gibs.water = run.sea.height
+	run.add_child(outboard_gibs)
+	if run.has_signal("outboard_strike"):
+		run.connect("outboard_strike", outboard_gibs.burst)
+		run.connect("robot_cable_snap", outboard_gibs.burst)
+	spray.set_water_effects(water_effects)
+	_throw_input = 0
+	_throw_aim = Vector2.ZERO
+	precision_throttle = false
+	salvage = PhysicalThrow.new()
+	salvage.z_index = 8
+	run.add_child(salvage)
 	if _record and not menu:
 		_file = FileAccess.open("user://drive.csv",FileAccess.WRITE)
-		if _file: _file.store_line("tick,x,y,vx,vy,angle,omega,air,wet,impact,aboard,neutral,gain,step_us,elapsed_us,fps")
+		if _file: _file.store_line("tick,x,y,vx,vy,angle,omega,air,wet,impact,aboard,neutral,gain,step_us,elapsed_us,fps,wall_elapsed_us")
 	print("INLET ",route," ",boat," ",mode," ",pilot," ",menu)
 	_started = Time.get_ticks_usec()
 	_camera(1.0)
 	if not dock: sound.cue("start")
 
+# Old "rides" entries cannot distinguish demo takeovers from solo attempts.
+# Preserve that data on disk, but only use provenance-checked rides in the HUD.
+const SOLO_RECORDS := "solo_rides_v1"
+const SPLIT_RECORDS := "solo_splits_v1"
+const CLEARANCES := "course_clearances_v1"
+
+func _record_key() -> String:
+	var key := "%d_%d_%d"%[route,boat,mode]
+	if route==Hazard.CINDER_FERRY: return key+"_acid_pass_v2"
+	return key+"_amber_reef_v2" if route==Sea.MOORING_ROUTE else key
+
 func best() -> float:
-	return records.get_value("rides","%d_%d_%d"%[route,boat,mode],0.0)
+	return records.get_value(SOLO_RECORDS,_record_key(),0.0)
+
+func clearance(course: int) -> int:
+	return clampi(int(records.get_value(CLEARANCES,str(course),0)),0,3)
+
+func cleared_count() -> int:
+	var count := 0
+	for course in Sea.NAMES.size():
+		if clearance(course)>0: count += 1
+	return count
+
+func sector() -> int:
+	return route / PER_SECTOR
+
+func next_course() -> int:
+	for offset in range(1,Sea.NAMES.size()):
+		var candidate := posmod(route+offset,Sea.NAMES.size())
+		if clearance(candidate)==0: return candidate
+	# An exhibition finish can leave this route as the only outstanding clearance.
+	if clearance(route)==0: return route
+	return posmod(route+1,Sea.NAMES.size())
+
+func _sample_active_time(now: int) -> void:
+	if _active_anchor >= 0:
+		_active_us += maxi(0,now-_active_anchor)
+	_active_anchor = now
+
+func opening_practice_offer() -> bool:
+	return not menu and route<3 and run.done in ["CAPSIZED","TOWED"] and _finish_wait<=0.0 and not result_inspect and not practice_run and not sandbox_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run
+
+func opening_practice_leg() -> int:
+	return clampi(run.split,0,3)
+
+func _ranked_origin() -> bool:
+	return not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
+
+func _eligible_for_best() -> bool:
+	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
 
 func _end() -> void:
-	var elapsed := (Time.get_ticks_usec() - _started)*0.000001
+	var wall_elapsed := (Time.get_ticks_usec() - _started)*0.000001
+	var race_seconds := run.tick/60.0
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
-		"seconds":elapsed,"drive_us":_micros/maxi(_ticks,1)}))
+		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"lee_tow":lee_tow,"fowl_intercept":intercept_run and not heroic_run,"heroic":heroic_run,
+		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
+		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
+		"outboard_strikes":run.outboard_contacts.size(),
+		"drive_us":_micros/maxi(_ticks,1)}))
 	_close()
-	if run.done=="HOME" and run.crew.aboard()==2 and pilot=="" and (best()==0.0 or best()>run.tick/60.0):
-		records.set_value("rides","%d_%d_%d"%[route,boat,mode],run.tick/60.0)
-		if records.save(SLOT)!=OK: push_warning("Best time could not be saved.")
-	sound.cue("win" if run.done=="HOME" else "loss")
+	var save := false
+	if _ranked_origin() and run.done=="HOME" and run.stars>clearance(route):
+		records.set_value(CLEARANCES,str(route),run.stars)
+		save = true
+	if _eligible_for_best() and (best()==0.0 or best()>race_seconds):
+		records.set_value(SOLO_RECORDS,_record_key(),race_seconds)
+		records.set_value(SPLIT_RECORDS,_record_key(),run.split_ticks.duplicate())
+		save = true
+	if save and records.save(SLOT)!=OK:
+		push_warning("Course record could not be saved.")
+	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE","CARGO DELIVERED","INTERCEPT COMPLETE"] else "loss")
 	_finish_wait = 1.0
 
+func _pad_shoulder(boost: bool) -> int:
+	return JOY_BUTTON_RIGHT_SHOULDER if boost != pad_swap_shoulders else JOY_BUTTON_LEFT_SHOULDER
+
+func _raw_boost() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT) or bool(_pad_buttons.get(_pad_shoulder(true),false))
+
+func _pad_connection(device: int, connected: bool) -> void:
+	if connected or device != pad_device: return
+	pad_device = -1
+	pad_prompt = false
+	_pad_motion = Vector3.ZERO
+	_pad_buttons.clear()
+	if is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
+	if is_instance_valid(hud): hud.queue_redraw()
+
+func brace_toggle_active() -> bool:
+	# Survey Tap Helm already latches Space. Do not route it twice.
+	return toggle_brace and not ((deep_survey_run or sluice_run) and survey_tap_helm)
+
+func _pad_axis(value: float) -> float:
+	return signf(value)*maxf(absf(value)-.18,0.)/.82
+
+func _pad_event(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: return
+	if pad_device>=0 and event.device!=pad_device: return
+	if event is InputEventJoypadMotion and absf(event.axis_value)<.18 and pad_device<0: return
+	if event is InputEventJoypadButton and not event.pressed and pad_device<0: return
+	pad_device = event.device
+	pad_prompt = true
+	if event is InputEventJoypadMotion:
+		var value := _pad_axis(event.axis_value)
+		match event.axis:
+			JOY_AXIS_LEFT_X: _pad_motion.x = value
+			JOY_AXIS_TRIGGER_RIGHT: _pad_motion.y = maxf(value,0.)
+			JOY_AXIS_TRIGGER_LEFT: _pad_motion.z = maxf(value,0.)
+		if not menu and not frozen and run.done=="" and absf(value)>.01: _take_helm()
+	elif event is InputEventJoypadButton:
+		var prior := bool(_pad_buttons.get(event.button_index,false))
+		_pad_buttons[event.button_index]=event.pressed
+		if not event.pressed or prior: return
+		if menu:
+			match event.button_index:
+				JOY_BUTTON_A: _key(KEY_ENTER)
+				JOY_BUTTON_X: _key(KEY_TAB)
+				JOY_BUTTON_DPAD_LEFT: _key(KEY_LEFT)
+				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
+				JOY_BUTTON_Y: _key(KEY_I)
+				JOY_BUTTON_B:
+					if show_help: _key(KEY_ESCAPE)
+				JOY_BUTTON_RIGHT_STICK: _key(KEY_F10)
+				JOY_BUTTON_LEFT_STICK: _key(KEY_F11)
+		elif run.done!="":
+			if event.button_index==JOY_BUTTON_A: _key(KEY_ENTER)
+			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
+			elif event.button_index==JOY_BUTTON_Y: _key(KEY_I)
+			elif event.button_index==JOY_BUTTON_X and opening_practice_offer(): _key(KEY_B)
+		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
+		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
+		elif not frozen:
+			if event.button_index==JOY_BUTTON_X: _key(KEY_X)
+			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+				_take_helm()
+				if brace_toggle_active() and event.button_index == _pad_shoulder(false):
+					_brace_latched = not _brace_latched
+	hud.queue_redraw()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _quitting: return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_pad_event(event)
+		return
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+		pad_prompt = false
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var choice: int = hud.click(event.position)
 		if choice: _key(choice)
+		elif not menu and not frozen and run.done=="" and not intercept_run:
+			_take_helm()
+			_throw_input = 2
+			_throw_aim = get_canvas_transform().affine_inverse() * event.position
 	if event is InputEventKey and event.pressed and not event.echo: _key(event.keycode)
 
 func _pause(enable: bool) -> void:
+	if enable != frozen:
+		if enable:
+			_brace_latched = false
+			_throw_input = 0
+			_want_cargo = false
+			_survey_clear_latches()
+		else:
+			run.hull.sync_stern_boost_input(_raw_boost())
+		var now := Time.get_ticks_usec()
+		if enable and _active_anchor >= 0:
+			_sample_active_time(now)
+		_active_anchor = now if not enable and run.launched else -1
 	frozen = enable
 	get_tree().paused = enable
 	hud.queue_redraw()
 
 func _key(key: int) -> void:
+	if _quitting: return
+	if menu and (key in [KEY_I,KEY_F1] or (show_help and key==KEY_ESCAPE)):
+		show_help = not show_help
+		hud.queue_redraw()
+		return
+	if show_help: return
+	if menu and key==KEY_F11:
+		toggle_brace = not toggle_brace
+		_brace_latched = false
+		_save_options()
+		hud.queue_redraw()
+		return
+	if menu and key==KEY_F10:
+		pad_swap_shoulders = not pad_swap_shoulders
+		_save_options()
+		hud.queue_redraw()
+		return
+	if key==KEY_SEMICOLON:
+		show_outboard_gibs = not show_outboard_gibs
+		_saved_gibs = show_outboard_gibs
+		outboard_gibs.set_effect_enabled(show_outboard_gibs)
+		_save_options()
+		hud.queue_redraw()
+		return
+	if key==KEY_F2:
+		water_effects = not water_effects
+		_save_options()
+		spray.set_water_effects(water_effects)
+		hud.queue_redraw()
+		return
 	if key==KEY_M:
 		muted = not muted
+		_save_options()
 		sound.set_muted(muted)
 		hud.queue_redraw()
 		return
 	if key==KEY_ESCAPE:
-		if menu: get_tree().quit()
+		if menu: _request_quit()
 		else:
 			pilot = ""
 			_build(true)
 		return
-	if key==KEY_R:
+	if key==KEY_R and not menu:
+		if frozen or run.done!="": pilot = ""
 		_build(false)
 		return
-	if key==KEY_C: zoomed = not zoomed
+	if key==KEY_C:
+		zoomed = not zoomed
+		_save_options()
 	if key==KEY_P and not menu and run.done=="":
 		_pause(not frozen)
 		return
+	if frozen: return
 	if menu:
 		sound.cue("switch")
+		if key in [KEY_K, KEY_J, KEY_L, KEY_U]:
+			match key:
+				KEY_K: sandbox_torque = not sandbox_torque
+				KEY_J: sandbox_recharge = not sandbox_recharge
+				KEY_L: sandbox_duration = not sandbox_duration
+				KEY_U: sandbox_dive = not sandbox_dive
+			hud.queue_redraw()
+			return
 		match key:
-			KEY_1, KEY_2, KEY_3: route = key-KEY_1
-			KEY_LEFT: route = (route+2)%3
-			KEY_RIGHT: route = (route+1)%3
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: route = sector()*PER_SECTOR+key-KEY_1
+			KEY_Q: route = posmod(sector()*PER_SECTOR-PER_SECTOR,Sea.NAMES.size())
+			KEY_E: route = posmod(sector()*PER_SECTOR+PER_SECTOR,Sea.NAMES.size())
+			KEY_LEFT: route = posmod(route-1,Sea.NAMES.size())
+			KEY_RIGHT: route = posmod(route+1,Sea.NAMES.size())
 			KEY_TAB: boat = (boat+1)%3
 			KEY_H: mode = (mode+1)%4
+			KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
+				practice_slot = posmod(practice_slot+(-1 if key==KEY_BRACKETLEFT else 1),4)
+				hud.queue_redraw()
+				return
+			KEY_Y:
+				_begin_outer_bar()
+				return
+			KEY_T:
+				_begin_outer_bar(true)
+				return
+			KEY_F5:
+				_begin_intercept(true)
+				return
+			KEY_F4:
+				_begin_intercept()
+				return
+			KEY_F12:
+				_begin_cargo(true)
+				return
+			KEY_F3:
+				_begin_cargo()
+				return
+			KEY_O:
+				_begin_dive_survey()
+				return
+			KEY_F6:
+				_begin_dive_survey(true)
+				return
+			KEY_F9:
+				_begin_sluice()
+				return
+			KEY_B:
+				practice_run = true
+				pilot = ""
+				_build(false)
+				return
 			KEY_ENTER, KEY_SPACE, KEY_W, KEY_UP, KEY_F, KEY_G:
 				pilot = "full" if key==KEY_F else ("care" if key==KEY_G else "")
 				_build(false)
@@ -204,30 +921,100 @@ func _key(key: int) -> void:
 			_: return
 		_build(true)
 	elif run.done!="":
-		if key == KEY_ENTER:
+		if key == KEY_I and _finish_wait<=0.0:
+			result_inspect = not result_inspect
+			hud.queue_redraw()
+		elif key == KEY_B and opening_practice_offer():
+			practice_slot = opening_practice_leg()
+			practice_run = true
+			pilot = ""
+			_build(false)
+		elif key == KEY_ENTER:
 			pilot = ""
 			_build(false)
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
-	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE]:
-		pilot = ""
-		if key==KEY_SPACE: assist = not assist
-		elif key in [KEY_W,KEY_UP,KEY_S,KEY_DOWN]: assist = false
+		elif key == KEY_N and run.done=="HOME" and not outer_bar_run and not cargo_run and not intercept_run:
+			route = next_course()
+			pilot = ""
+			_build(true)
+	elif sluice_run and key==KEY_E:
+		sluice.request()
+	elif (deep_survey_run or sluice_run) and key==KEY_F7:
+		survey_tap_helm = not survey_tap_helm
+		_brace_latched = false
+		_survey_clear_latches()
+		hud.queue_redraw()
+	elif (deep_survey_run or sluice_run) and survey_tap_helm and key in SURVEY_LATCH_KEYS:
+		_survey_held[key] = not _survey_held.get(key,false)
+		assist = false
+		careful_cruise = false
+	elif deep_survey_run and survey_tap_helm and key==KEY_F8:
+		# A bounded hold, matching the taught dive. Early presses do not queue.
+		_survey_dive_ticks = SURVEY_TAP_BURN_TICKS if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not _raw_boost() else 0
+	elif cargo_run and key==KEY_E:
+		_want_cargo = true
+	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
+		_take_helm()
+		if intercept_run and key in [KEY_X,KEY_F,KEY_Z]: return
+		if key==KEY_SPACE and brace_toggle_active():
+			_brace_latched = not _brace_latched
+		elif key==KEY_X:
+			_throw_input = 1
+		elif key==KEY_F:
+			assist = not assist
+			careful_cruise = false
+		elif key==KEY_Z:
+			careful_cruise = not careful_cruise
+			assist = false
+		elif key in [KEY_W,KEY_UP,KEY_S,KEY_DOWN]:
+			assist = false
+			careful_cruise = false
+
+func _request_quit() -> void:
+	if _quitting: return
+	_quitting = true
+	# Runtime-only mute; let the mixer retire voices before tearing down.
+	sound.set_muted(true)
+	var tree := get_tree()
+	tree.paused = true
+	await tree.create_timer(AUDIO_QUIT_DRAIN_SECONDS, true, false, true).timeout
+	tree.quit()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
 
+func _take_helm() -> void:
+	if pilot != "":
+		pilot = ""
+		run.say("YOU HAVE THE HELM",1.2)
+
+func salvage_status_text() -> String:
+	if not is_instance_valid(salvage):
+		return "NO SALVAGE"
+	return "THROW READY" if salvage.can_throw() else "THROW WAIT"
+
+func _take_throw_input() -> bool:
+	var requested := _throw_input
+	_throw_input = 0
+	match requested:
+		1: return salvage.throw_forward(run.hull)
+		2: return salvage.throw_towards(run.hull, _throw_aim)
+	return false
+
 func _physics_process(delta: float) -> void:
-	if frozen or not run: return
+	if _quitting or frozen or not run: return
 	if run.done!="":
 		if _finish_wait>0.0:
 			_finish_wait -= delta
 			# Keep the hull and any ejected riders moving through the splash.
 			run.hull.sail(run.sea,delta,0,0,false)
 			run.crew.tick(delta,false)
+			if cargo_run: cargo_job.step(run.sea,run.tick,false)
 			run.splash = run.crew.splash_positions()
 			spray.tick(delta)
+			outboard_gibs.tick(delta)
 			if _finish_wait<=0.0:
 				_finish_wait = 0.0
 				get_tree().paused = true
@@ -237,47 +1024,121 @@ func _physics_process(delta: float) -> void:
 	var steer := 0.0
 	var brace := false
 	if not menu:
-		brace = Input.is_key_pressed(KEY_SHIFT)
-		gas = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-		steer = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+		brace = _brace_latched if brace_toggle_active() else _helm_key(KEY_SPACE)
+		gas = float(_helm_key(KEY_W) or _helm_key(KEY_UP))-float(_helm_key(KEY_S) or _helm_key(KEY_DOWN))
+		steer = float(_helm_key(KEY_D) or _helm_key(KEY_RIGHT))-float(_helm_key(KEY_A) or _helm_key(KEY_LEFT))
+		if not ((deep_survey_run or sluice_run) and survey_tap_helm):
+			if is_zero_approx(gas): gas = _pad_motion.y-_pad_motion.z
+			if is_zero_approx(steer): steer = _pad_motion.x
+			if not brace_toggle_active(): brace = brace or bool(_pad_buttons.get(_pad_shoulder(false),false))
 		if assist: gas = 0.72
+		if careful_cruise: gas = 0.36
 		if pilot == "full": gas = 1.0
 		elif pilot == "care":
-			gas = 0.70
+			gas = run.hazards.care_throttle(run.hull.position.x) if run.hazards != null else 0.70
 			steer = clampf((-0.1-run.hull.rotation)*2.0-run.hull.angular_velocity*0.4,-1.0,1.0)
 			brace = true
+	precision_throttle = not menu and pilot == "" and _helm_key(KEY_CTRL)
+	if precision_throttle:
+		gas *= 0.48
 	var t := Time.get_ticks_usec()
 	var n := run.crew.aboard()
 	var old_gate := run.split
 	var rising := run.hull.air_time
-	run.step(gas,steer,brace)
+	var boost_allowed := not menu and pilot == ""
+	var raw_boost := _raw_boost()
+	var survey_dive := _survey_dive_ticks>0 and (deep_survey_run or sluice_run) and survey_tap_helm and not raw_boost
+	_survey_dive_ticks = maxi(0,_survey_dive_ticks-1) if survey_dive else 0
+	var boost := boost_allowed and (raw_boost or survey_dive)
+	var old_hits := salvage.hit_count
+	var threw := boost_allowed and not intercept_run and _take_throw_input()
+	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
+	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or Input.is_key_pressed(KEY_G)))
+	if sluice_run:
+		sluice.step(run.sea,run.tick)
+		if run.done=="HOME":
+			run.stars=0
+			if run.crew.aboard()!=2: run.done="CREW SHORT"
+			elif sluice.through.is_empty() or (sluice.prior_wet and not sluice.recovered): run.done="PASSAGE INCOMPLETE"
+	if not menu and dive_survey_run: _step_dive_survey()
+	if not menu and heroic_run: _step_heroic()
+	elif not menu and intercept_run: _step_intercept()
+	if not menu and cargo_run:
+		if cargo_job.step(run.sea,run.tick,_want_cargo): sound.cue("gate",0.75)
+		_want_cargo = false
+		if not cargo_job.outcome.is_empty() or not run.done.is_empty():
+			run.done = cargo_job.outcome if not cargo_job.outcome.is_empty() else "JOB ABORTED"
+			run.stars = 0
+	if not boost_allowed:
+		run.hull.sync_stern_boost_input(raw_boost)
+	if not menu and run.launched:
+		salvage.step(run.hazards, false)
+		if threw: sound.cue("pulse",0.32)
+		if salvage.hit_count != old_hits: sound.cue("break",0.68)
 	if not menu:
+		if run.hazards!=null and route==4 and run.hazards.dock_lock_entered:
+			sound.cue("field_live",0.66)
+		elif run.hazards!=null and run.hazards.event_phase==1 and run.hazards.event_kind>=0:
+			sound.cue(["shark_alert","gull_alert","beam_alert"][run.hazards.event_kind],0.83)
+		elif run.hazards!=null and route!=4 and run.hazards.event_phase==2:
+			sound.cue("field_live",0.66)
 		if n>run.crew.aboard(): sound.cue("overboard")
-		if old_gate!=run.split: sound.cue("gate")
+		if old_gate!=run.split:
+			sound.cue("gate")
+			if _ranked_origin() and run.split>0 and run.split<=_reference_splits.size():
+				var diff := (run.tick-int(_reference_splits[run.split-1]))/60.0
+				run.split_delta_text = "SPLIT %s%.2fS"%["-" if diff < 0.0 else "+",absf(diff)]
+				if run.hazards==null or run.hazards.active<0:
+					run.say(run.split_delta_text,0.95)
 		if run.hull.impact>0.32: sound.cue("splash",minf(run.hull.impact*0.8,1))
 		if rising<0.25 and run.hull.air_time>=0.25: sound.cue("air")
 		if not run.splash.is_empty(): sound.cue("splash",0.65)
 	spray.tick(delta)
 	var step := Time.get_ticks_usec()-t
+	outboard_gibs.tick(delta)
 	if menu or not run.launched: return
+	_sample_active_time(t+step)
 	_ticks+=1
 	_micros+=step
 	var b := run.hull
 	if b.impact>0.64: _shake = minf(4.8,3.0*b.impact)
 	if _file:
-		_file.store_line("%d,%.4f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%d,%d,%.0f"%[
+		_file.store_line("%d,%.4f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%d,%d,%.0f,%d"%[
 			run.tick,b.position.x,b.position.y,b.linear_velocity.x,b.linear_velocity.y,b.rotation,b.angular_velocity,
-			b.air_time,b.wet,b.impact,run.crew.aboard(),b.helm.datum,b.helm.authority,step,t-_started,Engine.get_frames_per_second()])
+			b.air_time,b.wet,b.impact,run.crew.aboard(),b.helm.datum,b.helm.authority,step,_active_us,Engine.get_frames_per_second(),t-_started])
 	if run.done!="": _end()
 
 func _camera(dt: float) -> void:
 	var b := run.hull
-	var z := (1.75 if menu else (1.65 if zoomed else 1.28))
+	var z := (1.46 if menu else (1.42 if zoomed else 1.04))
 	var follow := 0.40 if menu else 0.36
-	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*6.0)
+	var dive_frame := sluice_run and is_instance_valid(sluice) and not menu
+	var envelope := Rect2()
+	var mix := 0.0
+	if dive_frame:
+		envelope = sluice.vessel_envelope().grow(5.0)
+		var water: float = run.sea.height(b.position.x)
+		# Treat the local waterline as part of the shot while the hull descends.
+		mix = smoothstep(10.0,75.0,b.position.y-water)
+		if mix>0.0:
+			envelope = envelope.expand(Vector2(b.position.x,water-10.0))
+			z = minf(lerpf(z,minf(z,1.15),mix),232.0/maxf(envelope.size.y,1.0))
+			follow = lerpf(follow,0.94,mix)
+	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*lerpf(6.0,10.0,mix))
 	_zoom = lerpf(_zoom,z,alpha)
-	_x = lerpf(_x,b.position.x-(260 if menu else 234)/_zoom,alpha)
-	_y = lerpf(_y,Sea.LEVEL+(b.position.y-Sea.LEVEL)*follow-(215 if menu else 224)/_zoom,alpha)
+	look_astern = not menu and Input.is_key_pressed(KEY_F10)
+	var anchor := 260.0 if menu else 234.0-clampf(b.linear_velocity.x/6.0,-21.0,39.0)
+	if look_astern:
+		anchor = 456.0
+	_x = lerpf(_x,b.position.x-anchor/_zoom,alpha)
+	var vertical_anchor := 215.0 if menu else lerpf(224.0,201.0,mix)
+	_y = lerpf(_y,Sea.LEVEL+(b.position.y-Sea.LEVEL)*follow-vertical_anchor/_zoom,alpha)
+	if dive_frame:
+		# Clamp the *current* shot after easing, so a fast drop cannot outrun the camera.
+		# Buffers include pixel rounding and the largest gameplay shake.
+		_zoom = minf(_zoom,minf(232.0/maxf(envelope.size.y,1.0),548.0/maxf(envelope.size.x,1.0)))
+		_x = clampf(_x,envelope.end.x-594.0/_zoom,envelope.position.x-46.0/_zoom)
+		_y = clampf(_y,envelope.end.y-302.0/_zoom,envelope.position.y-70.0/_zoom)
 	_camera_ready = true
 	_shake = maxf(0.0,_shake-dt*17.0)
 	var shift := Vector2(-_x,-_y)*_zoom+Vector2(sin(timer*113),cos(timer*74))*_shake
@@ -296,6 +1157,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
+	if dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick
