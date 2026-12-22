@@ -16,6 +16,7 @@ const MINT := Color("91dfce")
 var crate: RigidBody2D
 var link: PinJoint2D
 var berth_latch: PinJoint2D
+var berth_receiver: Area2D
 var ship: RigidBody2D
 var cargo_id: RID
 var picked := false
@@ -58,6 +59,19 @@ func setup(hull: RigidBody2D, sea) -> void:
 	crate.add_child(solid)
 	add_child(crate)
 	cargo_id = crate.get_rid()
+	# This safety receiver sees native bodies, not visual markers or hull
+	# distance. Keep the moving waterline and settle limits independent.
+	berth_receiver = Area2D.new()
+	berth_receiver.collision_layer = 0
+	berth_receiver.collision_mask = LAYER
+	var receiver_x := (BERTH_LEFT + BERTH_RIGHT) * 0.5
+	berth_receiver.position = Vector2(receiver_x, sea.height(receiver_x))
+	var receiver_shape := CollisionShape2D.new()
+	var shaft := RectangleShape2D.new()
+	shaft.size = Vector2(BERTH_RIGHT - BERTH_LEFT - 16.0, 64.0)
+	receiver_shape.shape = shaft
+	berth_receiver.add_child(receiver_shape)
+	add_child(berth_receiver)
 	z_index = 6
 
 func _tow_point() -> Vector2:
@@ -81,6 +95,12 @@ func _in_berth(sea) -> bool:
 	var x := crate.position.x
 	var dz: float = crate.position.y-sea.height(x)
 	return x>=BERTH_LEFT+8.0 and x<=BERTH_RIGHT-8.0 and absf(dz)<=15.0
+
+func _receiver_has_cargo(body: RigidBody2D) -> bool:
+	return (
+		is_instance_valid(body) and cargo_id.is_valid() and body.get_rid() == cargo_id
+		and is_instance_valid(berth_receiver) and berth_receiver.overlaps_body(body)
+	)
 
 func _release() -> void:
 	if not is_instance_valid(link): return
@@ -116,7 +136,7 @@ func step(sea, tick: int, request: bool) -> bool:
 	var at_tow := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
 	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
 	ready_to_pick = original and not picked and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
-	unload_ready = picked and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED
+	unload_ready = picked and _receiver_has_cargo(crate) and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED
 	var changed := false
 	if request and is_instance_valid(link):
 		_release()
@@ -134,7 +154,7 @@ func step(sea, tick: int, request: bool) -> bool:
 	if loose and not changed:
 		# Off-berth or high-speed dumps do not magically gain custody. The
 		# free, same native body must actually remain in the marked water.
-		if original and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED and absf(crate.rotation)<0.65 and crate.position.x>=secured_x+84.0:
+		if _receiver_has_cargo(crate) and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED and absf(crate.rotation)<0.65 and crate.position.x>=secured_x+84.0:
 			settle_ticks += 1
 			if settle_ticks>=SETTLE:
 				_catch_in_berth()
@@ -151,7 +171,7 @@ func step(sea, tick: int, request: bool) -> bool:
 func status_text() -> String:
 	if is_instance_valid(link):
 		return "E UNLOAD / HOLD IT IN BERTH" if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=BERTH_LEFT else "CARRY TO THE TWIN POSTS")
-	if loose: return "CRATE SETTLING IN BERTH"
+	if loose: return "CRATE SETTLING IN BERTH" if settle_ticks>0 else "CRATE LOOSE / WATCH THE POSTS"
 	return "E SECURE CRATE" if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
 
 func _draw() -> void:

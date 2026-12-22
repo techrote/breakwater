@@ -5,6 +5,7 @@ var checks := 0
 var failures := 0
 var visual := false
 var g: Node
+var queued_frames := 0
 func _initialize() -> void: main.call_deferred()
 func check(ok: bool, description: String) -> void:
 	checks += 1
@@ -35,12 +36,42 @@ func capture(label: String) -> void:
 	var image := root.get_texture().get_image()
 	check(image.save_png(OS.get_environment("BREAKWATER_PROOF").path_join(label+".png"))==OK,"Saved real renderer "+label)
 
+func queue_capture(label: String) -> void:
+	if not visual: return
+	queued_frames += 1
+	RenderingServer.frame_post_draw.connect(func() -> void:
+		var image := root.get_texture().get_image()
+		check(image.save_png(OS.get_environment("BREAKWATER_PROOF").path_join(label+".png"))==OK,
+			"Saved real renderer "+label)
+		queued_frames -= 1
+	, CONNECT_ONE_SHOT)
+
+func receiver_negative(c) -> void:
+	# A different native body inside the sensor cannot impersonate cargo.
+	var other := RigidBody2D.new()
+	other.position = c.berth_receiver.position
+	other.freeze = true
+	other.collision_layer = c.LAYER
+	other.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 4.0
+	shape.shape = circle
+	other.add_child(shape)
+	c.add_child(other)
+	for i in 3: await physics_frame
+	check(c.berth_receiver.overlaps_body(other), "Rapier receiver saw wrong native body")
+	check(not c._receiver_has_cargo(other) and not c._receiver_has_cargo(c.crate),
+		"Wrong overlapping body does not substitute for the original crate")
+	other.queue_free()
+
 func drive(arm: String, settling: int) -> void:
 	var c = g.cargo_job
 	var id: RID = c.crate.get_rid()
 	var mass: float = c.crate.mass
 	check(g.cargo_run and not g._ranked_origin() and not g.sandbox_run and g._reference_splits.is_empty(),"Trial exclusive and unranked")
 	check(c.crate is RigidBody2D and c.crate.collision_layer==512 and (g.run.hull.collision_mask&512)!=0,"Native cargo layers")
+	if arm=="empty": await receiver_negative(c)
 	for i in settling:
 		await physics_frame
 	tap(KEY_E)
@@ -52,9 +83,13 @@ func drive(arm: String, settling: int) -> void:
 	key(KEY_W,true)
 	var loaded := false
 	var dropped := false
+	var captured_settle := false
 	for i in 1200:
 		await physics_frame
 		if g.run.done!="": break
+		if arm=="safe" and not captured_settle and c.settle_ticks>=6:
+			queue_capture("03-loose-settle")
+			captured_settle = true
 		if i%100==99: dump(arm+"-progress")
 		if not loaded and c.ready_to_pick and arm!="empty":
 			dump(arm+"-reach")
@@ -77,22 +112,35 @@ func drive(arm: String, settling: int) -> void:
 				dump("early-drop")
 				tap(KEY_E)
 				dropped = true
-			elif arm=="safe" and c.crate.position.x>=416.0:
+			elif arm in ["safe","blind"] and c.crate.position.x>=416.0:
 				key(KEY_W,false)
 				# Braking has real distance. Remain braced and wait for the
 				# same body to be slow inside the berth, not merely hull x.
 				if c.crate.linear_velocity.x>33.0: key(KEY_S,true)
 				else: key(KEY_S,false)
 				if c.unload_ready:
+					check(c.berth_receiver.overlaps_body(c.crate), "Ordinary approach put the original crate inside the native receiver")
+					if arm=="blind": c.berth_receiver.set_collision_mask_value(10,false)
 					dump("safe-drop")
 					tap(KEY_E)
 					dropped = true
 					key(KEY_S,false)
+		if arm=="blind" and dropped and i>7 and c.loose and not c.berth_receiver.overlaps_body(c.crate):
+			# Use the same ordinary approach/release control policy. Disable
+			# only receiver sensing, not the physical trajectory.
+			for j in c.SETTLE+3: await physics_frame
+			break
 	if arm!="empty" and arm!="held":
 		check(loaded and dropped and c.loose and not is_instance_valid(c.link),"Used separate native secure and release edges")
 		check(c.crate.get_rid()==id and c.crate.mass==mass,"Release retained native identity and mass")
 	if arm=="safe":
-		check(g.run.done=="CARGO DELIVERED" and c.settle_ticks==c.SETTLE and c._in_berth(g.run.sea) and is_instance_valid(c.berth_latch) and c.berth_latch.get_node_or_null(c.berth_latch.node_b)==c.crate,"Same freed body physically settled between berth posts")
+		check(g.run.done=="CARGO DELIVERED" and c.settle_ticks==c.SETTLE and c._in_berth(g.run.sea) and c._receiver_has_cargo(c.crate) and is_instance_valid(c.berth_latch) and c.berth_latch.get_node_or_null(c.berth_latch.node_b)==c.crate,"Same freed body physically settled between berth posts")
+	elif arm=="blind":
+		check(c._in_berth(g.run.sea) and c.crate.linear_velocity.length()<=c.UNLOAD_SPEED
+			and absf(c.crate.rotation)<0.65 and c.crate.position.x>=c.secured_x+84.0,
+			"Matched release still meets the geometry, speed, angle and distance criteria")
+		check(g.run.done=="" and c.settle_ticks==0 and not is_instance_valid(c.berth_latch),
+			"Without native receiver sensing the same release cannot earn credit")
 	elif arm=="early":
 		check(g.run.done=="CARGO LOST" and c.settle_ticks==0,"Premature drop cannot score")
 	elif arm=="rush":
@@ -108,7 +156,8 @@ func drive(arm: String, settling: int) -> void:
 		for i in 65:
 			await physics_frame
 		check(c.crate.get_rid()==id and c.crate.position.distance_to(berth_at)<3.0,"Berth actually holds the same crate through results")
-		await capture("03-delivered")
+		await capture("04-delivered")
+		if visual: check(captured_settle and queued_frames==0, "Captured the free settling phase without stopping physics")
 
 func main() -> void:
 	visual = not OS.get_environment("BREAKWATER_PROOF").is_empty()
@@ -132,7 +181,7 @@ func main() -> void:
 	for k in [KEY_K,KEY_J,KEY_L,KEY_U]: tap(k)
 	await capture("01-dock")
 	tap(KEY_F3)
-	for arm in (["safe"] if visual else ["safe","early","rush","held","empty","safe"]):
+	for arm in (["safe"] if visual else ["safe","blind","early","rush","held","empty","safe"]):
 		var id: RID=g.cargo_job.crate.get_rid()
 		await drive(arm,60 if checks>40 else 0)
 		check(FileAccess.get_file_as_bytes(SLOT)==seeded,"Normal PB, splits and medals are byte-identical")
