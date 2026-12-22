@@ -92,7 +92,7 @@ func _draw() -> void:
 		return
 
 	# Armored thruster housings and the true wetted outline.
-	for x: int in ([-64,-58] if m==2 or m==3 else [-62]):
+	for x: int in boat.outboard_housings():
 		_poly([x,-14,x+8,-14,x+9,-3,x+6,10,x+3,11,x+2,0,x,-1],VOID)
 		_box(x+1,-12,6,8,TUNGSTEN)
 		_box(x+1,-11,7,1,ZINC)

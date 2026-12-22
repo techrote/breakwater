@@ -7,6 +7,7 @@ var _tip := CircleShape2D.new()
 var _previous := Vector2.ZERO
 var _primed := false
 var _powered := false
+var _rotor_speed := 0.0
 var _parts: Dictionary = {}
 var _struck: Dictionary = {}
 var _strike_cap := MAX_STRIKES
@@ -15,7 +16,7 @@ func _init(cap := MAX_STRIKES) -> void:
 	_strike_cap = clampi(cap,MAX_STRIKES,4)
 	_tip.radius = RADIUS
 
-func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, rows: Array[Dictionary], tick: int, dt: float) -> Array[Dictionary]:
+func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, rows: Array[Dictionary], tick: int, dt: float, rotor_speed := 0.0) -> Array[Dictionary]:
 	var emitted: Array[Dictionary] = []
 	var excluded: Array[RID] = []
 	var next_parts := {}
@@ -36,7 +37,12 @@ func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, ro
 			var new_pose := p.global_transform
 			var rider_velocity := (new_pose.origin-old_pose.origin)/dt
 			var motor_velocity := (point-_previous)/dt
-			var relative_speed := (motor_velocity-rider_velocity).length()
+			var sweep_speed := (motor_velocity-rider_velocity).length()
+			# The enclosing circle is the game rotor's swept volume. A seated
+			# or near-miss body still cannot be hit. A turning rotor does not
+			# require forward motion of the boat once native overlap is proved.
+			var blade_speed := minf(rotor_speed,_rotor_speed)
+			var relative_speed := maxf(sweep_speed,blade_speed)
 			if relative_speed < MIN_SPEED:
 				continue
 			# Trace the old motor location in this body's local frame, then express
@@ -70,7 +76,8 @@ func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, ro
 			var event_point: Vector2 = old_pose.interpolate_with(new_pose,fraction) * (new_pose.affine_inverse()*contact)
 			earliest[passenger]={"tick":tick,"passenger":passenger,"rider":passenger,"part":row.part,
 				"point":event_point,"velocity":motor_velocity,"motor_velocity":motor_velocity,
-				"rider_velocity":rider_velocity,"relative_speed":relative_speed,"fraction":fraction}
+				"rider_velocity":rider_velocity,"relative_speed":relative_speed,"sweep_speed":sweep_speed,
+				"rotor_speed":blade_speed,"fraction":fraction}
 		var ids := earliest.keys()
 		ids.sort()
 		for passenger in ids:
@@ -81,4 +88,5 @@ func observe(space: PhysicsDirectSpaceState2D, point: Vector2, powered: bool, ro
 	_parts=next_parts
 	_primed=true
 	_powered=powered
+	_rotor_speed=rotor_speed
 	return emitted

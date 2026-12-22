@@ -86,6 +86,16 @@ func setup(id: int) -> void:
 	assert(configured)
 	_reference_draft = [6.8,5.8,6.35,7.1][id]
 
+func outboard_housings() -> Array[int]:
+	var result: Array[int] = []
+	result.assign([-64,-58] if craft >= 2 else [-62])
+	return result
+
+func outboard_rotor_world(housing: int) -> Vector2:
+	# The lower hub in the visible motor casing, not the propulsion force
+	# anchor inside the stern. Keep propulsion and water grip unchanged.
+	return to_global(Vector2((float(housing)+4.5)*beam,9.5))
+
 func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := false, dive := false) -> void:
 	impact = 0.0
 	landing_force = 0.0

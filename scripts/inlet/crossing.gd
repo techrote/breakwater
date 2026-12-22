@@ -7,7 +7,8 @@ const OutboardContact := preload("res://scripts/inlet/outboard_contact.gd")
 signal outboard_strike(event: Dictionary)
 var outboard_strikes: Array[Dictionary] = []
 var outboard_contacts: Array[Dictionary] = []
-var _outboard := OutboardContact.new()
+var _outboards: Array[OutboardContact] = []
+var _struck_riders: Dictionary = {}
 var hazards: Hazards
 var sea: Sea
 var hull: Hull
@@ -57,8 +58,11 @@ func prepare(route: int, craft: int, practice_start := 0, outer_bar := false, he
 	if four:
 		hull.seats.assign([Vector2(-54,-13),Vector2(-21,-13),Vector2(12,-13),Vector2(45,-13)])
 		hull.collision_mask |= Crew.HEAVY_CREW_MASK
-		_outboard = OutboardContact.new(4)
 	crew.setup(hull,hull.seats,sea.height,four)
+	_outboards.clear()
+	_struck_riders.clear()
+	for ignored in hull.outboard_housings():
+		_outboards.append(OutboardContact.new(crew.total()))
 	_was_aboard = crew.total()
 	if not Hazards.SCHEDULE[route].is_empty():
 		hazards = Hazards.new()
@@ -159,9 +163,24 @@ func _observe_outboard(dt: float) -> void:
 		var rider = crew._riders[i]
 		for part: RigidBody2D in rider.parts:
 			rows.append({"passenger":i,"body":part,"part":part.get("kind"),"released":rider.seat==null})
-	var point := hull.to_global(Vector2(-52.0*hull.beam,11.0))
-	var running := absf(hull.pilot.throttle)>=0.09 and hull.grip>=0.20
-	outboard_strikes = _outboard.observe(get_world_2d().direct_space_state,point,running,rows,tick,dt)
-	for event: Dictionary in outboard_strikes:
+	var candidates: Dictionary = {}
+	var throttle := absf(hull.pilot.throttle)
+	var housings := hull.outboard_housings()
+	for i in housings.size():
+		var point := hull.outboard_rotor_world(housings[i])
+		var running := throttle >= 0.09 and point.y >= sea.height(point.x)+0.65
+		var spin := (52.0+88.0*throttle) if running else 0.0
+		for event in _outboards[i].observe(get_world_2d().direct_space_state,point,running,rows,tick,dt,spin):
+			var rider := int(event.rider)
+			if _struck_riders.has(rider): continue
+			event["rotor"] = i
+			if not candidates.has(rider) or float(event.fraction) < float(candidates[rider].fraction):
+				candidates[rider] = event
+	var ids := candidates.keys()
+	ids.sort()
+	for rider in ids:
+		_struck_riders[rider] = true
+		var event: Dictionary = candidates[rider]
+		outboard_strikes.append(event)
 		outboard_contacts.append(event.duplicate())
 		outboard_strike.emit(event.duplicate())
