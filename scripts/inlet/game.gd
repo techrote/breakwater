@@ -42,7 +42,10 @@ var coast: Backdrop
 var back: Water
 var spray: Water
 var outboard_gibs: OutboardGibs
-var show_outboard_gibs := true
+# Editor/debug builds default on. Release exports and production-tagged
+# portable distributions start off until the player explicitly opts in.
+var show_outboard_gibs := OS.is_debug_build() and not FileAccess.file_exists("res://breakwater-release-defaults.flag") and not OS.get_cmdline_user_args().has("--production-defaults")
+var _saved_gibs: Variant = null
 var salvage: PhysicalThrow
 var precision_throttle := false
 var look_astern := false
@@ -174,6 +177,7 @@ func _ready() -> void:
 			"--mute": muted = true
 			"--flat-water": water_effects = false
 			"--no-outboard-gibs": show_outboard_gibs = false
+			"--outboard-gibs": show_outboard_gibs = true
 	sound.set_muted(muted)
 	_build(pilot=="" and not _quick)
 
@@ -182,6 +186,10 @@ func _load_options() -> void:
 	if opts.load(OPTIONS)!=OK: return
 	water_effects = bool(opts.get_value("display","water",true))
 	zoomed = bool(opts.get_value("display","close_camera",false))
+	var saved_gibs: Variant = opts.get_value("display","outboard_gibs",null)
+	if saved_gibs is bool:
+		_saved_gibs = saved_gibs
+		show_outboard_gibs = saved_gibs
 	muted = bool(opts.get_value("audio","muted",false))
 	var swap: Variant = opts.get_value("controller","swap_shoulders",false)
 	pad_swap_shoulders = swap is bool and swap
@@ -192,6 +200,7 @@ func _save_options() -> void:
 	var opts := ConfigFile.new()
 	opts.set_value("display","water",water_effects)
 	opts.set_value("display","close_camera",zoomed)
+	if _saved_gibs is bool: opts.set_value("display","outboard_gibs",_saved_gibs)
 	opts.set_value("audio","muted",muted)
 	opts.set_value("controller","swap_shoulders",pad_swap_shoulders)
 	opts.set_value("controller","toggle_brace",toggle_brace)
@@ -809,6 +818,13 @@ func _key(key: int) -> void:
 		return
 	if menu and key==KEY_F10:
 		pad_swap_shoulders = not pad_swap_shoulders
+		_save_options()
+		hud.queue_redraw()
+		return
+	if key==KEY_SEMICOLON:
+		show_outboard_gibs = not show_outboard_gibs
+		_saved_gibs = show_outboard_gibs
+		outboard_gibs.set_effect_enabled(show_outboard_gibs)
 		_save_options()
 		hud.queue_redraw()
 		return

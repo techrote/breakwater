@@ -51,7 +51,7 @@ def safe(name: str) -> bool:
                and not re.search(r'[\\:*?"<>|\x00-\x1F]', p)
                and not re.fullmatch(r"(?i)con|prn|aux|nul|com[1-9]|lpt[1-9]", p.split(".")[0]) for p in parts)
 
-def build(repo: pathlib.Path, pin: str, version: str, engine: pathlib.Path, output: pathlib.Path) -> dict:
+def build(repo: pathlib.Path, pin: str, version: str, engine: pathlib.Path, output: pathlib.Path, *, production_defaults: bool = False) -> dict:
     if not re.fullmatch(r"[0-9a-f]{40}", pin) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-rc[0-9]+", version):
         raise ValueError("Use a full commit and a version such as 0.1.0-rc1")
     if git(repo, "rev-parse", f"{pin}^{{commit}}").decode().strip() != pin:
@@ -83,12 +83,15 @@ def build(repo: pathlib.Path, pin: str, version: str, engine: pathlib.Path, outp
             payload[name] = z.read(name)
             if sha(payload[name]) != expected:
                 raise ValueError(f"Pinned engine binary does not match: {name}")
+    if production_defaults:
+        payload["breakwater-release-defaults.flag"] = b"Production defaults; players can opt in.\n"
     payload["Start Breakwater.cmd"] = WRAPPER.replace("\n", "\r\n").encode("ascii")
     payload["START HERE.txt"] = (
         f"Breakwater private Windows x64 candidate {version} ({pin[:12]})\n\n"
         "Extract the entire ZIP to a new writable folder. Double-click Start Breakwater.cmd. No separate Godot is needed.\n"
         "First run initializes a local cache; keep the console open while the dock loads. Choose Palm Cut, default Inlet Runner, Enter.\n"
         "W/S power, A/D trim, Space brace, P pause, R retry, Esc back to dock and Esc again to exit. I or F1 opens the field guide.\n"
+        "Gibs toggles on the dock or pause screen; semicolon is the shortcut.\n"
         "Campaign runs carry the same riders home; a clean run can set a personal best. F5 Heroic Endangerment is a separate unranked active-hazard challenge.\n\n"
         "This folder keeps its own PreviewProfile. Existing installed game data is never copied or migrated automatically.\n"
         "To move an earlier portable preview's progress, close both games, keep the old folder as a backup, then copy its PreviewProfile "
@@ -99,7 +102,7 @@ def build(repo: pathlib.Path, pin: str, version: str, engine: pathlib.Path, outp
         "The packaged files' SHA256 hashes are in CONTENTS.sha256; the ZIP's checksum is supplied separately.\n"
     ).encode("utf-8")
     payload["BUILD.json"] = json_bytes({"version":version,"source":pin,"tree":tree,"source_archive_sha256":sha(source_zip),
-                                       "zlib":zlib.ZLIB_RUNTIME_VERSION,"engine":BIN,"platform":"Windows x86-64","disposition":"private candidate; no public grant"})
+                                       "zlib":zlib.ZLIB_RUNTIME_VERSION,"production_defaults":production_defaults,"engine":BIN,"platform":"Windows x86-64","disposition":"private candidate; no public grant"})
     payload["CONTENTS.sha256"] = ("".join(f"{sha(payload[n])}  {n}\n" for n in sorted(payload))).encode("utf-8")
     root = f"Breakwater-{version}-Windows-x64"
     with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=4) as z:
@@ -120,8 +123,9 @@ def main() -> None:
         p.add_argument("--"+k, type=pathlib.Path, required=True)
     for k in ("commit","version"):
         p.add_argument("--"+k, required=True)
+    p.add_argument("--production-defaults", action="store_true", help="Start with gibs off in new player profiles.")
     a=p.parse_args()
-    print(json.dumps(build(a.repo,a.commit,a.version,a.engine,a.output), indent=2, sort_keys=True))
+    print(json.dumps(build(a.repo,a.commit,a.version,a.engine,a.output,production_defaults=a.production_defaults), indent=2, sort_keys=True))
 
 if __name__ == "__main__":
     main()

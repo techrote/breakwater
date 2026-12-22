@@ -8,6 +8,12 @@ var flecks: Array[Dictionary] = []
 var fired := {}
 var enabled := true
 
+func set_effect_enabled(value: bool) -> void:
+	enabled = value
+	if not enabled:
+		flecks.clear()
+		queue_redraw()
+
 func burst(event: Dictionary) -> void:
 	if not enabled:
 		return
