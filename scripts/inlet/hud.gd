@@ -207,7 +207,7 @@ func _field_guide() -> void:
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
 	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / M MUTE. DEMOS NEVER COUNT.",ICE)
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
-	_button(70,300,174,"I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
+	_button(70,300,174,"Y / B  CLOSE GUIDE" if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
 	_text(260,302,"O SURVEY / F6 DEEP: CTRL+W+D TO LAUNCH",CYAN)
 	_text(260,316,"RELEASE DRIVE. BRACE, DIVE, KEEP BRACING.",ICE)
 
@@ -386,7 +386,7 @@ func _draw() -> void:
 		_text(186,159,"HOLD SPACE BEFORE IMPACT TO BRACE")
 		_text(186,176,"W OR S DISENGAGES CRUISE")
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
-		_button(324,200,124,"ESC  DOCK",KEY_ESCAPE,ICE)
+		_button(324,200,124,"B  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
 
 # Central notices and the lower departure panel use overlapping vertical space.
 # Notices (including an actual demo takeover) get first claim.

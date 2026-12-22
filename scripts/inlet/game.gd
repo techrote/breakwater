@@ -742,6 +742,8 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_LEFT: _key(KEY_LEFT)
 				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
 				JOY_BUTTON_Y: _key(KEY_I)
+				JOY_BUTTON_B:
+					if show_help: _key(KEY_ESCAPE)
 				JOY_BUTTON_RIGHT_STICK: _key(KEY_F10)
 				JOY_BUTTON_LEFT_STICK: _key(KEY_F11)
 		elif run.done!="":
@@ -749,6 +751,7 @@ func _pad_event(event: InputEvent) -> void:
 			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
 			elif event.button_index==JOY_BUTTON_Y: _key(KEY_I)
 			elif event.button_index==JOY_BUTTON_X and opening_practice_offer(): _key(KEY_B)
+		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
 			if event.button_index==JOY_BUTTON_X: _key(KEY_X)
