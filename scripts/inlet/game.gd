@@ -114,6 +114,7 @@ var _path := ""
 var _file: FileAccess
 var _last_write := 0
 var _finish_wait := 0.0
+var result_inspect := false
 var _camera_ready := false
 var _started := 0
 var _active_us := 0
@@ -510,6 +511,7 @@ func _helm_key(key: int) -> bool:
 	return bool(_survey_held.get(key,false)) if (deep_survey_run or sluice_run) and survey_tap_helm else Input.is_key_pressed(key)
 
 func _build(dock: bool) -> void:
+	result_inspect = false
 	_brace_latched = false
 	_survey_clear_latches()
 	if dock: survey_tap_helm = false
@@ -739,6 +741,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif run.done!="":
 			if event.button_index==JOY_BUTTON_A: _key(KEY_ENTER)
 			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
+			elif event.button_index==JOY_BUTTON_Y: _key(KEY_I)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
 			if event.button_index==JOY_BUTTON_X: _key(KEY_X)
@@ -889,7 +892,10 @@ func _key(key: int) -> void:
 			_: return
 		_build(true)
 	elif run.done!="":
-		if key == KEY_ENTER:
+		if key == KEY_I and _finish_wait<=0.0:
+			result_inspect = not result_inspect
+			hud.queue_redraw()
+		elif key == KEY_ENTER:
 			pilot = ""
 			_build(false)
 		elif key == KEY_TAB:

@@ -49,6 +49,7 @@ func _button(x: int,y: int,width: int,label: String,key: int,tint: Color,lit:=fa
 		if key==KEY_ENTER: label = label.replace("ENTER","A")
 		elif key==KEY_TAB: label = label.replace("TAB","X" if ui.menu else "B")
 		elif key==KEY_P: label = label.replace("P  ","START ")
+		elif key==KEY_I: label = label.replace("I  ","Y  ")
 	var area := Rect2(x,y,width,19)
 	targets[area] = key
 	var over := area.has_point(get_local_mouse_position())
@@ -336,7 +337,13 @@ func _draw() -> void:
 		_text(335-w/2,59,notice,RED if strike_notice else LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
-	_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+	if show_results:
+		var detail := "%s / %d/%d HELD / %sS"%[r.done,crew,capacity,_time(r.tick)]
+		if not r.loss_cause.is_empty(): detail += " / "+r.loss_cause
+		_text(10,332,_short_title(detail,75),PAPER)
+		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
+	else:
+		_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(),LEMON)
@@ -350,7 +357,7 @@ func _draw() -> void:
 			_text(10,331,"TAP CTRL+W+D TO DIAMOND / TAP AGAIN TO RELEASE / SPACE BRACE / F8 DIVE" if ui.dive_survey_leg==0 else "SPACE BRACE / F8 DIVE AT THE DIAMOND",ICE)
 	var jet_text := "TAP HELM ON" if ui.sluice_run and ui.survey_tap_helm else ("F7 TAP HELM" if ui.sluice_run else jet_status_text())
 	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
-	_text(536,331,jet_text,jet_tint)
+	if not show_results: _text(536,331,jet_text,jet_tint)
 	var brace_hint := ("BRACE ON" if r.braced else "BRACE OFF") if ui.brace_toggle_active() else ("BRACED" if r.braced else "LOOSE")
 	_text(10,346,brace_hint,LEMON if r.braced else PAPER)
 	_text(80,346,("PREC" if ui.precision_throttle else ("CAREFUL" if ui.careful_cruise else ("CRUISE" if ui.assist else "MOTOR"))),CYAN)
@@ -371,7 +378,7 @@ func _draw() -> void:
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
 		_text(186,75,tip,PAPER)
 	if show_results:
-		_card()
+		if not ui.result_inspect: _card()
 	elif ui.frozen:
 		_panel(168,92,304,146,LEMON)
 		_text(186,109,"TRANSIT PAUSED",PAPER,2)
