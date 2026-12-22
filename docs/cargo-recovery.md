@@ -18,3 +18,23 @@ Going quickly through the boom is faster, but throwing away that speed is part o
 ## Verification
 
 `Breakwater.ps1 -Verify` includes raw Game input success, early release, fast in-berth release, pass-through still attached, no pickup, retry and isolated record cases. The original crate must stay in the receiver under real physics; a separate rigid body that overlaps it and a geometrically valid release with sensing disabled both fail to earn credit. On a candidate with Godot 4.7 and Rapier2D v0.35.2, also test the same short drive in a clean visible renderer and examine dock targets and scoring placement.
+
+## Optional Lee Tow (F12 at the dock)
+
+A separate unranked Still Reach contract, with the Rescue Runner and two crew.
+The same crate travels more than 450 world pixels under tow, across a wave
+group bracketed by amber flags. Ease off before the flags and use Ctrl
+precision across the exposed water. If the crate leaves the water and slams
+back in too hard, the actual native tow joint parts before the berth. A quiet
+band follows the second flag; start braking **before** the taller mint posts.
+
+Inside the lee receiver, use **E** when UNLOAD appears. Sealed freight can settle
+on either broad face, but not on an edge. The same freed crate and native
+receiver still have to meet the 18-tick settlement rule. F3 keeps the shorter
+original contract, including its upright crate tolerance. Nothing about the
+campaign, saved records or other side-mode bindings changes.
+
+The raw-input test approaches normally from the dock, compares precision and
+full-throttle over the same exposed group, and checks an early dump plus a
+second precision start. This demonstrates game behavior, not a human
+playthrough or a claim that every timing is safe.

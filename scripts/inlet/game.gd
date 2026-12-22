@@ -74,6 +74,7 @@ var intercept_run := false
 var intercept_job: InterceptJob
 var _intercept_return := Vector2i.ZERO
 var cargo_run := false
+var lee_tow := false
 var cargo_job: CargoJob
 var _want_cargo := false
 var _cargo_return := Vector2i.ZERO
@@ -287,13 +288,14 @@ func _step_intercept() -> void:
 		run.done = intercept_job.outcome
 		run.stars = 0
 
-func _begin_cargo() -> void:
+func _begin_cargo(exposed := false) -> void:
 	_cargo_return = Vector2i(route,boat)
 	route = 5
 	boat = 2
 	pilot = ""
 	practice_run = false
 	cargo_run = true
+	lee_tow = exposed
 	_build(false)
 
 func _leave_cargo() -> void:
@@ -301,6 +303,7 @@ func _leave_cargo() -> void:
 	route = _cargo_return.x
 	boat = _cargo_return.y
 	cargo_run = false
+	lee_tow = false
 
 func _begin_sluice() -> void:
 	_sluice_return=Vector2i(route,boat)
@@ -542,7 +545,7 @@ func _build(dock: bool) -> void:
 	run = Course.new()
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
-	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run)
+	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
 	if sluice_run:
 		sluice=Sluice.new()
 		sluice.z_index=3
@@ -551,7 +554,7 @@ func _build(dock: bool) -> void:
 	if cargo_run:
 		cargo_job = CargoJob.new()
 		run.add_child(cargo_job)
-		cargo_job.setup(run.hull,run.sea)
+		cargo_job.setup(run.hull,run.sea,lee_tow)
 	run.hull.sync_stern_boost_input(_raw_boost())
 	_reference_splits = [] if dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
@@ -643,7 +646,7 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"fowl_intercept":intercept_run and not heroic_run,"heroic":heroic_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"lee_tow":lee_tow,"fowl_intercept":intercept_run and not heroic_run,"heroic":heroic_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
@@ -836,6 +839,9 @@ func _key(key: int) -> void:
 				return
 			KEY_F4:
 				_begin_intercept()
+				return
+			KEY_F12:
+				_begin_cargo(true)
 				return
 			KEY_F3:
 				_begin_cargo()

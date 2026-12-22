@@ -10,6 +10,16 @@ const SETTLE := 18
 const PICK_RADIUS := 19.0
 const PICK_SPEED := 47.0
 const UNLOAD_SPEED := 37.0
+const LEE_LEFT := 730.0
+const LEE_RIGHT := 842.0
+const LEE_BREAKWATER := 955.0
+const LEE_TOW_LIMIT := 115.0
+var lee_tow := false
+var berth_left := BERTH_LEFT
+var berth_right := BERTH_RIGHT
+var breakwater := BREAKWATER
+var peak_immersion_speed := 0.0
+var _was_out := false
 const G := 300.0
 const AMBER := Color("ffc672")
 const MINT := Color("91dfce")
@@ -36,7 +46,12 @@ class Crate extends RigidBody2D:
 		draw_line(Vector2(-8,5),Vector2(8,-5),Color("d29b57"),2)
 		draw_rect(Rect2(-10,-7,20,14),Color("20292b"),false,1.0)
 
-func setup(hull: RigidBody2D, sea) -> void:
+func setup(hull: RigidBody2D, sea, exposed := false) -> void:
+	lee_tow = exposed
+	if lee_tow:
+		berth_left = LEE_LEFT
+		berth_right = LEE_RIGHT
+		breakwater = LEE_BREAKWATER
 	ship = hull
 	_sea = sea
 	crate = Crate.new()
@@ -64,11 +79,11 @@ func setup(hull: RigidBody2D, sea) -> void:
 	berth_receiver = Area2D.new()
 	berth_receiver.collision_layer = 0
 	berth_receiver.collision_mask = LAYER
-	var receiver_x := (BERTH_LEFT + BERTH_RIGHT) * 0.5
+	var receiver_x := (berth_left + berth_right) * 0.5
 	berth_receiver.position = Vector2(receiver_x, sea.height(receiver_x))
 	var receiver_shape := CollisionShape2D.new()
 	var shaft := RectangleShape2D.new()
-	shaft.size = Vector2(BERTH_RIGHT - BERTH_LEFT - 16.0, 64.0)
+	shaft.size = Vector2(berth_right - berth_left - 16.0, 64.0)
 	receiver_shape.shape = shaft
 	berth_receiver.add_child(receiver_shape)
 	add_child(berth_receiver)
@@ -91,10 +106,16 @@ func _water(sea) -> void:
 		# Soft breakaway mooring, not freeze or teleport. Pickup removes tension.
 		crate.apply_central_force(Vector2(clampf((SPAWN_X-crate.position.x)*32.0-crate.linear_velocity.x*6.0,-660.0,660.0),0.0))
 
+func _level_enough() -> bool:
+	# The lee contract hauls sealed freight: either broad face can rest
+	# against the receiver, but a crate tumbling onto an edge cannot.
+	var angle := wrapf(crate.rotation + PI*0.5, 0.0, PI) - PI*0.5 if lee_tow else crate.rotation
+	return absf(angle) < 0.65
+
 func _in_berth(sea) -> bool:
 	var x := crate.position.x
 	var dz: float = crate.position.y-sea.height(x)
-	return x>=BERTH_LEFT+8.0 and x<=BERTH_RIGHT-8.0 and absf(dz)<=15.0
+	return x>=berth_left+8.0 and x<=berth_right-8.0 and absf(dz)<=15.0
 
 func _receiver_has_cargo(body: RigidBody2D) -> bool:
 	return (
@@ -137,6 +158,20 @@ func step(sea, tick: int, request: bool) -> bool:
 	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
 	ready_to_pick = original and not picked and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
 	unload_ready = picked and _receiver_has_cargo(crate) and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED
+	if lee_tow and is_instance_valid(link):
+		# Measure the same physical crate meeting the moving surface. A
+		# hard downward re-entry can tear the tow off before reaching the lee.
+		var sample_x := crate.position.x
+		var depth: float = crate.position.y + 5.0 - sea.height(sample_x)
+		if _was_out and depth >= 0.0:
+			var immersion: float = crate.linear_velocity.y - sea.velocity(sample_x)
+			peak_immersion_speed = maxf(peak_immersion_speed, immersion)
+			if immersion > LEE_TOW_LIMIT:
+				_release()
+				outcome = "TOW LINE PARTED"
+				queue_redraw()
+				return true
+		_was_out = depth < 0.0
 	var changed := false
 	if request and is_instance_valid(link):
 		_release()
@@ -154,23 +189,27 @@ func step(sea, tick: int, request: bool) -> bool:
 	if loose and not changed:
 		# Off-berth or high-speed dumps do not magically gain custody. The
 		# free, same native body must actually remain in the marked water.
-		if _receiver_has_cargo(crate) and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED and absf(crate.rotation)<0.65 and crate.position.x>=secured_x+84.0:
+		if _receiver_has_cargo(crate) and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED and _level_enough() and crate.position.x>=secured_x+(450.0 if lee_tow else 84.0):
 			settle_ticks += 1
 			if settle_ticks>=SETTLE:
 				_catch_in_berth()
 				outcome = "CARGO DELIVERED"
 		else:
 			settle_ticks = 0
-			if crate.position.x < BERTH_LEFT-18.0 or crate.position.x > BERTH_RIGHT+24.0 or crate.position.y > 360:
+			if crate.position.x < berth_left-18.0 or crate.position.x > berth_right+24.0 or crate.position.y > 360:
 				outcome = "CARGO LOST"
-	if outcome.is_empty() and (ship.position.x>BREAKWATER or tick>=LIMIT):
+	if outcome.is_empty() and (ship.position.x>breakwater or tick>=LIMIT):
 		outcome = "BERTH MISSED" if picked else "CRATE NOT RECOVERED"
 	queue_redraw()
 	return changed
 
 func status_text() -> String:
+	if lee_tow and is_instance_valid(link) and crate.position.x>=365.0 and crate.position.x<680.0:
+		return "ROUGH WATER / CTRL SLOW TOW"
+	if lee_tow and is_instance_valid(link) and crate.position.x>=680.0 and not unload_ready:
+		return "LEE BERTH / START BRAKING"
 	if is_instance_valid(link):
-		return "E UNLOAD / HOLD IT IN BERTH" if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=BERTH_LEFT else "CARRY TO THE TWIN POSTS")
+		return "E UNLOAD / HOLD IT IN BERTH" if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=berth_left else "CARRY TO THE TWIN POSTS")
 	if loose: return "CRATE SETTLING IN BERTH" if settle_ticks>0 else "CRATE LOOSE / WATCH THE POSTS"
 	return "E SECURE CRATE" if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
 
@@ -184,10 +223,16 @@ func _draw() -> void:
 		draw_line(cp,Vector2(cp.x,_sea.height(cp.x)-7.0),MINT,1.0)
 	if is_instance_valid(link):
 		draw_line(_tow_point()-ship.transform.x*14.0,cp,AMBER,1.5)
-	for x in [BERTH_LEFT,BERTH_RIGHT]:
+	if lee_tow:
+		for gate_x in [370.0, 675.0]:
+			var gy: float = _sea.height(gate_x)
+			draw_line(Vector2(gate_x,gy-22),Vector2(gate_x,gy),AMBER,1.5)
+			draw_colored_polygon(PackedVector2Array([Vector2(gate_x,gy-23),Vector2(gate_x+10,gy-20),Vector2(gate_x,gy-17)]),AMBER)
+	for x in [berth_left,berth_right]:
 		var y: float = _sea.height(x)
 		var v := Vector2(x,y)
-		draw_line(v+Vector2(0,-27),v+Vector2(0,4),MINT,2.0)
-		var inward := 9.0 if x==BERTH_LEFT else -9.0
-		draw_line(v+Vector2(0,-25),v+Vector2(inward,-25),MINT,2.0)
+		draw_line(v+Vector2(0,-34 if lee_tow else -27),v+Vector2(0,4),MINT,2.0)
+		var inward := 9.0 if x==berth_left else -9.0
+		var lip := -32.0 if lee_tow else -25.0
+		draw_line(v+Vector2(0,lip),v+Vector2(inward,lip),MINT,2.0)
 		draw_line(v+Vector2(-4,3),v+Vector2(4,3),MINT,1.0)

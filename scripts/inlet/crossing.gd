@@ -37,11 +37,11 @@ var _was_aboard := 2
 const START := 138.0
 const PAR := Sea.PAR
 
-func prepare(route: int, craft: int, practice_start := 0, outer_bar := false, heavy_crew := false) -> void:
+func prepare(route: int, craft: int, practice_start := 0, outer_bar := false, heavy_crew := false, lee_tow := false) -> void:
 	# This special course is opt-in; campaign and Survey keep stock craft/sea.
 	if craft < 0 or craft > (3 if outer_bar else 2):
 		craft = 0
-	sea = Sea.new(route,outer_bar)
+	sea = Sea.new(route,outer_bar,lee_tow)
 	var spawn := lerpf(START,sea.finish,clampi(practice_start,0,3)*0.25)
 	distance = (spawn-START)/(sea.finish-START)
 	split = clampi(practice_start,0,3)

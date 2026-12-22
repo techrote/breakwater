@@ -156,13 +156,14 @@ func _dock() -> void:
 	_button(16,274,145,"TAB  "+Hull.NAMES[ui.boat],KEY_TAB,PAPER)
 	_button(169,274,103,"H  "+Helm.NAMES[ui.mode],KEY_H,ICE)
 	var record: float = ui.best()
-	_text(302,280,"CREW RECORD  "+("%.2fS"%record if record>0 else "--"),ICE)
+	_text(387,280,"CREW RECORD  "+("%.2fS"%record if record>0 else "--"),ICE)
 	_text(494,280,"F2  FX "+("ON" if ui.water_effects else "OFF"),ICE)
 	_button(16,296,42,"<",KEY_BRACKETLEFT,ICE)
 	_text(65,302,"LEG %d/4"%(ui.practice_slot+1),ICE)
 	_button(123,296,42,">",KEY_BRACKETRIGHT,ICE)
 	_button(174,296,116,"B  PRACTICE",KEY_B,LEMON)
 	_button(296,296,76,"F4 FOWL",KEY_F4,CYAN)
+	_button(293,274,82,"F12 LEE TOW",KEY_F12,CYAN)
 	_button(377,296,93,"F3 CARGO",KEY_F3,LEMON)
 	_button(477,296,72,"Y BAR 2",KEY_Y,LEMON)
 	_button(552,296,73,"T BAR 4",KEY_T,CYAN)
@@ -246,7 +247,7 @@ func _draw() -> void:
 	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_bar(239,14,215,3,NAVY)
 	var progress: float = r.distance
-	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-138.0)/330.0,0,1)
+	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-138.0)/(ui.cargo_job.berth_right-158.0),0,1)
 	elif ui.intercept_run and not ui.heroic_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
 	elif ui.dive_survey_run: progress = ui.dive_survey_progress()
 	_bar(239,14,int(215*progress),3,CYAN)
@@ -270,7 +271,7 @@ func _draw() -> void:
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		if ui.dive_survey_run: badge = "DEEP SURVEY / UNRANKED" if ui.deep_survey_run else "SURVEY / UNRANKED"
 		if ui.outer_bar_run: badge = "BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED"
-		if ui.cargo_run: badge = "CARGO / UNRANKED"
+		if ui.cargo_run: badge = "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
 		if ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
 		_text(18,40,badge,LEMON)
 	if not show_results and ui.intercept_run:
@@ -435,9 +436,9 @@ func _card() -> void:
 	if ui.cargo_run:
 		var delivered: bool = r.done=="CARGO DELIVERED"
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if delivered else RED)
-		_text(x+10,y+9,"STILL REACH / CARGO RECOVERY",ICE)
+		_text(x+10,y+9,"STILL REACH / LEE TOW" if ui.lee_tow else "STILL REACH / CARGO RECOVERY",ICE)
 		_text(x+10,y+22,r.done,PAPER,2)
-		_text(x+10,y+43,"CRATE HELD IN THE BERTH" if delivered else "SLOW DOWN AND RELEASE BETWEEN POSTS",LEMON)
+		_text(x+10,y+43,"CRATE HELD IN THE BERTH" if delivered else ("SLOW TOW BETWEEN AMBER FLAGS" if r.done=="TOW LINE PARTED" else "SLOW DOWN AND RELEASE BETWEEN POSTS"),LEMON)
 		_text(x+10,y+58,"TIME %sS ACTIVE"%_time(r.tick),ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)

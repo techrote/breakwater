@@ -75,8 +75,10 @@ var _start := 0
 var _height := PackedFloat32Array()
 var _motion := PackedFloat32Array()
 var _amplitude_scale := 1.0
+var _lee_tow := false
 
-func _init(which: int, outer_bar := false) -> void:
+func _init(which: int, outer_bar := false, lee_tow := false) -> void:
+	_lee_tow = lee_tow
 	route = which
 	_amplitude_scale = 1.35 if outer_bar else 1.0
 	finish = LENGTHS[which]
@@ -86,6 +88,10 @@ func _init(which: int, outer_bar := false) -> void:
 
 # Different wave groups leave recovery intervals between the two bars.
 func energy(x: float) -> float:
+	if _lee_tow:
+		# Spawn and sheltered berth use the stock phase at low energy.
+		# Only the cargo route adds this moving, continuous exposed group.
+		return 0.12 + 1.60 * smoothstep(370.0, 455.0, x) * (1.0 - smoothstep(570.0, 675.0, x))
 	var u := x / finish
 	if route >= 5:
 		return _open_water_energy(x,u)
