@@ -427,7 +427,26 @@ func _draw_palm_bell() -> void:
 	draw_rect(Rect2(water+Vector2(-6,-2),Vector2(13,4)),metal)
 	draw_rect(Rect2(water+Vector2(-5,-2),Vector2(11,1)),Color("9c9b7d"))
 
+func mooring_reef_hint() -> String:
+	if route!=Sea.MOORING_ROUTE or menu or frozen or not is_instance_valid(run) or not run.launched or not run.done.is_empty(): return ""
+	var x := run.hull.position.x
+	if x>=Sea.REEF_GATE-225.0 and x<Sea.REEF_LEE:
+		return "AMBER REEF / EASE OFF + BRACE"
+	if x>=Sea.REEF_LEE and x<1990.0:
+		return "LEE WATER / REGAIN SPEED"
+	return ""
+
+func _draw_mooring_marks() -> void:
+	for x in [Sea.REEF_GATE,Sea.REEF_LEE]:
+		if absf(run.hull.position.x-x)>450.0: continue
+		var p := Vector2(x,run.sea.height(x))
+		var tint := Color("ffd78b") if x==Sea.REEF_GATE else Color("91dfce")
+		draw_line(p, p-Vector2(0,28),Color("21313a"),3.0)
+		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-29),p+Vector2(10,-27),p+Vector2(0,-22)]),tint)
+		draw_line(p+Vector2(-5,0),p+Vector2(5,0),tint,1.5)
+
 func _draw() -> void:
+	if route==Sea.MOORING_ROUTE and not menu and is_instance_valid(run): _draw_mooring_marks()
 	if palm_bell_active(): _draw_palm_bell()
 	if intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
 		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
@@ -604,7 +623,8 @@ const SPLIT_RECORDS := "solo_splits_v1"
 const CLEARANCES := "course_clearances_v1"
 
 func _record_key() -> String:
-	return "%d_%d_%d"%[route,boat,mode]
+	var key := "%d_%d_%d"%[route,boat,mode]
+	return key+"_amber_reef_v2" if route==Sea.MOORING_ROUTE else key
 
 func best() -> float:
 	return records.get_value(SOLO_RECORDS,_record_key(),0.0)

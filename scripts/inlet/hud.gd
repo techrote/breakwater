@@ -116,6 +116,7 @@ func _course_card(tint: Color) -> void:
 	var brief := "NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)
 	if route==0: brief = "BRACE / OPTIONAL JET WHEN AMBER LIGHTS"
 	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
+	if route==Sea.MOORING_ROUTE: brief = "AMBER REEF / EASE OFF AND BRACE"
 	_text(333,86,brief,ICE)
 	_text(333,103,"PAR %dS   LIMIT %dS"%[int(Sea.PAR[route]),Sea.LIMITS[route]],PAPER)
 	_text(508,103,"BEST MEDALS %d/3"%medals,tint)
@@ -302,6 +303,10 @@ func _draw() -> void:
 		if not palm.is_empty():
 			_ribbon(412,35,216,16,INK)
 			_text(423,39,palm,LEMON if palm.begins_with("RISING") else ICE)
+		var reef: String = ui.mooring_reef_hint()
+		if not reef.is_empty():
+			_ribbon(412,35,216,16,INK)
+			_text(423,39,reef,LEMON if reef.begins_with("AMBER") else CYAN)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
 	if ui.route==4 and notice=="TRACTOR CARRIER / WINDUP": notice=""
 	var warning: bool = ui.route!=4 and r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1

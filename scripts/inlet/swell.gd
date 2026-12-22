@@ -3,6 +3,9 @@ extends RefCounted
 # Local arcade sea. Down-positive world coordinates. The renderer and every
 # contact query the same travelling crests. No native Water cell is modified.
 const LEVEL := 236.0
+const MOORING_ROUTE := 11
+const REEF_GATE := 1390.0
+const REEF_LEE := 1800.0
 const LENGTHS := [
 	2820.0, 3400.0, 3840.0, 3250.0, 3680.0, 2580.0,
 	2900.0, 3070.0, 3360.0, 3210.0, 3500.0, 3180.0,
@@ -18,7 +21,7 @@ const BRIEFS := [
 	"SHELTERED CHANNEL", "CROSS SWELLS", "HEAVY SETS", "LASERS / ACID", "TRACTOR FIELD", "LONG LOW SWELL / CLEAR RUN",
 	"SHARK PATROLS / TWO BARS", "CROSS SEAS / ONE ACID PASS", "LONG CRESTS / TRACTOR FIELDS",
 	"ACID GULLS / THREE PASSES", "TRACTOR FIELDS / SHARK",
-	"CROSSED SETS / NO CONTACTS", "LASERS / ACID IN ALTERNATION",
+	"AMBER REEF / BRACE OR SLOW", "LASERS / ACID IN ALTERNATION",
 	"FOUR TRACTOR FIELDS", "OPEN SEA / SHARK PATROLS", "ACID GULLS / SHORT SETS",
 	"TRACTOR / LASER / ACID", "FINAL RUN / FIVE CONTACTS"
 ]
@@ -115,6 +118,9 @@ func _open_water_energy(x: float, u: float) -> float:
 	var fade := 1.0 - smoothstep(0.93, 1.018, u)
 	# Small group modulations are subordinate to the authored stretches.
 	# Calm stations cannot become harder than crests by a mere phase change.
+	if route==MOORING_ROUTE:
+		var refuge := smoothstep(1735.0,1825.0,x)*(1.0-smoothstep(1980.0,2080.0,x))
+		swell = lerpf(swell,0.15,refuge)
 	var pulse := 0.90 + 0.10 * sin(u * (24.0 + float(route%4)*2.25) + float(OPEN_WATER[route-5][4]))
 	return 0.075 + swell * pulse * entry * fade
 
@@ -127,7 +133,14 @@ func sample(x: float, t: float) -> float:
 		var primary := x * float(p[0]) + t * float(p[1]) + phase
 		var cross := x * 0.037 - t * (1.75 + 0.068 * float(route%5)) - 0.43 * phase
 		var undertow := x * 0.0105 - t * 1.24 + 0.62 * phase
-		return LEVEL - energy(x) * amplitude * (
+		var reef := 0.0
+		if route==MOORING_ROUTE:
+			# Fixed exposed shoal shapes travelling crests. Both the renderer
+			# and physical water contacts sample exactly this elevation.
+			var exposed := smoothstep(1390.0,1490.0,x)*(1.0-smoothstep(1670.0,1795.0,x))
+			var phase_front := x*0.030+t*2.1
+			reef = exposed*(19.0*sin(phase_front)-4.5*cos(phase_front*2.0))
+		return LEVEL - reef - energy(x) * amplitude * (
 			sin(primary) - 0.12 * cos(2.0 * primary) + cross_weight * sin(cross)
 			+ 0.19 * cos(undertow) + 0.04 * sin(3.0 * cross))
 	var a := x * (0.023 + route * 0.0012) + t * (1.3 + route * 0.34) + route
