@@ -7,6 +7,7 @@ const Water := preload("res://scripts/inlet/surf.gd")
 const OutboardGibs := preload("res://scripts/inlet/outboard_gibs.gd")
 const HUD := preload("res://scripts/inlet/hud.gd")
 const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
+const Hazard := preload("res://scripts/inlet/hazards.gd")
 const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
 const HeroicLedger := preload("res://scripts/heroic_ledger.gd")
 const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
@@ -624,6 +625,7 @@ const CLEARANCES := "course_clearances_v1"
 
 func _record_key() -> String:
 	var key := "%d_%d_%d"%[route,boat,mode]
+	if route==Hazard.CINDER_FERRY: return key+"_acid_pass_v2"
 	return key+"_amber_reef_v2" if route==Sea.MOORING_ROUTE else key
 
 func best() -> float:

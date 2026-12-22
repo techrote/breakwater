@@ -4,6 +4,7 @@ const Actor := preload("res://scripts/inlet/enemy_actor.gd")
 const Sea := preload("res://scripts/inlet/swell.gd")
 const SHARK := 0
 const GULL := 1
+const CINDER_FERRY := 7
 const BEAM := 2
 const TITLE := ["RAM SHARK", "ACID GULL", "TRACTOR CARRIER"]
 const TINT := [Color("ff776f"), Color("d9ff65"), Color("d89eff")]
@@ -139,6 +140,7 @@ var _last_tick := 0
 var last_bow_swat: Dictionary = {}
 # A bounded receipt of actual accepted salvage contact, never a click or near miss.
 var last_dock_salvage: Dictionary = {}
+var last_acid_contact: Dictionary = {}
 
 func disable_by_salvage(body: RigidBody2D) -> bool:
 	if not body is Actor: return false
@@ -308,7 +310,13 @@ func step(b: RigidBody2D, crew: Node, tick: int, brace: bool) -> String:
 		if touching or tick-drop.born>=100 or drop.position.y>sea.height(drop.position.x)+19:
 			if touching:
 				contacts+=1
-				_lose(crew,0.92*(0.36 if brace else 1.0),"ACID DROP")
+				# Cinder Ferry's single exposed pass is the introductory
+				# direct-hit risk. Other gull courses keep their old severity.
+				var before: int = crew.aboard()
+				var severity := (1.12 if sea.route==CINDER_FERRY else 0.92)*(0.36 if brace else 1.0)
+				_lose(crew,severity,"ACID DROP")
+				last_acid_contact={"tick":tick,"source":drop.source,"rid":drop.get_rid(),"braced":brace,
+					"before":before,"after":crew.aboard(),"severity":severity,"x":b.position.x}
 			drop.queue_free()
 			_drops.remove_at(i)
 	queue_redraw()
@@ -386,3 +394,14 @@ func _draw() -> void:
 			if sea.route==4:
 				draw_circle(source,4.0,Color("e4baff"),false,1.4,true)
 				draw_arc(dest,6.0,0.0,TAU,16,Color("ffeaff"),1.5,true)
+
+## Cinder Ferry reports a live physical approach, a real loose drop, or a
+## hull contact that Rapier reported. No prediction or radius award.
+func cinder_acid_notice() -> String:
+	if sea==null or sea.route!=CINDER_FERRY: return ""
+	if not last_acid_contact.is_empty() and _last_tick-int(last_acid_contact.tick)<=45:
+		if int(last_acid_contact.after)<int(last_acid_contact.before): return "ACID HIT / CREW LOST"
+		return "ACID HIT / BRACE HELD" if last_acid_contact.braced else "ACID HIT"
+	if not _drops.is_empty(): return "ACID DROP / KEEP BRACED"
+	if active==GULL and active_phase==WINDUP: return "GULL DIVING / KEEP MOVING"
+	return ""

@@ -116,6 +116,7 @@ func _course_card(tint: Color) -> void:
 	var brief := "NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)
 	if route==0: brief = "BRACE / OPTIONAL JET WHEN AMBER LIGHTS"
 	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
+	if route==Hazard.CINDER_FERRY: brief = "ACID PASS / KEEP MOVING OR BRACE"
 	if route==Sea.MOORING_ROUTE: brief = "AMBER REEF / EASE OFF AND BRACE"
 	_text(333,86,brief,ICE)
 	_text(333,103,"PAR %dS   LIMIT %dS"%[int(Sea.PAR[route]),Sea.LIMITS[route]],PAPER)
@@ -318,9 +319,11 @@ func _draw() -> void:
 	var dock_status := ""
 	if not show_results and ui.route==4 and r.hazards!=null:
 		dock_status = r.hazards.dock_51_indicator_text()
+	if not show_results and ui.route==Hazard.CINDER_FERRY and r.hazards!=null and not ui.frozen:
+		dock_status = r.hazards.cinder_acid_notice()
 	if not dock_status.is_empty():
 		_ribbon(412,35,216,16,INK)
-		_text(423,39,dock_status,Hazard.TINT[Hazard.BEAM])
+		_text(423,39,dock_status,Hazard.TINT[Hazard.GULL if ui.route==Hazard.CINDER_FERRY else Hazard.BEAM])
 	elif not show_results and ui.route!=4 and r.hazards != null and r.hazards.active >= 0:
 		var hazard_id: int = r.hazards.active
 		var window: int = r.hazards.warn_ticks if warning else r.hazards.warn_ticks+r.hazards.live_ticks
