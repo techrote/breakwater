@@ -35,7 +35,7 @@ Make the short boost visibly drive a hard sheet of water *astern*, not a radial 
 
 First implement the analytic-surface version. Replay identical calm-water swat, steep-wave, airborne-no-hit and repeated-boost cases with FX off, directional spray only, and directional spray plus a small Salva froth patch. Keep the analytic sea in charge of hull, crew and scoring. Salva is a detached, pooled visual experiment with capped particles and local boundaries, no force feedback to gameplay, and an analytic fallback. Verify gameplay-trace parity across modes. Compare frame and physics-step p95/p99 on DevRig, particle and boundary peaks, and the readability of the swat and landing. Do not choose Salva solely from a mean time or screenshot.
 
-The exact archived donor is CyberSand PR #923 at commit 7eb8a9f088cf6412c8693b0eec6d0a1d6d9d3304, patch blob 36452d1832ce98ba5e3fa3684bf0c9dddbfcf5c6, saved in research/salva/. It targets Salva 0.10.0 paired with Godot Rapier 0.35.2. Start by reproducing the costly small-boundary dispatch fix in an isolated source build; do not import the other experimental toggles by default or replace the supplied DLL. The original CyberSand size-5 fixture went from 18.3 to 7.7 ms with the boundary changes and optional mask skip combined; this is donor evidence, not a Breakwater benchmark.
+The Salva donor is not included in this draft. Any future water-effects trial should use separately reviewed source and an independent Breakwater benchmark. Graphics and web work are parked.
 
 ### Water art direction: photographic shading at native pixel resolution
 
