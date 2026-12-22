@@ -60,4 +60,3 @@ func play() -> void:
 	game.queue_free()
 	await process_frame
 	quit(int(failures>0))
-

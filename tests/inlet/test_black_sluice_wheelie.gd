@@ -54,4 +54,3 @@ func go() -> void:
 	g.queue_free()
 	await process_frame
 	quit(int(checks.has(false)))
-

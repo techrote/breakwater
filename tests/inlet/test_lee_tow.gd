@@ -157,5 +157,3 @@ func main() -> void:
 	await process_frame
 	print("LEE CHECKS ",checks-failures,"/",checks)
 	quit(int(failures>0))
-
-

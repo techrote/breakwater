@@ -152,4 +152,3 @@ func _draw() -> void:
 	draw_rect(Rect2(X-11,y+12,5,7),lamp)
 	draw_rect(Rect2(X+6,y+12,5,7),lamp)
 	draw_line(Vector2(X-15,y+BOTTOM-TOP-4),Vector2(X+15,y+BOTTOM-TOP-4),Color("cc9a56"),3)
-

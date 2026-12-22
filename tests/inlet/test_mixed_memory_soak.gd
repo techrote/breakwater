@@ -82,4 +82,3 @@ func exercise() -> void:
 		print("MIXED ", i, " mode=", mode, " bodies/joints=", counts, " old=", old_nodes.size(), " survivors=", survivors, " dock=", dock_count, " elapsed_ms=", Time.get_ticks_msec(), " static_bytes=", Performance.get_monitor(Performance.MEMORY_STATIC))
 	print("MIXED SOAK checks=", checks, " failures=", failure_count," unique_hulls=", seen.size())
 	game._request_quit()
-
