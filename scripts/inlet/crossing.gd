@@ -100,9 +100,8 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 		launched = true
 		tick += 1
 	crew.tick(DT,brace)
-	var before := crew.aboard()
 	crew.float_time(b.air_time)
-	_loss_if_changed(before,"LONG AIRTIME")
+	var before := crew.aboard()
 	if launched: _observe_outboard(DT)
 	splash = crew.splash_positions()
 	if not launched: return
@@ -118,13 +117,14 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 	fastest = maxf(fastest,b.linear_velocity.x)
 	max_air = maxf(b.air_time,max_air)
 	if b.air_time>0: airtime += DT
+	var before_landing := crew.aboard()
+	if b.landing_force > 0.28:
+		crew.impact(b.landing_force,b.landing_airtime)
+		_loss_if_changed(before_landing,"HARD LANDING")
 	if b.impact > 0.28:
-		var n := crew.aboard()
-		crew.impact(b.impact)
-		_loss_if_changed(n,"HARD LANDING")
 		impacts += 1
 		worst = maxf(b.impact,worst)
-		if n == crew.aboard() and toast_time <= 0.0:
+		if before_landing == crew.aboard() and toast_time <= 0.0:
 			if b.last_air > 0.28 and b.impact < 1.03: say("CLEAN LANDING",1.0)
 			elif b.impact >= 1.0 and brace: say("STRAPS HELD",0.75)
 	if deg >= 112.0:

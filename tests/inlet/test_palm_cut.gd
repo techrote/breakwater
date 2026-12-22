@@ -122,8 +122,8 @@ func main() -> void:
 			"Native rising-face cue, actual support and the exact launch input agree")
 		expect(row.clearance>40.0 and row.rewet_tick>row.ignition_tick+8,"Real airborne trajectory returned to supported upright water")
 		expect(row.ticks+30<safe.ticks,"Jet route made a measurable time gain on matched power and brace")
-	expect(too_early.boost==1 and too_early.crew==0 and not too_early.eligible and too_early.loss=="LONG AIRTIME" and not too_early.launch_hint.begins_with("RISING"),
-		"A real badly timed jet loses both riders rather than earning a record")
+	expect(too_early.boost==1 and too_early.air>1.1 and too_early.crew==2 and too_early.loss=="" and not too_early.launch_hint.begins_with("RISING"),
+		"An early jet really goes airborne but time in the air alone cannot eject the braced crew")
 	tap(KEY_ESCAPE)
 	tap(KEY_B)
 	expect(g.practice_run and not g.palm_bell_active(),"No Palm Cut bell in practice")

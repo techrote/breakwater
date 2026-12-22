@@ -44,7 +44,7 @@ func _check() -> void:
 	game._key(KEY_ESCAPE)
 	game._key(KEY_ENTER)
 	expect(not game.practice_run and game.run.split==0 and game.run.hazards.next==0,"official route inherited practice")
-	game.run._loss_if_changed(2,"LONG AIRTIME")
+	game.run._loss_if_changed(2,"HARD LANDING")
 	expect(game.run.first_loss_tick<0,"recorded a loss without a lost restraint")
 	game.run.crew.release_all()
 	game.run.tick = 17

@@ -89,6 +89,7 @@ class Rider:
 	var pins: Array[PinJoint2D] = []
 	var seat: PinJoint2D
 	var is_bow := false
+	var is_exposed_front := false
 	var vest: Part
 	var face: Part
 	var shock := 0.0
@@ -183,8 +184,11 @@ func setup(hull: RigidBody2D, seats: Array[Vector2], water: Callable, heavy := f
 	_gravity_scale = G / maxf(0.01,float(ProjectSettings.get_setting("physics/2d/default_gravity",980.0)))
 	var four := heavy and seats.size()==4
 	_crew_layers = HEAVY_CREW_MASK if four else STOCK_CREW_MASK
+	var front := 0
 	for i in range(mini(4 if four else 2,seats.size())):
 		_riders.append(_seat(seats[i]))
+		if seats[i].x > seats[front].x: front = i
+	if _riders.size() >= 3: _riders[front].is_exposed_front = true
 
 func total() -> int:
 	return _riders.size()
@@ -213,17 +217,9 @@ func _release(r: Rider) -> void:
 	r.seat = null
 	r.shock = 1.0
 
-# The hip pin carries attached riders, while unloaded limbs can lift.
-# Once retention fails only the small normal seat recoil changes the
-# inherited velocity. A subsequent landing cannot release them again.
+# Airborne limbs loosen, but the seat never releases on time alone.
 func float_time(seconds: float) -> void:
 	_weightless = smoothstep(0.16,0.46,seconds) * (0.45 if _braced else 1.0)
-	for r: Rider in _riders:
-		if r.seat == null: continue
-		var bow := r.is_bow
-		var limit := (0.66 if bow else 0.85) + (0.40 if _braced else 0.0)
-		if seconds > limit:
-			_unseat(r, minf(38.0, seconds * 45.0))
 
 func _unseat(r: Rider, recoil: float) -> void:
 	if r.seat == null: return
@@ -239,12 +235,16 @@ func release_all() -> void:
 
 # A single measured hull strike can throw the riders. This bounded arcade
 # seat rebound also pushes back through the hull at the point of release.
-func impact(severity: float) -> void:
+func impact(severity: float, landing_airtime := 0.0) -> void:
+	# Make a long flight slightly harder to recover, but only once real
+	# landing load is present. Braced crews absorb more, as before.
+	var air_penalty := smoothstep(0.26,1.0,landing_airtime) * (0.04 if _braced else 0.085)
 	for r: Rider in _riders:
 		if r.seat == null: continue
 		var bow := r.is_bow
 		r.shock = maxf(r.shock,minf(severity,1.0))
-		var threshold := (1.22 if not bow else 1.02) + (0.48 if _braced else 0.0)
+		var threshold := (1.22 if not bow else 1.02) + (0.48 if _braced else 0.0) - air_penalty
+		if r.is_exposed_front: threshold -= (0.08 if _braced else 0.13)
 		if severity < threshold: continue
 		_unseat(r,minf(118.0,64.0 * severity))
 

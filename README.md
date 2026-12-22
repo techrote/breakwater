@@ -87,3 +87,8 @@ changes the visual effect, not rescue physics, the accident log or scoring.
 Debug/development builds default on; release exports default off. Portable
 production packages use the packer’s `--production-defaults` option. An explicit
 player choice is saved; merely changing other settings does not save the build default.
+
+Airtime cannot eject the crew by itself. It slightly lowers resistance to the
+next measured hard landing, less so while braced. On larger crewing layouts
+the actual frontmost rider is more exposed. Hull inversion and hazards still
+use their independent retention rules.

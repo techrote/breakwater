@@ -22,6 +22,8 @@ var grip := 1.0
 var air_time := 0.0
 var last_air := 0.0
 var impact := 0.0
+var landing_force := 0.0 # Actual sampled water entry, without the audiovisual airtime floor.
+var landing_airtime := 0.0
 var impact_point := Vector2.ZERO
 var nose_splash := 0.0
 var stern_supported := false
@@ -45,6 +47,7 @@ var bow_recovery_trial := true
 var applied_steering_torque := 0.0
 var _stern_burn_elapsed := 0.0
 var _cooldown := 0.0
+var _landing_cooldown := 0.0
 var _pads := PackedVector2Array()
 var _reference_draft := 0.0
 
@@ -85,8 +88,11 @@ func setup(id: int) -> void:
 
 func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := false, dive := false) -> void:
 	impact = 0.0
+	landing_force = 0.0
+	landing_airtime = 0.0
 	nose_splash = 0.0
 	_cooldown = maxf(0.0, _cooldown - dt)
+	_landing_cooldown = maxf(0.0, _landing_cooldown - dt)
 	var w := 0.0
 	var slam := 0.0
 	var aft_support := 0
@@ -142,10 +148,16 @@ func sail(sea: Sea, dt: float, gas: float, trim: float, hold: bool, boost := fal
 	if wet < 0.055:
 		air_time += dt
 	else:
-		if _cooldown <= 0 and (air_time > 0.06 or (old_wet < 0.32 and slam > 120.0) or slam > 220.0):
-			last_air = air_time
-			impact = maxf((slam + maxf(0.0,linear_velocity.y)*0.36)/281.0,air_time*0.7)
-			if impact > 0.28: _cooldown = 0.34
+		if air_time > 0.06 or (old_wet < 0.32 and slam > 120.0) or slam > 220.0:
+			var water_load := maxf(0.0,(slam + maxf(0.0,linear_velocity.y)*0.36)/281.0)
+			if _landing_cooldown <= 0 and water_load > 0.28:
+				landing_force = water_load
+				landing_airtime = air_time
+				_landing_cooldown = 0.34
+			if _cooldown <= 0:
+				last_air = air_time
+				impact = maxf(water_load,air_time*0.7)
+				if impact > 0.28: _cooldown = 0.34
 		air_time = 0.0
 	var prop := position + Vector2(-52.0*beam,11.0).rotated(rotation)
 	grip = smoothstep(0.0,4.0,prop.y-sea.height(prop.x))

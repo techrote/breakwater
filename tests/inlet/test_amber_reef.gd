@@ -134,7 +134,7 @@ func main() -> void:
 		expect(row.held==2 and row.eligible and row.done=="HOME","Two real full course clears with crew and rank")
 	expect(safe.prefix==fast.prefix and fast.prefix==risk.prefix,"Same native sampled approach before the input choice")
 	expect(fast.exit-fast.entry+12<safe.exit-safe.entry,"Commitment gives material time gain in the reef")
-	expect(risk.held<2 and not risk.eligible and risk.loss in ["HARD LANDING","LONG AIRTIME"] and risk.loss_x>=1390.0 and risk.loss_x<=1850.0,
+	expect(risk.held<2 and not risk.eligible and risk.loss=="HARD LANDING" and risk.loss_x>=1390.0 and risk.loss_x<=1850.0,
 		"Rushing while braced still incurs an actual crew loss on the reef and cannot set a PB")
 	if not visual:
 		var repeat:Dictionary=await arm("precision",38)
