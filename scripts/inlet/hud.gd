@@ -114,7 +114,7 @@ func _course_card(tint: Color) -> void:
 		var contact: String = Hazard.TITLE[mark[1]]
 		if not threats.has(contact): threats.append(contact)
 	var brief := "NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)
-	if route==0: brief = "BRACE THROUGH / AMBER BELL: OPTIONAL JET"
+	if route==0: brief = "BRACE / OPTIONAL JET WHEN AMBER LIGHTS"
 	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
 	_text(333,86,brief,ICE)
 	_text(333,103,"PAR %dS   LIMIT %dS"%[int(Sea.PAR[route]),Sea.LIMITS[route]],PAPER)

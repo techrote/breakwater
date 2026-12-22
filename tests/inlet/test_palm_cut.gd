@@ -68,12 +68,25 @@ func arm(g: Node, label: String, at: float, settle: int) -> Dictionary:
 			launch_x=x
 			launch_hint=hint
 			launch_supported=g._palm_face_ready()
+			if label=="timed":
+				g.pad_prompt=true
+				expect(g.palm_bell_hint()=="RISING / TAP RB","Default controller cue matches right boost shoulder")
+				g.pad_swap_shoulders=true
+				expect(g.palm_bell_hint()=="RISING / TAP LB","Swapped controller cue matches left boost shoulder")
+				g.pad_swap_shoulders=false
+				g.pad_prompt=false
+				g.frozen=true
+				expect(g.palm_bell_hint().is_empty(),"In-course coaching hides under pause")
+				g.frozen=false
 			launch_face=float(g.run.sea.height(x+15.0))-float(g.run.sea.height(x-15.0))
 		key(KEY_W,true)
 		key(KEY_CTRL,label=="precision")
 		key(KEY_SPACE,true)
 		key(KEY_SHIFT,pulse)
 		await physics_frame
+		if pulse and label=="timed":
+			expect(g.run.hull.stern_boost_count==1 and g.palm_bell_hint()=="SETTLE BOW / KEEP BRACE",
+				"Actual ignition replaces cue with recovery coaching")
 		if g.run.done!="": break
 	for k: Key in [KEY_W,KEY_CTRL,KEY_SHIFT,KEY_SPACE]: key(k,false)
 	var r: Node = g.run
@@ -105,7 +118,7 @@ func main() -> void:
 	expect(safe.ticks < precision.ticks and safe.peak_slam > precision.peak_slam,"Precision approach trades travel time for gentler impacts")
 	for row: Dictionary in [jet,settled]:
 		expect(row.boost==1 and row.crew==2 and row.eligible,"One timed jet remained a legitimate two-rider finish")
-		expect(row.cue_ticks>0 and row.launch_hint=="RISING FACE / JET OPTIONAL" and row.launch_supported and row.launch_face<=-6.0,
+		expect(row.cue_ticks>0 and row.launch_hint=="RISING / TAP SHIFT" and row.launch_supported and row.launch_face<=-6.0,
 			"Native rising-face cue, actual support and the exact launch input agree")
 		expect(row.clearance>40.0 and row.rewet_tick>row.ignition_tick+8,"Real airborne trajectory returned to supported upright water")
 		expect(row.ticks+30<safe.ticks,"Jet route made a measurable time gain on matched power and brace")

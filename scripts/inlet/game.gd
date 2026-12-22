@@ -395,14 +395,18 @@ func _palm_face_ready() -> bool:
 		and run.sea.height(b.position.x+15.0) - run.sea.height(b.position.x-15.0) <= -6.0
 
 func palm_bell_hint() -> String:
-	if not palm_bell_active() or not run.launched: return ""
+	if not palm_bell_active() or frozen or not run.launched: return ""
 	var b := run.hull
 	if b.position.x < PALM_READ_FROM or b.position.x > PALM_READ_TO: return ""
 	if b.stern_boost_time > 0.0 or (b.stern_boost_count > 0 and b.air_time > 0.06):
 		return "SETTLE BOW / KEEP BRACE"
 	if absf(b.position.x-PALM_BELL_X)<=25.0 and _palm_face_ready() and not _raw_boost():
-		return "RISING FACE / JET OPTIONAL"
+		return "RISING / TAP "+_palm_boost_label()
 	return "AMBER BELL / BRACE THROUGH"
+
+func _palm_boost_label() -> String:
+	if not pad_prompt: return "SHIFT"
+	return "RB" if _pad_shoulder(true)==JOY_BUTTON_RIGHT_SHOULDER else "LB"
 
 func _draw_palm_bell() -> void:
 	var b := run.hull
