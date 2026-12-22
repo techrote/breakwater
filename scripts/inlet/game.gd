@@ -618,6 +618,8 @@ func next_course() -> int:
 	for offset in range(1,Sea.NAMES.size()):
 		var candidate := posmod(route+offset,Sea.NAMES.size())
 		if clearance(candidate)==0: return candidate
+	# An exhibition finish can leave this route as the only outstanding clearance.
+	if clearance(route)==0: return route
 	return posmod(route+1,Sea.NAMES.size())
 
 func _sample_active_time(now: int) -> void:

@@ -107,6 +107,27 @@ func _exercise() -> void:
 	game.records.set_value(game.CLEARANCES,"1",1)
 	game._key(KEY_N)
 	expect(game.route==2 and game.menu,"Next course did not open the dock at first uncleared course")
+	# Progression contracts over controlled finish states, not gameplay wins.
+	for i in 18:
+		game.records.set_value(game.CLEARANCES,str(i),1)
+	game.records.set_value(game.CLEARANCES,"17",0)
+	game.route = 17
+	game._key(KEY_F)
+	game.run.tick = 600
+	game.run.done = "HOME"
+	game.run.stars = 3
+	game._end()
+	expect(game.clearance(17)==0 and game.cleared_count()==17,"Demo filled final clearance")
+	game._key(KEY_N)
+	expect(game.menu and game.route==17,"Next skipped the only uncleared course after a demo")
+	game._key(KEY_ENTER)
+	game.run.tick = 600
+	game.run.done = "HOME"
+	game.run.stars = 3
+	game._end()
+	expect(game.cleared_count()==18,"Final ranked finish did not complete campaign")
+	game._key(KEY_N)
+	expect(game.menu and game.route==0,"Completed campaign review did not wrap to Palm Cut")
 	if "--ui-captures" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		await process_frame
