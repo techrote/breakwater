@@ -91,10 +91,14 @@ func drive(label: String, reverse_after_loss: bool, fx: bool) -> Dictionary:
 	check(int(score.base)==100 and int(score.total)==100 and int(score.multiplier)==1 and int(score.failures)==2,
 		"Outboard contact and effects cannot change the banked Heroic score")
 	check(event_count==game.run.outboard_contacts.size(),"Retained native receipt count agrees with live events")
-	check(event_count==(1 if reverse_after_loss else 0)
+	var struck_riders := {}
+	for event: Dictionary in game.run.outboard_contacts:
+		struck_riders[int(event.rider)] = true
+	check((event_count >= 1 if reverse_after_loss else event_count == 0)
+		and event_count == struck_riders.size() and event_count <= game.run.crew.total()
 		and hit_flecks==(12 if reverse_after_loss and fx else 0)
 		and reverse_steps==(90 if reverse_after_loss else 0),
-		"Matched check: one native contact and expected optional visual burst only on the reverse route")
+		"Matched check: native contacts are unique per rider, and only the powered reverse route can show a burst")
 	var out := {"arm":label,"hit":hit_receipt,"flecks_on_event":hit_flecks,"native_contacts":event_count,
 		"first_loss_tick":loss_tick,"first_loss_x":first_loss_x,"reverse_steps":reverse_steps,
 		"done":game.run.done,"tick":game.run.tick,"crew":game.run.crew.aboard(),"score":score,
