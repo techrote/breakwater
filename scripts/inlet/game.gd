@@ -771,6 +771,9 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_X: _key(KEY_TAB)
 				JOY_BUTTON_DPAD_LEFT: _key(KEY_LEFT)
 				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
+				JOY_BUTTON_LEFT_SHOULDER: _key(KEY_BRACKETLEFT)
+				JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_BRACKETRIGHT)
+				JOY_BUTTON_DPAD_UP: _key(KEY_B)
 				JOY_BUTTON_Y: _key(KEY_I)
 				JOY_BUTTON_B:
 					if show_help: _key(KEY_ESCAPE)
