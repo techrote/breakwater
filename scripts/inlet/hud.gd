@@ -169,7 +169,7 @@ func _dock() -> void:
 	_button(174,296,116,("UP  PRACTICE" if ui.pad_prompt else "B  PRACTICE"),KEY_B,LEMON)
 	_button(296,296,76,"F4 FOWL",KEY_F4,CYAN)
 	_button(293,274,82,"F12 LEE TOW",KEY_F12,CYAN)
-	_button(377,296,93,"F3 CARGO",KEY_F3,LEMON)
+	_button(377,296,93,"DOWN CARGO" if ui.pad_prompt else "F3 CARGO",KEY_F3,LEMON)
 	_button(477,296,72,"Y BAR 2",KEY_Y,LEMON)
 	_button(552,296,73,"T BAR 4",KEY_T,CYAN)
 	_button(16,321,155,"ENTER  DEPART",KEY_ENTER,LEMON,true)
@@ -186,6 +186,9 @@ func _dock() -> void:
 	_button(454,340,98,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
 	_button(556,340,68,"O SURVEY",KEY_O,CYAN)
 
+func cargo_controls() -> String:
+	return "RT/LT POWER / L3 PRECISION / %s SECURE OR UNLOAD"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD"
+
 func _field_guide() -> void:
 	targets.clear()
 	_bar(0,0,640,360,Color("080d10b8"))
@@ -196,7 +199,7 @@ func _field_guide() -> void:
 	_text(70,94,"Q/E SWITCH SECTOR. 1-6 SELECT A COURSE. TAB CYCLES HULL.")
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
 	_text(70,122,("SHOULDERS SELECT LEG. D-PAD UP PRACTICES. NO RECORDS." if ui.pad_prompt else "BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS."),ICE)
-	_text(70,133,"Y BAR / T HEAVY / F3 CARGO / F4 FOWL / F5 HEROIC.",ICE)
+	_text(70,133,"D-PAD DOWN: CARGO / %s SECURES OR UNLOADS."%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "Y BAR / T HEAVY / F3 CARGO / F4 FOWL / F5 HEROIC.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
 	_text(70,159,"W/S POWER. A/D TRIM. SHIFT BOOST. SPACE BRACE. CTRL PRECISION.")
 	_text(70,173,"F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
@@ -295,7 +298,7 @@ func _draw() -> void:
 		else: _text(198,39,ui.intercept_job.status_text(),CYAN)
 	elif not show_results and ui.cargo_run:
 		_ribbon(190,35,216,16,INK)
-		_text(198,39,ui.cargo_job.status_text(),CYAN)
+		_text(198,39,ui.cargo_job.status_text(ui.face_caption(JOY_BUTTON_X), "L3") if ui.pad_prompt else ui.cargo_job.status_text(),CYAN)
 	elif not show_results and ui.dive_survey_run:
 		_ribbon(190,35,216,16,INK)
 		_text(198,39,_short_title(ui.dive_survey_status_text(),32),CYAN)
@@ -345,7 +348,7 @@ func _draw() -> void:
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
-		_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+		_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else cargo_controls() if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(),LEMON)
@@ -375,7 +378,7 @@ func _draw() -> void:
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
 		if ui.sluice_run: tip = "W POWER / BRACE / DELIVER BOTH CREW"
 		if ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
-		if ui.cargo_run: tip = "CTRL+W TO THE CRATE / E TO SECURE"
+		if ui.cargo_run: tip = "L3+RT / %s SECURE"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "CTRL+W TO THE CRATE / E TO SECURE"
 		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
 		_text(186,75,tip,PAPER)

@@ -774,6 +774,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_LEFT_SHOULDER: _key(KEY_BRACKETLEFT)
 				JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_BRACKETRIGHT)
 				JOY_BUTTON_DPAD_UP: _key(KEY_B)
+				JOY_BUTTON_DPAD_DOWN: _key(KEY_F3)
 				JOY_BUTTON_Y: _key(KEY_I)
 				JOY_BUTTON_B:
 					if show_help: _key(KEY_ESCAPE)
@@ -787,7 +788,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
-			if event.button_index==JOY_BUTTON_X: _key(KEY_X)
+			if event.button_index==JOY_BUTTON_X: _key(KEY_E if cargo_run else KEY_X)
 			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
 				_take_helm()
 				if brace_toggle_active() and event.button_index == _pad_shoulder(false):
@@ -1059,7 +1060,7 @@ func _physics_process(delta: float) -> void:
 			gas = run.hazards.care_throttle(run.hull.position.x) if run.hazards != null else 0.70
 			steer = clampf((-0.1-run.hull.rotation)*2.0-run.hull.angular_velocity*0.4,-1.0,1.0)
 			brace = true
-	precision_throttle = not menu and pilot == "" and _helm_key(KEY_CTRL)
+	precision_throttle = not menu and pilot == "" and (_helm_key(KEY_CTRL) or (cargo_run and bool(_pad_buttons.get(JOY_BUTTON_LEFT_STICK,false))))
 	if precision_throttle:
 		gas *= 0.48
 	var t := Time.get_ticks_usec()

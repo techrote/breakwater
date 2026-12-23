@@ -4,6 +4,7 @@ const SLOT := "user://inlet-times.cfg"
 var checks := 0
 var failures := 0
 var visual := false
+var controller := OS.get_environment("BREAKWATER_CARGO_GAMEPAD") == "1"
 var g: Node
 var queued_frames := 0
 func _initialize() -> void: main.call_deferred()
@@ -13,7 +14,33 @@ func check(ok: bool, description: String) -> void:
 		failures += 1
 		push_error(description)
 
+func button(b: JoyButton, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device=7
+	event.button_index=b
+	event.pressed=down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func pad_tap(b: JoyButton) -> void:
+	button(b,true)
+	button(b,false)
+
 func key(k: Key, down: bool) -> void:
+	if controller:
+		var buttons := {KEY_E:JOY_BUTTON_X,KEY_CTRL:JOY_BUTTON_LEFT_STICK,KEY_SPACE:JOY_BUTTON_LEFT_SHOULDER,
+			KEY_F3:JOY_BUTTON_DPAD_DOWN,KEY_ENTER:JOY_BUTTON_A}
+		if buttons.has(k):
+			button(buttons[k],down)
+			return
+		if k in [KEY_W,KEY_S]:
+			var motion := InputEventJoypadMotion.new()
+			motion.device=7
+			motion.axis=JOY_AXIS_TRIGGER_RIGHT if k==KEY_W else JOY_AXIS_TRIGGER_LEFT
+			motion.axis_value=1.0 if down else 0.0
+			Input.parse_input_event(motion)
+			Input.flush_buffered_events()
+			return
 	var e := InputEventKey.new()
 	e.keycode=k
 	e.physical_keycode=k
@@ -74,6 +101,13 @@ func drive(arm: String, settling: int) -> void:
 	if arm=="empty": await receiver_negative(c)
 	for i in settling:
 		await physics_frame
+	if controller:
+		button(JOY_BUTTON_X,true)
+		check(g._want_cargo,"A new cargo button edge queues one action")
+		g._want_cargo=false
+		button(JOY_BUTTON_X,true)
+		check(not g._want_cargo,"A repeated held press does not queue again")
+		button(JOY_BUTTON_X,false)
 	tap(KEY_E)
 	await physics_frame
 	await physics_frame
@@ -97,6 +131,8 @@ func drive(arm: String, settling: int) -> void:
 			await physics_frame
 			await physics_frame
 			loaded = true
+			if controller:
+				check(g.precision_throttle and g.pad_prompt and g._throw_input==0,"Pad precision active; cargo did not queue a throw")
 			check(c.picked and is_instance_valid(c.link) and c.link.get_node_or_null(c.link.node_b)==c.crate and c.link.get_node_or_null(c.link.node_a)==g.run.hull,"Actual native joint connects both original bodies")
 			check(c.crate.get_rid()==id and c.crate.mass==mass,"Pickup retained native identity and mass")
 			if arm=="safe":
@@ -180,8 +216,21 @@ func main() -> void:
 	var before := Vector2i(g.route,g.boat)
 	for k in [KEY_K,KEY_J,KEY_L,KEY_U]: tap(k)
 	await capture("01-dock")
+	if controller:
+		pad_tap(JOY_BUTTON_Y)
+		pad_tap(JOY_BUTTON_DPAD_DOWN)
+		check(g.menu and g.show_help and not g.cargo_run,"Guide blocks D-pad departure")
+		pad_tap(JOY_BUTTON_B)
+		check(g.menu and not g.show_help,"B closes guide before departure")
 	tap(KEY_F3)
-	for arm in (["safe"] if visual else ["safe","blind","early","rush","held","empty","safe"]):
+	if controller:
+		check(g.pad_prompt and g.hud.cargo_controls().contains("LEFT SECURE"),"Unknown pads see the positional pickup prompt")
+		check(g.face_caption_for("Xbox",JOY_BUTTON_X)=="X","Xbox cargo caption is X")
+		pad_tap(JOY_BUTTON_START)
+		pad_tap(JOY_BUTTON_X)
+		check(g.frozen and not g._want_cargo and g._throw_input==0,"Pause blocks cargo and throw")
+		pad_tap(JOY_BUTTON_START)
+	for arm in (["safe"] if visual or controller else ["safe","blind","early","rush","held","empty","safe"]):
 		var id: RID=g.cargo_job.crate.get_rid()
 		await drive(arm,60 if checks>40 else 0)
 		check(FileAccess.get_file_as_bytes(SLOT)==seeded,"Normal PB, splits and medals are byte-identical")
@@ -198,5 +247,5 @@ func main() -> void:
 		tap(KEY_ESCAPE)
 	g.queue_free()
 	await process_frame
-	print("CARGO CHECKS ",checks-failures,"/",checks)
+	print("CARGO CHECKS ",checks-failures,"/",checks," input=","pad" if controller else "keyboard")
 	quit(int(failures>0))

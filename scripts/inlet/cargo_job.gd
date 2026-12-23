@@ -203,15 +203,15 @@ func step(sea, tick: int, request: bool) -> bool:
 	queue_redraw()
 	return changed
 
-func status_text() -> String:
+func status_text(action := "E", precision := "CTRL") -> String:
 	if lee_tow and is_instance_valid(link) and crate.position.x>=365.0 and crate.position.x<680.0:
-		return "ROUGH WATER / CTRL SLOW TOW"
+		return "ROUGH WATER / %s SLOW TOW"%precision
 	if lee_tow and is_instance_valid(link) and crate.position.x>=680.0 and not unload_ready:
 		return "LEE BERTH / START BRAKING"
 	if is_instance_valid(link):
-		return "E UNLOAD / HOLD IT IN BERTH" if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=berth_left else "CARRY TO THE TWIN POSTS")
+		return "%s UNLOAD / HOLD IT IN BERTH"%action if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=berth_left else "CARRY TO THE TWIN POSTS")
 	if loose: return "CRATE SETTLING IN BERTH" if settle_ticks>0 else "CRATE LOOSE / WATCH THE POSTS"
-	return "E SECURE CRATE" if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
+	return "%s SECURE CRATE"%action if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
 
 func _draw() -> void:
 	if not is_instance_valid(crate): return

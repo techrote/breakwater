@@ -2,6 +2,8 @@
 
 **F3 Cargo** at the dock starts this stand-alone unranked job on the Still Reach sea with a Rescue Runner. It does not need Lab settings, a thrown projectile or a rocket. Press **R** to retry, or **Esc** to return to the dock and restore the old course and hull.
 
+**Controller:** D-pad Down from the dock opens Cargo Recovery. Right/left triggers drive and brake; hold L3 for precision. The left face button (Xbox X) secures or unloads cargo instead of throwing while in either cargo job. Start pauses; bottom face retries from the result.
+
 1. **Ctrl + W** to approach the amber crate at reduced throttle. Press **E** when SECURE appears. The crate can bounce off the bow if you push past it.
 2. Carry it to the twin mint posts. Stay off the rocket and ease off **W** once the crate enters the berth. **Ctrl + S** brakes; **Space** braces.
 3. When UNLOAD appears, release reverse and press **E**. The **crate**, not the bow, must stay in the berth. It drifts freely for a short settling window; the berth then secures the same body.
