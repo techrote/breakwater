@@ -131,6 +131,7 @@ var pad_swap_shoulders := false
 var toggle_brace := false
 var _brace_latched := false
 var pad_prompt := false
+var pad_prompt_device_name := ""
 var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
 var _pad_buttons := {}
 
@@ -730,11 +731,27 @@ func brace_toggle_active() -> bool:
 func _pad_axis(value: float) -> float:
 	return signf(value)*maxf(absf(value)-.18,0.)/.82
 
+# Godot actions use standard face positions. Do not guess Xbox letters
+# for an unrecognised controller or for a synthetic device.
+static func face_caption_for(name: String, button: int) -> String:
+	var xbox := "xbox" in name.to_lower() or "xinput" in name.to_lower()
+	match button:
+		JOY_BUTTON_A: return "A" if xbox else "BOTTOM"
+		JOY_BUTTON_B: return "B" if xbox else "RIGHT"
+		JOY_BUTTON_X: return "X" if xbox else "LEFT"
+		JOY_BUTTON_Y: return "Y" if xbox else "TOP"
+	return ""
+
+func face_caption(button: int) -> String:
+	return face_caption_for(pad_prompt_device_name, button)
+
 func _pad_event(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion and event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: return
 	if pad_device>=0 and event.device!=pad_device: return
 	if event is InputEventJoypadMotion and absf(event.axis_value)<.18 and pad_device<0: return
 	if event is InputEventJoypadButton and not event.pressed and pad_device<0: return
+	if pad_device != event.device:
+		pad_prompt_device_name = Input.get_joy_name(event.device)
 	pad_device = event.device
 	pad_prompt = true
 	if event is InputEventJoypadMotion:

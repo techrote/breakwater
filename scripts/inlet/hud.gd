@@ -46,10 +46,10 @@ func click(p: Vector2) -> int:
 
 func _button(x: int,y: int,width: int,label: String,key: int,tint: Color,lit:=false) -> void:
 	if ui.pad_prompt:
-		if key==KEY_ENTER: label = label.replace("ENTER","A")
-		elif key==KEY_TAB: label = label.replace("TAB","X" if ui.menu else "B")
+		if key==KEY_ENTER: label = label.replace("ENTER",ui.face_caption(JOY_BUTTON_A))
+		elif key==KEY_TAB: label = label.replace("TAB",ui.face_caption(JOY_BUTTON_X if ui.menu else JOY_BUTTON_B))
 		elif key==KEY_P: label = label.replace("P  ","START ")
-		elif key==KEY_I: label = label.replace("I  ","Y  ")
+		elif key==KEY_I: label = label.replace("I  ",ui.face_caption(JOY_BUTTON_Y)+"  ")
 	var area := Rect2(x,y,width,19)
 	targets[area] = key
 	var over := area.has_point(get_local_mouse_position())
@@ -209,7 +209,7 @@ func _field_guide() -> void:
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
 	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / SEMICOLON STRIKE FX.",ICE)
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
-	_button(70,300,174,"Y / B  CLOSE GUIDE" if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
+	_button(70,300,174,("%s / %s  CLOSE GUIDE"%[ui.face_caption(JOY_BUTTON_Y),ui.face_caption(JOY_BUTTON_B)]) if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
 	_text(260,302,"O SURVEY / F6 DEEP: CTRL+W+D TO LAUNCH",CYAN)
 	_text(260,316,"RELEASE DRIVE. BRACE, DIVE, KEEP BRACING.",ICE)
 
@@ -388,7 +388,7 @@ func _draw() -> void:
 		_text(186,159,"HOLD SPACE BEFORE IMPACT TO BRACE")
 		_text(186,176,"W OR S DISENGAGES CRUISE")
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
-		_button(324,200,124,"B  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
+		_button(324,200,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
 		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
 
 # Central notices and the lower departure panel use overlapping vertical space.
@@ -512,7 +512,7 @@ func _card() -> void:
 	if home and not ui.practice_run:
 		_button(x+204,y+79,92,("N REVIEW" if ui.cleared_count()==Sea.NAMES.size() else ("N THIS ROUTE" if ui.next_course()==ui.route else "N NEXT")),KEY_N,CYAN,true)
 	elif ui.opening_practice_offer():
-		_button(x+204,y+79,92,("X" if ui.pad_prompt else "B")+" PRACTICE "+str(ui.opening_practice_leg()+1),KEY_B,CYAN,true)
+		_button(x+204,y+79,92,(ui.face_caption(JOY_BUTTON_X)+" DRILL " if ui.pad_prompt else "B PRACTICE ")+str(ui.opening_practice_leg()+1),KEY_B,CYAN,true)
 	else:
 		_text(x+212,y+85,"NO CLEAR",ICE)
 	_text(x+10,y+97,_short_title(_debrief(r,n),47),LEMON if not home or n<2 else ICE)
