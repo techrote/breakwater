@@ -34,6 +34,7 @@ const PER_SECTOR := 6
 const PALM_BELL_X := 1030.0
 const PALM_READ_FROM := 790.0
 const PALM_READ_TO := 1140.0
+const SafeConfig := preload("res://scripts/inlet/safe_config.gd")
 const OPTIONS := "user://breakwater-options.cfg"
 const SLOT := "user://inlet-times.cfg"
 var sound := preload("res://scripts/inlet/sound.gd").new()
@@ -162,7 +163,7 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.ui = self
 	top.add_child(hud)
-	if FileAccess.file_exists(SLOT): records.load(SLOT)
+	SafeConfig.load_config(SLOT,records)
 	_load_options()
 	for arg in OS.get_cmdline_user_args():
 		var val := arg.get_slice("=",1)
@@ -183,7 +184,7 @@ func _ready() -> void:
 
 func _load_options() -> void:
 	var opts := ConfigFile.new()
-	if opts.load(OPTIONS)!=OK: return
+	if SafeConfig.load_config(OPTIONS,opts)!=OK: return
 	water_effects = bool(opts.get_value("display","water",true))
 	zoomed = bool(opts.get_value("display","close_camera",false))
 	if opts.has_section_key("display","outboard_gibs"):
@@ -205,7 +206,7 @@ func _save_options() -> void:
 	opts.set_value("audio","muted",muted)
 	opts.set_value("controller","swap_shoulders",pad_swap_shoulders)
 	opts.set_value("controller","toggle_brace",toggle_brace)
-	if opts.save(OPTIONS)!=OK: push_warning("Play options could not be saved.")
+	if SafeConfig.save_config(OPTIONS,opts)!=OK: push_warning("Play options could not be saved.")
 
 func _exit_tree() -> void:
 	get_tree().auto_accept_quit = _old_auto_accept_quit
@@ -702,7 +703,7 @@ func _end() -> void:
 		records.set_value(SOLO_RECORDS,_record_key(),race_seconds)
 		records.set_value(SPLIT_RECORDS,_record_key(),run.split_ticks.duplicate())
 		save = true
-	if save and records.save(SLOT)!=OK:
+	if save and SafeConfig.save_config(SLOT,records)!=OK:
 		push_warning("Course record could not be saved.")
 	sound.cue("win" if run.done in ["HOME","SURVEY COMPLETE","CARGO DELIVERED","INTERCEPT COMPLETE"] else "loss")
 	_finish_wait = 1.0
