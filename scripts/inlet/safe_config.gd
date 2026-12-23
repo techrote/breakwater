@@ -28,7 +28,8 @@ static func save_config(path: String, config: ConfigFile) -> Error:
 	if active_status == ERR_FILE_UNRECOGNIZED:
 		return active_status
 	var previous := ConfigFile.new()
-	if active_status != OK and _read(path + ".previous", previous) == ERR_FILE_UNRECOGNIZED:
+	# Even readable active data must not replace a newer backup generation.
+	if _read(path + ".previous", previous) == ERR_FILE_UNRECOGNIZED:
 		return ERR_FILE_UNRECOGNIZED
 	var pending := path + ".pending"
 	config.set_value("_breakwater", "schema", SCHEMA)
