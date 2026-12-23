@@ -108,6 +108,7 @@ func _exercise() -> void:
 	expect(hud.click(Vector2(box.position+Vector2i(210,80)))==KEY_N,"Results next-course target missed")
 	# Route 1 is pre-cleared in this local profile, so N should skip to route 2.
 	game.records.set_value(game.CLEARANCES,"1",1)
+	expect(hud._next_dock_label()=="N DOCK 03","Results did not announce the dock they open")
 	game._key(KEY_N)
 	expect(game.route==2 and game.menu,"Next course did not open the dock at first uncleared course")
 	# Progression contracts over controlled finish states, not gameplay wins.
@@ -121,6 +122,7 @@ func _exercise() -> void:
 	game.run.stars = 3
 	game._end()
 	expect(game.clearance(17)==0 and game.cleared_count()==17,"Demo filled final clearance")
+	expect(hud._next_dock_label()=="N THIS ROUTE","Final unranked result hid the outstanding course")
 	game._key(KEY_N)
 	expect(game.menu and game.route==17,"Next skipped the only uncleared course after a demo")
 	game._key(KEY_ENTER)
@@ -129,6 +131,7 @@ func _exercise() -> void:
 	game.run.stars = 3
 	game._end()
 	expect(game.cleared_count()==18,"Final ranked finish did not complete campaign")
+	expect(hud._next_dock_label()=="N REVIEW","Completed campaign lost its Review label")
 	game._key(KEY_N)
 	expect(game.menu and game.route==0,"Completed campaign review did not wrap to Palm Cut")
 	if "--ui-captures" in OS.get_cmdline_user_args():

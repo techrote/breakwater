@@ -412,6 +412,12 @@ func _debrief(r: Node,n: int) -> String:
 	if ui.demo_run: return "DEMO / DRIVE SOLO TO LOG THIS CLEARANCE"
 	return "ALL CHECKS PASSED / TRY THE NEXT COURSE"
 
+func _next_dock_label() -> String:
+	if ui.cleared_count()==Sea.NAMES.size(): return "N REVIEW"
+	var next: int = ui.next_course()
+	if next==ui.route: return "N THIS ROUTE"
+	return "N DOCK %02d"%(next+1)
+
 func _card() -> void:
 	var r = ui.run
 	var home: bool = r.done=="HOME"
@@ -510,7 +516,7 @@ func _card() -> void:
 	_button(x+10,y+79,92,("ENTER DRIVE" if ui.demo_run else "ENTER RETRY"),KEY_ENTER,LEMON,true)
 	_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 	if home and not ui.practice_run:
-		_button(x+204,y+79,92,("N REVIEW" if ui.cleared_count()==Sea.NAMES.size() else ("N THIS ROUTE" if ui.next_course()==ui.route else "N NEXT")),KEY_N,CYAN,true)
+		_button(x+204,y+79,92,_next_dock_label(),KEY_N,CYAN,true)
 	elif ui.opening_practice_offer():
 		_button(x+204,y+79,92,(ui.face_caption(JOY_BUTTON_X)+" DRILL " if ui.pad_prompt else "B PRACTICE ")+str(ui.opening_practice_leg()+1),KEY_B,CYAN,true)
 	else:
