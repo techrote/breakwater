@@ -756,11 +756,18 @@ func _pad_event(event: InputEvent) -> void:
 	pad_prompt = true
 	if event is InputEventJoypadMotion:
 		var value := _pad_axis(event.axis_value)
+		var before := _pad_motion
 		match event.axis:
 			JOY_AXIS_LEFT_X: _pad_motion.x = value
 			JOY_AXIS_TRIGGER_RIGHT: _pad_motion.y = maxf(value,0.)
 			JOY_AXIS_TRIGGER_LEFT: _pad_motion.z = maxf(value,0.)
-		if not menu and not frozen and run.done=="" and absf(value)>.01: _take_helm()
+		if not menu and not frozen and run.done=="" and absf(value)>.01:
+			_take_helm()
+			var new_throttle: bool = event.axis==JOY_AXIS_TRIGGER_RIGHT and before.y<=.01 and _pad_motion.y>.01
+			var new_reverse: bool = event.axis==JOY_AXIS_TRIGGER_LEFT and before.z<=.01 and _pad_motion.z>.01
+			if new_throttle or new_reverse:
+				assist=false
+				careful_cruise=false
 	elif event is InputEventJoypadButton:
 		var prior := bool(_pad_buttons.get(event.button_index,false))
 		_pad_buttons[event.button_index]=event.pressed
