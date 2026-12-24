@@ -35,6 +35,7 @@ var secured_x := 0.0
 var settle_ticks := 0
 var ready_to_pick := false
 var unload_ready := false
+var _unload_wait := ""
 var outcome := ""
 var _sea: RefCounted
 
@@ -123,6 +124,13 @@ func _receiver_has_cargo(body: RigidBody2D) -> bool:
 		and is_instance_valid(berth_receiver) and berth_receiver.overlaps_body(body)
 	)
 
+func _settle_blocker(sea) -> String:
+	if not _receiver_has_cargo(crate) or not _in_berth(sea): return "POSITION"
+	if crate.linear_velocity.length() > UNLOAD_SPEED: return "SPEED"
+	if crate.position.x < secured_x + (450.0 if lee_tow else 84.0): return "TOW"
+	if not _level_enough(): return "ANGLE"
+	return ""
+
 func _release() -> void:
 	if not is_instance_valid(link): return
 	PhysicsServer2D.joint_clear(link.get_rid())
@@ -157,7 +165,8 @@ func step(sea, tick: int, request: bool) -> bool:
 	var at_tow := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
 	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
 	ready_to_pick = original and not picked and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
-	unload_ready = picked and _receiver_has_cargo(crate) and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED
+	_unload_wait = _settle_blocker(sea) if picked else "POSITION"
+	unload_ready = is_instance_valid(link) and _unload_wait.is_empty()
 	if lee_tow and is_instance_valid(link):
 		# Measure the same physical crate meeting the moving surface. A
 		# hard downward re-entry can tear the tow off before reaching the lee.
@@ -189,7 +198,7 @@ func step(sea, tick: int, request: bool) -> bool:
 	if loose and not changed:
 		# Off-berth or high-speed dumps do not magically gain custody. The
 		# free, same native body must actually remain in the marked water.
-		if _receiver_has_cargo(crate) and _in_berth(sea) and crate.linear_velocity.length()<=UNLOAD_SPEED and _level_enough() and crate.position.x>=secured_x+(450.0 if lee_tow else 84.0):
+		if _unload_wait.is_empty():
 			settle_ticks += 1
 			if settle_ticks>=SETTLE:
 				_catch_in_berth()
@@ -204,6 +213,9 @@ func step(sea, tick: int, request: bool) -> bool:
 	return changed
 
 func status_text(action := "E", precision := "CTRL") -> String:
+	if is_instance_valid(link):
+		if _unload_wait == "TOW": return "TOW FARTHER INTO BERTH"
+		if _unload_wait == "ANGLE": return "LET THE CRATE LEVEL OUT"
 	if lee_tow and is_instance_valid(link) and crate.position.x>=365.0 and crate.position.x<680.0:
 		return "ROUGH WATER / %s SLOW TOW"%precision
 	if lee_tow and is_instance_valid(link) and crate.position.x>=680.0 and not unload_ready:
