@@ -477,6 +477,8 @@ func _card() -> void:
 		_text(x+10,y+22,r.done,PAPER,2)
 		_text(x+10,y+43,ui.sluice.through if not ui.sluice.through.is_empty() else "LOCK NOT CLEARED",LEMON)
 		_text(x+10,y+58,"HELD %d/2 / TIME %sS"%[n,_time(r.tick)],ICE)
+		var sluice_tip: String = ui.sluice.result_hint(r.done,n)
+		if not sluice_tip.is_empty(): _text(x+10,y+67,sluice_tip,LEMON)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NO CAMPAIGN RECORD",ICE)

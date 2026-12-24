@@ -120,6 +120,16 @@ func instruction() -> String:
 	if x >= X-780.0 and x <= X-700.0: return "DIVE HERE / W+D AND BRACE"
 	return "DIVE AT TRIANGLE / LOCK CALL AHEAD"
 
+func result_hint(outcome: String, aboard: int) -> String:
+	if outcome == "HOME": return ""
+	if aboard < 2 and outcome == "CREW SHORT": return "BRACE / BRING BOTH CREW HOME"
+	if door_hits > 0 and through.is_empty(): return "LOCK HIT / CALL EARLIER OR DIVE"
+	if bed_hits > 0: return "BED HIT / EASE OFF AND LIFT"
+	if prior_wet and not recovered: return "STERN CLEAR / EASE POWER AND LIFT"
+	if through.is_empty() and called_tick >= 0 and drop >= -125.0:
+		return "LOCK STILL LIFTING / HOLD OFF"
+	return ""
+
 func _draw() -> void:
 	var edge:=Color("576871")
 	var deep:=Color("17282c")
