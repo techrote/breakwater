@@ -348,7 +348,7 @@ func _draw() -> void:
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
-		_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else cargo_controls() if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+		_text(10,331,("SPACE BRACE / HOLD G+SHIFT AT DIAMOND FOR 0.8S" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.25S" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else cargo_controls() if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(),LEMON)
@@ -486,10 +486,10 @@ func _card() -> void:
 		return
 	if ui.dive_survey_run:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if r.done=="SURVEY COMPLETE" else RED)
-		_text(x+10,y+9,"STILL REACH / DIVE SURVEY",ICE)
-		_text(x+10,y+22,"DIVE SURVEY",PAPER,2)
+		_text(x+10,y+9,"STILL REACH / DEEP SURVEY" if ui.deep_survey_run else "STILL REACH / UNDERKEEL SURVEY",ICE)
+		_text(x+10,y+22,"DEEP SURVEY" if ui.deep_survey_run else "UNDERKEEL SURVEY",PAPER,2)
 		_text(x+10,y+43,_short_title(ui.dive_survey_result_text(),46),LEMON)
-		var survey_hint: String = ui.deep_survey_miss_hint()
+		var survey_hint: String = ui.dive_survey_miss_hint()
 		var survey_line := "HELD %d/2  TIME %sS"%[n,_time(r.tick)]
 		if not survey_hint.is_empty(): survey_line = "%s / HELD %d/2"%[survey_hint,n]
 		_text(x+10,y+58,survey_line,ICE)

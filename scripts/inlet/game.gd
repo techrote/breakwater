@@ -18,13 +18,14 @@ var _sluice_return := Vector2i.ZERO
 const SURVEY_LATCH_KEYS := [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE,KEY_CTRL,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]
 var survey_tap_helm := false
 var _survey_held: Dictionary = {}
-const SURVEY_TAP_BURN_TICKS := 24
+const DEEP_FIRST_BURN_TICKS := 15
+const DEEP_SECOND_BURN_TICKS := 48
 var _survey_dive_ticks := 0
 const SURVEY_MARKS := [232.0,256.0]
 const SURVEY_EXIT_LIMIT := 485.0
 const DEEP_MARKS := [532.0,552.0]
 const DEEP_EXIT_LIMIT := 770.0
-const DEEP_DIVE_BUOY := 445.0
+const DEEP_DIVE_BUOY := 365.0
 const SURVEY_DIVE_BUOY := 155.0
 const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
@@ -86,6 +87,7 @@ var _cargo_return := Vector2i.ZERO
 var dive_survey_run := false
 var deep_survey_run := false
 var dive_survey_leg := 0
+var _survey_failure_cause := ""
 var dive_survey: UnderkeelSurvey
 var _survey_return_route := 0
 var _survey_return_boat := 0
@@ -373,8 +375,10 @@ func dive_survey_result_text() -> String:
 	if not dive_survey_run or run.done.is_empty(): return ""
 	return run.done
 
-func deep_survey_miss_hint() -> String:
-	if not deep_survey_run or run.done!="SURVEY MISSED" or dive_survey==null: return ""
+func dive_survey_miss_hint() -> String:
+	if not dive_survey_run or run.done!="SURVEY MISSED" or dive_survey==null: return ""
+	if _survey_failure_cause=="CAPSIZED": return "BOAT CAPSIZED"
+	if _survey_failure_cause=="TOWED": return "TIME LIMIT / KEEP MOVING"
 	var leg := dive_survey_leg+1
 	if run.hull.stern_boost_count<leg: return "DIVE %d / JET NEVER FIRED"%leg
 	if dive_survey.mark_count<2: return "DIVE %d / %d OF 2 MARKS"%[leg,dive_survey.mark_count]
@@ -383,6 +387,7 @@ func deep_survey_miss_hint() -> String:
 func _step_dive_survey() -> void:
 	if dive_survey == null or not run.launched: return
 	if not run.done.is_empty():
+		_survey_failure_cause = run.done
 		run.done = "SURVEY MISSED"
 		run.stars = 0
 		return
@@ -543,6 +548,7 @@ func _build(dock: bool) -> void:
 	_heroic_ignition = -1
 	_heroic_gull_rid = RID()
 	dive_survey_leg = 0
+	_survey_failure_cause = ""
 	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
 	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
 	queue_redraw()
@@ -984,8 +990,9 @@ func _key(key: int) -> void:
 		assist = false
 		careful_cruise = false
 	elif deep_survey_run and survey_tap_helm and key==KEY_F8:
-		# A bounded hold, matching the taught dive. Early presses do not queue.
-		_survey_dive_ticks = SURVEY_TAP_BURN_TICKS if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not _raw_boost() else 0
+		# Match the short first pulse and sustained second dive. Early presses do not queue.
+		var duration := DEEP_SECOND_BURN_TICKS if dive_survey_leg==1 else DEEP_FIRST_BURN_TICKS
+		_survey_dive_ticks = duration if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not _raw_boost() else 0
 	elif cargo_run and key==KEY_E:
 		_want_cargo = true
 	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:
