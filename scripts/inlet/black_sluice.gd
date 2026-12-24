@@ -111,12 +111,15 @@ func instruction() -> String:
 	if not through.is_empty():
 		if prior_wet and not recovered:
 			return "STERN CLEAR / EASE POWER OR LIFT BOW"
-		return "RESURFACED / KEEP BOTH HOME" if recovered else through+" / KEEP BOTH HOME"
-	if drop<-125.0: return "GATE OPEN / SURFACE ROUTE"
-	if called_tick>=0: return "LOCK LIFTING" if drop<0.0 else "LOCK CALLED / HOLD OFF"
-	if started_pass and clearance>0.0: return "UNDER GATE / HOLD YOUR LINE"
-	if ship.position.x>X-890.0: return "POWER + NOSE DOWN / E CALL LOCK"
-	return "DELIVER BOTH / BLACK SLUICE AHEAD"
+		return "WATERLINE REACHED / KEEP BOTH HOME" if recovered else through+" / KEEP BOTH HOME"
+	if drop < -125.0: return "GATE OPEN / TAKE THE SURFACE ROUTE"
+	if called_tick >= 0: return "LOCK LIFTING / HOLD OFF" if drop < 0.0 else "LOCK CALLED / HOLD OFF"
+	if started_pass and clearance > 0.0: return "UNDER GATE / HOLD YOUR LINE"
+	var x := ship.position.x
+	if absf(x-X) < 525.0: return "E CALL LOCK / OR HOLD DIVE LINE" if clearance < 12.0 else "STAY DEEP / KEEP YOUR LINE"
+	if x >= X-780.0 and x <= X-700.0: return "DIVE HERE / W+D AND BRACE"
+	return "DIVE AT TRIANGLE / LOCK CALL AHEAD"
+
 func _draw() -> void:
 	var edge:=Color("576871")
 	var deep:=Color("17282c")
