@@ -659,6 +659,9 @@ func cleared_count() -> int:
 func sector() -> int:
 	return route / PER_SECTOR
 
+func next_dock_available() -> bool:
+	return not menu and run.done=="HOME" and not outer_bar_run and not cargo_run and not intercept_run and not practice_run and not result_inspect and _finish_wait<=0.0
+
 func next_course() -> int:
 	for offset in range(1,Sea.NAMES.size()):
 		var candidate := posmod(route+offset,Sea.NAMES.size())
@@ -791,6 +794,7 @@ func _pad_event(event: InputEvent) -> void:
 			if event.button_index==JOY_BUTTON_A: _key(KEY_ENTER)
 			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
 			elif event.button_index==JOY_BUTTON_Y: _key(KEY_I)
+			elif event.button_index==JOY_BUTTON_DPAD_RIGHT: _key(KEY_N)
 			elif event.button_index==JOY_BUTTON_X and opening_practice_offer(): _key(KEY_B)
 		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
@@ -964,7 +968,7 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
-		elif key == KEY_N and run.done=="HOME" and not outer_bar_run and not cargo_run and not intercept_run:
+		elif key == KEY_N and next_dock_available():
 			route = next_course()
 			pilot = ""
 			_build(true)

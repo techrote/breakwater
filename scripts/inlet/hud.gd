@@ -416,10 +416,11 @@ func _debrief(r: Node,n: int) -> String:
 	return "ALL CHECKS PASSED / TRY THE NEXT COURSE"
 
 func _next_dock_label() -> String:
-	if ui.cleared_count()==Sea.NAMES.size(): return "N REVIEW"
+	var prefix := "D> " if ui.pad_prompt else "N "
+	if ui.cleared_count()==Sea.NAMES.size(): return prefix+"REVIEW"
 	var next: int = ui.next_course()
-	if next==ui.route: return "N THIS ROUTE"
-	return "N DOCK %02d"%(next+1)
+	if next==ui.route: return prefix+"THIS ROUTE"
+	return prefix+"DOCK %02d"%(next+1)
 
 func _card() -> void:
 	var r = ui.run
@@ -520,7 +521,7 @@ func _card() -> void:
 		_text(x+17+99*i,y+59,("* " if passed else "- ")+["FINISH","BOTH HELD","TIME"][i],CYAN if passed else ICE)
 	_button(x+10,y+79,92,("ENTER DRIVE" if ui.demo_run else "ENTER RETRY"),KEY_ENTER,LEMON,true)
 	_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
-	if home and not ui.practice_run:
+	if ui.next_dock_available():
 		_button(x+204,y+79,92,_next_dock_label(),KEY_N,CYAN,true)
 	elif ui.opening_practice_offer():
 		_button(x+204,y+79,92,(ui.face_caption(JOY_BUTTON_X)+" DRILL " if ui.pad_prompt else "B PRACTICE ")+str(ui.opening_practice_leg()+1),KEY_B,CYAN,true)
