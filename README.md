@@ -72,11 +72,11 @@ In unranked **F6 Deep Survey**, press **F7** for optional Tap Helm. Tap W/A/S/D,
 
 ### Controller preview
 
-Standard mapped gamepad: D-pad left/right selects a course at the dock, X selects the boat, and A departs. Right/left triggers drive forward/reverse, left stick trims, LB braces, RB ignites the jet, X throws, and Start pauses/resumes. At results, A retries and B returns to the dock. Keyboard remains available. The latest input type selects button hints for this session. Losing the active controller clears held pad input and pauses an ordinary live run. Release and press RB again after Retry or Resume.
+Standard mapped gamepad: D-pad left/right selects a course at the dock, X selects the boat, and A departs. Right/left triggers drive forward/reverse, left stick trims, LB braces, RB ignites the jet, X throws, and Start pauses/resumes. At results, A retries and B returns to the same dock. D-pad right selects the next dock from settled rescue results; press A at the dock to start the next run. Keyboard remains available. The latest input type selects button hints for this session. Losing the active controller clears held pad input and pauses an ordinary live run. Release and press RB again after Retry or Resume.
 
 The button letters above are the Xbox names. The HUD uses them for identifiable Xbox/XInput devices and uses BOTTOM, RIGHT, LEFT and TOP for other or unnamed controllers. These mean face-button positions, not D-pad directions. A controller identified only as generic can still be mapped by Godot; this changes hints, not the mapping.
 
-Scripted verification uses Godot joypad events and the controller connection signal; a physical-controller and small-window playthrough remain separate release checks.
+See the [Fume Bank swat check](docs/fume-bank-swat.md) for a useful route comparison. Scripted verification uses Godot joypad events and the controller connection signal; a physical-controller and small-window playthrough remain separate release checks.
 
 At the dock, click the right stick or press F10 to swap the controller brace and boost shoulders. The setting is saved; keyboard controls are unchanged.
 
