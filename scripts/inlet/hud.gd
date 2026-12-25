@@ -222,6 +222,24 @@ func _time(tick: int) -> String:
 
 # The ignition edge is separate from the charge. A charged jet is not
 # actionable until a previously held Shift has been released.
+# Show the next step, not the dive input again after both marks are banked.
+func survey_control_text() -> String:
+	var leg: int = ui.dive_survey_leg
+	var hull: Node = ui.run.hull
+	if ui.dive_survey.mark_count >= 2:
+		return "STAY BRACED / SURFACE UPRIGHT"
+	if hull.stern_boost_count > leg:
+		if hull.stern_boost_time > 0.0:
+			return "DIVE BURN / STAY BRACED" if ui.survey_tap_helm else "HOLD DIVE / STAY BRACED"
+		return "STAY BRACED / CROSS THE REMAINING MARKS"
+	if leg == 1 and not hull.stern_boost_ready:
+		return "STAY BRACED / WAIT FOR JET"
+	if ui.deep_survey_run:
+		if ui.survey_tap_helm:
+			return "TAP CTRL+W+D / RELEASE AT DIAMOND / BRACE + F8" if leg == 0 else "STAY BRACED / PRESS F8 AT DIAMOND"
+		return "CTRL+W+D TO DIAMOND / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.25S" if leg == 0 else "STAY BRACED / HOLD G+SHIFT AT DIAMOND FOR 0.8S"
+	return "CTRL+W+D TO AMBER / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.4S"
+
 func jet_status_text() -> String:
 	var boat = ui.run.hull
 	if boat.stern_boost_time > 0.0:
@@ -348,7 +366,7 @@ func _draw() -> void:
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
-		_text(10,331,("SPACE BRACE / HOLD G+SHIFT AT DIAMOND FOR 0.8S" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.25S" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else cargo_controls() if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else ("TRIGGERS DRIVE  /  STICK TRIM  /  L3 PRECISION  /  SHOULDERS BRACE + JET" if ui.pad_prompt and not ui.sluice_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
+		_text(10,331,survey_control_text() if ui.dive_survey_run else cargo_controls() if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else ("TRIGGERS DRIVE  /  STICK TRIM  /  L3 PRECISION  /  SHOULDERS BRACE + JET" if ui.pad_prompt and not ui.sluice_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(),LEMON)
@@ -357,9 +375,6 @@ func _draw() -> void:
 	if ui.deep_survey_run and not show_results:
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,"TAP ON / F7 OFF / F8 DIVE" if ui.survey_tap_helm else "F7 ENABLE TAP HELM",CYAN)
-		if ui.survey_tap_helm:
-			_bar(0,326,531,16,INK)
-			_text(10,331,"TAP CTRL+W+D TO DIAMOND / TAP AGAIN TO RELEASE / SPACE BRACE / F8 DIVE" if ui.dive_survey_leg==0 else "SPACE BRACE / F8 DIVE AT THE DIAMOND",ICE)
 	var jet_text := "TAP HELM ON" if ui.sluice_run and ui.survey_tap_helm else ("F7 TAP HELM" if ui.sluice_run else jet_status_text())
 	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
 	if not show_results: _text(536,331,jet_text,jet_tint)
