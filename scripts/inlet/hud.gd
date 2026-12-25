@@ -318,6 +318,9 @@ func _draw() -> void:
 		if ui.cargo_run: badge = "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
 		if ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
 		_text(18,40,badge,LEMON)
+		if ui.practice_run:
+			_ribbon(9,53,174,15,INK)
+			_text(18,57,practice_goal_text(),LEMON)
 	if not show_results and ui.intercept_run:
 		_ribbon(190,35,216,16,INK)
 		if ui.heroic_run:
@@ -470,6 +473,20 @@ func departure_tip_visible(notice:String, showing_results:bool) -> bool:
 func _score_rect(hull_x: float) -> Rect2i:
 	return Rect2i(Vector2i(322 if hull_x<320.0 else 12,39),SCORE_SIZE)
 
+func practice_goal_text() -> String:
+	# The first new split of this practice run is the next authored mark.
+	# Crossing logs losses before splits; a same-tick loss fails the goal.
+	var r = ui.run
+	var target: int = 0
+	if not r.split_ticks.is_empty():
+		target = r.split_ticks[0]
+	elif ui.practice_slot == 3 and r.done == "HOME":
+		target = r.tick
+	else:
+		return "NEXT MARK: BOTH CREW" if ui.practice_slot < 3 else "DOCK WITH BOTH CREW"
+	var intact: bool = r.first_loss_tick < 0 or r.first_loss_tick > target
+	return "CHECKPOINT: BOTH HELD" if intact else "CHECKPOINT: CREW LOST"
+
 func _debrief(r: Node,n: int) -> String:
 	# Use only the confirmed terminal result, not incidental hazard contacts.
 	if n<2 and r.loss_cause!="":
@@ -585,6 +602,7 @@ func _card() -> void:
 	var throws: int = ui.salvage.throw_count if ui.salvage != null else 0
 	var hits: int = ui.salvage.hit_count if ui.salvage != null else 0
 	var extras := ("  DEMO" if ui.demo_run else ("  PRACTICE" if ui.practice_run else ""))+("  THROWS %d / HITS %d"%[throws,hits] if throws>0 or hits>0 else "  RUN %d%%"%roundi(r.distance*100))
+	if ui.practice_run: extras = "  /  "+practice_goal_text()
 	_text(x+10,y+41,"HELD %d/2  AIR %.2fS"%[n,r.max_air]+extras,ICE)
 	for i in 3:
 		var passed: bool = home and (i==0 or (i==1 and n==2) or (i==2 and r.tick<=r.PAR[ui.route]*60))

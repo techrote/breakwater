@@ -71,16 +71,25 @@ func run() -> void:
 		mouse(at)
 	else: tap(KEY_B)
 	if not guard(g.run!=saved_run and g.run.done=="" and g.practice_run and g.run.split==leg and absf(g.run.hull.position.x-x)<0.1 and g.run.crew.aboard()==2 and not paused and await snap("02-unranked-leg"),"authored native quarter-start with same route and full crew"):return
+	if not guard(g.hud.practice_goal_text()=="NEXT MARK: BOTH CREW","fresh practice goal"):return
+	var recover := OS.get_environment("BW_BRACED_PRACTICE") == "1"
 	key(KEY_W,true)
+	key(KEY_SPACE,recover)
 	if not guard(await terminal() and not g.opening_practice_offer() and g.records.encode_to_text()==record and not FileAccess.file_exists(g.SLOT),"practice completes native attempt with no records/nested offer"):return
+	key(KEY_SPACE,false)
+	var goal: String = g.hud.practice_goal_text()
+	var expected_goal := "CHECKPOINT: BOTH HELD" if recover else "CHECKPOINT: CREW LOST"
+	if not guard(goal==expected_goal and not g.run.split_ticks.is_empty(),"goal follows the actual mark: "+goal):return
+	if recover and not guard(g.run.first_loss_tick>g.run.split_ticks[0] and g.run.done=="HOME","both reached the mark, run continued home"):return
 	var practice_end: String=g.run.done
+	var practice_crew: int=g.run.crew.aboard()
 	var practice_tick: int=g.run.tick
 	if not guard(await snap("03-practice-result"),"native practice result"):return
 	tap(KEY_ESCAPE)
 	if not guard(g.menu and not g.practice_run and g.route==2,"dock returns to same course without practice latch"):return
 	tap(KEY_ENTER)
 	if not guard(not g.practice_run and g.run.split==0 and absf(g.run.hull.position.x-g.run.START)<0.1,"new campaign starts from normal launch"):return
-	print("PRACTICE_PASS ",JSON.stringify({"origin":"campaign","route":2,"actual_result":"CAPSIZED","tick":old_tick,"cause":old_cause,"crew":old_crew,"first_loss_tick":first_loss,"terminal_leg":terminal_leg,"zero_based_leg":leg,"start_x":x,"practice_result":practice_end,"practice_tick":practice_tick,"no_records":true,"renderer":RenderingServer.get_video_adapter_name()}))
+	print("PRACTICE_PASS ",JSON.stringify({"origin":"campaign","route":2,"actual_result":"CAPSIZED","tick":old_tick,"cause":old_cause,"crew":old_crew,"first_loss_tick":first_loss,"terminal_leg":terminal_leg,"zero_based_leg":leg,"start_x":x,"practice_crew":practice_crew,"checkpoint":goal,"practice_result":practice_end,"practice_tick":practice_tick,"no_records":true,"renderer":RenderingServer.get_video_adapter_name()}))
 	g.queue_free()
 	await process_frame
 	quit(0)

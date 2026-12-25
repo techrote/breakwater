@@ -7,6 +7,13 @@ last quarter mark crossed **before the first loss**. Without a recorded
 loss, it uses the last mark before the terminal result. It starts a fresh attempt in the same craft and
 course, with the usual practice spawn and no records. The dock clears the
 practice state; choose the normal start to race from the launch again.
+The practice HUD asks for both crew at the next course mark and shows that
+result separately from how many make it all the way home. A final-sector
+practice uses home as the goal. The attempt continues after the mark;
+nothing is scored or saved. For Squall Line's first mark, bracing before
+the initial wave sets worked in an ordinary full-power keyboard replay:
+both crew reached the mark, but a later landing still cost one passenger.
+
 No special job, sandbox run, practice attempt, victory or later course is
 given this shortcut. No boat, water, route geometry, par or ranking changed.
 
