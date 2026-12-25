@@ -366,9 +366,12 @@ func _draw() -> void:
 	var warning: bool = ui.route!=4 and r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:
 		notice = Hazard.TITLE[r.hazards.active]+" / WINDUP"
+	var loss_notice := live_first_loss_notice()
+	if not loss_notice.is_empty(): notice = loss_notice
 	var strike_notice: bool = not r.outboard_contacts.is_empty() and r.tick - int(r.outboard_contacts.back().tick) < 72
 	if strike_notice:
 		notice = "OUTBOARD STRIKE"
+	var danger_notice := strike_notice or not loss_notice.is_empty()
 	var dock_status := ""
 	if not show_results and ui.route==4 and r.hazards!=null:
 		dock_status = r.hazards.dock_51_indicator_text()
@@ -385,8 +388,8 @@ func _draw() -> void:
 		_text(423,39,("%s %d.%dS"%["THREAT IN" if warning else "FIELD LIVE",tenths/10,tenths%10]),Hazard.TINT[hazard_id])
 	if not notice.is_empty() and not show_results:
 		var w: int = notice.length()*12+28
-		_panel(320-w/2,54,w,25,RED if strike_notice else _course_tint(ui.route))
-		_text(335-w/2,59,notice,RED if strike_notice else LEMON,2)
+		_panel(320-w/2,54,w,25,RED if danger_notice else _course_tint(ui.route))
+		_text(335-w/2,59,notice,RED if danger_notice else LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
 	if show_results:
@@ -437,6 +440,11 @@ func _draw() -> void:
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
 		_button(324,200,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
 		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
+
+func live_first_loss_notice() -> String:
+	var r = ui.run
+	if r.first_loss_tick < 0 or r.tick-r.first_loss_tick >= 108 or r.loss_cause.is_empty(): return ""
+	return _short_title("CREW LOST / "+r.loss_cause,43)
 
 func _pause_guide() -> PackedStringArray:
 	var trim := "A RAISES BOW / D LOWERS BOW"

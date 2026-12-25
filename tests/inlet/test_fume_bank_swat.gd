@@ -59,6 +59,9 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 	var drops_while_braced:=0
 	var seen_hud:={}
 	var first_landing:=[]
+	var loss_caption: String = ""
+	var captured_expiry := false
+	var never_false := true
 	var actual_brace:=0
 	var last_x:=0.0
 	press(JOY_BUTTON_LEFT_SHOULDER,brace)
@@ -76,8 +79,13 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 			if contact_tick!=last_acid_tick:
 				last_acid_tick=contact_tick
 				drop_contact.append([contact_tick,h.last_acid_contact.get("source",-1),r.crew.aboard()])
-		if r.first_loss_tick>=0 and first_landing.is_empty():
+		if r.first_loss_tick<0:
+			never_false = never_false and game.hud.live_first_loss_notice().is_empty()
+		elif first_landing.is_empty():
 			first_landing=[r.tick,b.position.x,r.loss_cause]
+			loss_caption = game.hud.live_first_loss_notice()
+		elif r.tick==r.first_loss_tick+108:
+			captured_expiry = game.hud.live_first_loss_notice().is_empty()
 		if not h.last_bow_swat.is_empty():
 			var id:=int(h.last_bow_swat.id)
 			if not swats.has(id): swats[id]=[int(h.last_bow_swat.tick),b.position.x]
@@ -99,6 +107,13 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 	check(row.eligible==(row.result=="HOME" and row.crew==2),"Correct record filter")
 	var drop_sources: Array=live_drops.values().map(func(d: Array) -> int: return int(d[1]))
 	check(drop_sources.size()==4 if brace else (drop_sources.size()==3 and swats.size()==1 and not drop_sources.has(swats.keys()[0])), "Four launched gulls: one native pre-release bow swat only on unbraced line")
+	check(never_false,"No live first-loss caption before crew is actually dropped")
+	if boat==2 and not brace:
+		check(row.loss=="HARD LANDING" and loss_caption=="CREW LOST / HARD LANDING" and captured_expiry,
+			"Show true first-loss cause immediately and clear after 108 simulation ticks")
+	else:
+		check(loss_caption.is_empty() and row.first_loss<0,"No false first-loss banner on clean control lines")
+	row.first_loss_caption=loss_caption
 	print("FUME BANK RAW ",JSON.stringify(row))
 	game.queue_free()
 	await process_frame
