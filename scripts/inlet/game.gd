@@ -760,12 +760,11 @@ func face_caption(button: int) -> String:
 func _pad_event(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion and event.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]: return
 	if pad_device>=0 and event.device!=pad_device: return
-	if event is InputEventJoypadMotion and absf(event.axis_value)<.18 and pad_device<0: return
+	if event is InputEventJoypadMotion and is_zero_approx(_pad_axis(event.axis_value)) and pad_device<0: return
 	if event is InputEventJoypadButton and not event.pressed and pad_device<0: return
 	if pad_device != event.device:
 		pad_prompt_device_name = Input.get_joy_name(event.device)
-	pad_device = event.device
-	pad_prompt = true
+		pad_device = event.device
 	if event is InputEventJoypadMotion:
 		var value := _pad_axis(event.axis_value)
 		var before := _pad_motion
@@ -773,6 +772,10 @@ func _pad_event(event: InputEvent) -> void:
 			JOY_AXIS_LEFT_X: _pad_motion.x = value
 			JOY_AXIS_TRIGGER_RIGHT: _pad_motion.y = maxf(value,0.)
 			JOY_AXIS_TRIGGER_LEFT: _pad_motion.z = maxf(value,0.)
+		# Pairing and prompt choice are separate: the same pad can take over again.
+		# Ignore neutral drift, mere releases and unchanged reports from a held axis.
+		if absf(value)>.01 and before.distance_squared_to(_pad_motion)>.0001:
+			pad_prompt = true
 		if not menu and not frozen and run.done=="" and absf(value)>.01:
 			_take_helm()
 			var new_throttle: bool = event.axis==JOY_AXIS_TRIGGER_RIGHT and before.y<=.01 and _pad_motion.y>.01
@@ -786,6 +789,7 @@ func _pad_event(event: InputEvent) -> void:
 		if event.button_index==JOY_BUTTON_LEFT_STICK and not event.pressed:
 			_pad_precision_live = false
 		if not event.pressed or prior: return
+		pad_prompt = true
 		if menu:
 			match event.button_index:
 				JOY_BUTTON_A: _key(KEY_ENTER)
@@ -823,8 +827,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		_pad_event(event)
 		return
-	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+	if pad_prompt and ((event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed)):
 		pad_prompt = false
+		hud.queue_redraw()
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var choice: int = hud.click(event.position)
 		if choice: _key(choice)
