@@ -6,7 +6,7 @@ F5 is an optional unranked exhibition on the full Fowl Play course. F4 still end
 
 1. At the dock press **F5**. Hold **W + Space** from the launch.
 2. Hold **A** at the white double pennant. Tap **Shift** at the amber diamond without releasing A. At the blue ring, release **A**.
-3. Keep driving with **W + Space**. Landing under control banks the stunt. Stay braced and bring both riders all the way home for the double.
+3. Keep driving with **W + Space**. Landing under control banks the stunt. After a swat, the amber bar measures uninterrupted braced support; the cyan bar measures forward travel in that same recovery. Both reset if you lose steady support. If amber fills first, stay braced and keep moving. Stay braced and bring both riders all the way home for the double.
 
 The markers suggest timing; they don't steer, initiate a burn or score the stunt. R or Enter at results starts over. Esc or the results Tab button returns to the previous dock selection. No cruise, throwing or Lab overrides in this exhibition.
 

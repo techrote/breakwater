@@ -53,6 +53,7 @@ func trial(kind: String) -> void:
 	var fired := false
 	var swat := {}
 	var bank_tick := -1
+	var live_recovery := false
 	var target := RID()
 	var duty := 0.0
 	for _i: int in range(3000):
@@ -93,6 +94,11 @@ func trial(kind: String) -> void:
 			swat={"tick":g.run.tick,"id":receipt.id,"same_rid":receipt.rid==target,"x":h.position.x,
 				"wet":h.get("wet"),"air":h.get("air_time"),"stern_supported":h.get("stern_supported")}
 		var result: Dictionary = g.heroic_ledger.snapshot()
+		if bool(result.pending) and g.heroic_ledger.recovery_progress().x>0.0:
+			live_recovery = true
+			if int(result.recovery_ticks)==1:
+				check(g.hud.heroic_recovery_line(g.heroic_ledger.recovery_progress()).begins_with("HOLD BRACE"),
+					"Actual swat recovery exposes a real HUD cue")
 		if int(result.base)>0 and bank_tick<0: bank_tick=int(g.run.tick)
 		if not g.run.done.is_empty(): break
 	finish_arm_release()
@@ -108,7 +114,7 @@ func trial(kind: String) -> void:
 		check(not swat.is_empty() and bool(swat.get("same_rid",false)) and int(swat.get("id",-1))==1
 			and float(swat.get("air",0))>0.0 and float(swat.get("wet",1.0))<.055 and not bool(swat.get("stern_supported",true)),
 			"The same live gull is hit by the actual dry airborne bow")
-		check(bank_tick>int(swat.get("tick",99999)) and bank_tick<int(g.run.tick)
+		check(live_recovery and bank_tick>int(swat.get("tick",99999)) and bank_tick<int(g.run.tick)
 			and int(score.base)==100 and int(score.multiplier)==2 and int(score.total)==200,
 			"After real contact the stunt banks only at stable recovery, then doubles at safe HOME")
 	elif kind=="conservative":

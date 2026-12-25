@@ -198,6 +198,11 @@ func sluice_controls() -> String:
 		return "RT/LT POWER  STICK TRIM  L3 PREC  %s BRACE  %s LOCK"%[("RB" if ui.pad_swap_shoulders else "LB"),ui.face_caption(JOY_BUTTON_X)]
 	return "W/S POWER  A/D TRIM  CTRL PREC  SPACE BRACE  E LOCK"
 
+func heroic_recovery_line(progress: Vector2) -> String:
+	if progress.x<=0.0: return "BOW SWAT / LAND BRACED"
+	if progress.x<1.0: return "HOLD BRACE / KEEP THE STERN DOWN"
+	return "BRACED / KEEP MOVING TO BANK"
+
 func cargo_controls() -> String:
 	return "RT/LT POWER / L3 PRECISION / %s SECURE OR UNLOAD"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD"
 
@@ -324,8 +329,15 @@ func _draw() -> void:
 			if b.position.x >= Intercept.LIMIT_X: line = "KEEP BOTH CREW / DRIVE HOME"
 			if int(score.failures) > 0: line = "CREW LOST / NO DOUBLE"
 			elif int(score.base) > 0: line = "STUNT BANKED / GET BOTH HOME"
-			elif bool(score.get("pending",false)): line = "BOW SWAT / LAND BRACED"
-			_text(198,39,line,CYAN)
+			elif bool(score.get("pending",false)):
+				var recovery: Vector2 = ui.heroic_ledger.recovery_progress()
+				line = heroic_recovery_line(recovery)
+				_bar(198,47,96,2,NAVY)
+				_bar(301,47,96,2,NAVY)
+				_bar(198,47,roundi(96.0*recovery.x),2,LEMON)
+				_bar(301,47,roundi(96.0*recovery.y),2,CYAN)
+			elif int(score.swats)>0: line = "SWAT LANDED / RECOVERY MISSED"
+			_text(198,38,line,CYAN)
 		else:
 			var jet := "LB" if ui.pad_swap_shoulders else "RB"
 			var hint: String = ui.intercept_job.status_text("STICK LEFT",jet,"CENTER STICK","HOLD STICK LEFT") if ui.pad_prompt else ui.intercept_job.status_text()
@@ -493,6 +505,7 @@ func _card() -> void:
 		if not r.loss_cause.is_empty(): reason = "FIRST LOSS / "+r.loss_cause
 		elif doubled: reason = "STUNT BANKED + ALL CREW HOME"
 		elif int(score.base) > 0: reason = "STUNT BANKED / NO CLEAN RETURN"
+		elif int(score.swats) > 0: reason = "JET SWAT LANDED / RECOVERY MISSED"
 		_text(x+10,y+67,_short_title(reason,43),CYAN if doubled else ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
