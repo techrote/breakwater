@@ -6,6 +6,7 @@ const COOL_TICKS := 10
 const SALVAGE_LAYER := 64
 const ENEMY_LAYER := 16
 const HIT_SPEED := 105.0
+const FEEDBACK_TICKS := 36
 
 class Salvage extends RigidBody2D:
 	var age := 0
@@ -22,6 +23,28 @@ var contact_count := 0
 var _cooldown := 0
 var _active: Array[Salvage] = []
 var _target_velocity := {}
+var _outcome := ""
+var _feedback_ticks := 0
+var _marker_ticks := 0
+var _impact_point := Vector2.ZERO
+var _impact_disabled := false
+
+func feedback_text() -> String:
+	return _outcome if _feedback_ticks > 0 else ""
+
+func _note(text: String) -> void:
+	_outcome = text
+	_feedback_ticks = FEEDBACK_TICKS
+
+func _draw() -> void:
+	if _marker_ticks <= 0: return
+	var life := float(_marker_ticks) / float(FEEDBACK_TICKS)
+	var radius := lerpf(27.0, 7.0, life)
+	var ink := Color("8fe2d2") if _impact_disabled else Color("ffca7c")
+	ink.a = life
+	draw_arc(_impact_point, radius, 0.0, TAU, 24, ink, 2.0, true)
+	for axis: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(_impact_point + axis * (radius + 3.0), _impact_point + axis * (radius + 8.0), ink, 1.5, true)
 
 func can_throw() -> bool:
 	return _cooldown<=0 and _active.size()<LIVE_LIMIT
@@ -87,15 +110,25 @@ func harvest_contacts(hazards: Node, skip_new := false) -> void:
 				continue
 			contact_count+=1
 			var target_velocity: Vector2=_target_velocity.get(other.get_rid(),other.linear_velocity)
+			_impact_point = item.position
+			_impact_disabled = false
 			if (item.last_velocity-target_velocity).length()>=HIT_SPEED:
 				if is_instance_valid(hazards) and hazards.disable_by_salvage(other):
 					hit_count+=1
+					_impact_disabled = true
+			_marker_ticks = FEEDBACK_TICKS
+			_note("TARGET DISABLED" if _impact_disabled else "GLANCING HIT")
+			queue_redraw()
 			_retire(i)
 			break
 
 func step(hazards: Node, harvest := true) -> void:
 	if harvest: harvest_contacts(hazards)
 	_cooldown=maxi(0,_cooldown-1)
+	_feedback_ticks=maxi(0,_feedback_ticks-1)
+	if _marker_ticks > 0:
+		_marker_ticks -= 1
+		queue_redraw()
 	var next_velocities := {}
 	if is_instance_valid(hazards) and hazards.has_method("targets"):
 		for target: Dictionary in hazards.targets():
@@ -105,6 +138,8 @@ func step(hazards: Node, harvest := true) -> void:
 		var item:=_active[i]
 		item.age+=1
 		if item.age>=LIFETIME:
+			# An older miss must not replace a recent confirmed contact.
+			if _marker_ticks == 0: _note("THROW MISSED")
 			_retire(i)
 		else:
 			item.last_velocity=item.linear_velocity

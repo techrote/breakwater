@@ -395,7 +395,7 @@ func _draw() -> void:
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
-		_text(10,331,survey_control_text() if ui.dive_survey_run else cargo_controls() if ui.cargo_run else fowl_controls() if ui.intercept_run else sluice_controls() if ui.sluice_run else ("TRIGGERS DRIVE  /  STICK TRIM  /  L3 PRECISION  /  SHOULDERS BRACE + JET" if ui.pad_prompt else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
+		_text(10,331,survey_control_text() if ui.dive_survey_run else cargo_controls() if ui.cargo_run else fowl_controls() if ui.intercept_run else sluice_controls() if ui.sluice_run else ("TRIGGERS DRIVE  STICK TRIM  L3 PRECISION  SHOULDERS BRACE/JET  X THROW" if ui.pad_prompt else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(ui.face_caption(JOY_BUTTON_X), "STICK RIGHT") if ui.pad_prompt else ui.sluice.instruction(),LEMON)

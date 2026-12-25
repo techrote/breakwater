@@ -1076,6 +1076,8 @@ func _take_helm() -> void:
 func salvage_status_text() -> String:
 	if not is_instance_valid(salvage):
 		return "NO SALVAGE"
+	var outcome := salvage.feedback_text()
+	if not outcome.is_empty(): return outcome
 	return "THROW READY" if salvage.can_throw() else "THROW WAIT"
 
 func _take_throw_input() -> bool:
