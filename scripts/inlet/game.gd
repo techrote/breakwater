@@ -136,6 +136,7 @@ var pad_prompt := false
 var pad_prompt_device_name := ""
 var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
 var _pad_buttons := {}
+var _pad_precision_live := false
 
 const AUDIO_QUIT_DRAIN_SECONDS := 0.35
 var _quitting := false
@@ -528,6 +529,7 @@ func _helm_key(key: int) -> bool:
 	return bool(_survey_held.get(key,false)) if (deep_survey_run or sluice_run) and survey_tap_helm else Input.is_key_pressed(key)
 
 func _build(dock: bool) -> void:
+	_pad_precision_live = false
 	result_inspect = false
 	_brace_latched = false
 	_survey_clear_latches()
@@ -730,6 +732,7 @@ func _pad_connection(device: int, connected: bool) -> void:
 	pad_prompt = false
 	_pad_motion = Vector3.ZERO
 	_pad_buttons.clear()
+	_pad_precision_live = false
 	if is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
 	if is_instance_valid(hud): hud.queue_redraw()
 
@@ -780,6 +783,8 @@ func _pad_event(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton:
 		var prior := bool(_pad_buttons.get(event.button_index,false))
 		_pad_buttons[event.button_index]=event.pressed
+		if event.button_index==JOY_BUTTON_LEFT_STICK and not event.pressed:
+			_pad_precision_live = false
 		if not event.pressed or prior: return
 		if menu:
 			match event.button_index:
@@ -805,6 +810,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
+			if event.button_index==JOY_BUTTON_LEFT_STICK: _pad_precision_live = true
 			if event.button_index==JOY_BUTTON_X: _key(KEY_E if cargo_run else KEY_X)
 			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
 				_take_helm()
@@ -831,6 +837,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _pause(enable: bool) -> void:
 	if enable != frozen:
 		if enable:
+			_pad_precision_live = false
 			_brace_latched = false
 			_throw_input = 0
 			_want_cargo = false
@@ -1078,7 +1085,7 @@ func _physics_process(delta: float) -> void:
 			gas = run.hazards.care_throttle(run.hull.position.x) if run.hazards != null else 0.70
 			steer = clampf((-0.1-run.hull.rotation)*2.0-run.hull.angular_velocity*0.4,-1.0,1.0)
 			brace = true
-	precision_throttle = not menu and pilot == "" and (_helm_key(KEY_CTRL) or (cargo_run and bool(_pad_buttons.get(JOY_BUTTON_LEFT_STICK,false))))
+	precision_throttle = not menu and pilot == "" and (_helm_key(KEY_CTRL) or (_pad_precision_live and not ((deep_survey_run or sluice_run) and survey_tap_helm)))
 	if precision_throttle:
 		gas *= 0.48
 	var t := Time.get_ticks_usec()

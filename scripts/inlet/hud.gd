@@ -348,7 +348,7 @@ func _draw() -> void:
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
-		_text(10,331,("SPACE BRACE / HOLD G+SHIFT AT DIAMOND FOR 0.8S" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.25S" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else cargo_controls() if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+		_text(10,331,("SPACE BRACE / HOLD G+SHIFT AT DIAMOND FOR 0.8S" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.25S" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else cargo_controls() if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else ("TRIGGERS DRIVE  /  STICK TRIM  /  L3 PRECISION  /  SHOULDERS BRACE + JET" if ui.pad_prompt and not ui.sluice_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(),LEMON)
