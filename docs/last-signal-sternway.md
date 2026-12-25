@@ -24,4 +24,13 @@ Inlet Runner: matching approach digest `bdb6dfc1c371d5b679c51ab5cde415fa216b06f3
 
 Reverse reached vx −37.30 and retreated 59.69 cells. This is optional risk management: 31 fewer ticks under the beam in this replay in exchange for 231 extra route ticks (3.85 s). Neither branch lost a rider and each was captured once, so this does not establish a safety advantage or avoidance guarantee. The shorter exposure did not warrant changing the rules or prescribing reverse to the player.
 
-Rescue Runner reached the ordinary start, but the below-normal run did not finish within the wall budget while DevRig was occupied. Its steering and lock outcomes are unqualified. Retain the existing campaign without any change based on this evidence.
+## Rescue Runner: keep the precision approach
+
+On draft base `c2eb8c02ea012d9adcdc44847cadcb5aa83a9878`, the stock Rescue Runner completed both arms via the ordinary ranked dock start. Native Windows Godot 4.7 / Rapier2D 0.35.2; six checks passed. Both arms shared approach digest `fb2885eaee037f9c068bc3b474f6b84dc33ab3903e0aabbb15f3850dbaf25bd9`, hit the warning at tick 1790, and still had both crew attached. No throws, boost or injected poses.
+
+| Input after warning | Final beam | Finish |
+| --- | --- | --- |
+| Keep precision W + brace | t1860–1907, 48 ticks | HOME 2/2 at t2141 (35.68 s), PB-eligible |
+| S + brace for 73 ticks, then resume | t1887–1940, 54 ticks | HOME 2/2 at t2201 (36.68 s), PB-eligible |
+
+Reverse briefly reached vx −7.77 and measured 5.47 cells of retreat from the local high-water mark in progress. The carrier still completed one additional capture in each arm. In this Rescue Runner replay, the reverse traded one second and six more beam ticks for no change in crew outcome, unlike the earlier Inlet Runner replay. Use the steady precision line as the documented Rescue Runner example. Do not turn the 73-tick reversal into general player advice or change campaign rules from this pair. These are scripted native replays, not a human playtest, visual check, or guarantee under other approaches.
