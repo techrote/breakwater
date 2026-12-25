@@ -53,12 +53,17 @@ func run() -> void:
 	if not guard(g.run==saved_run and not g.practice_run,"B during run ignored"):return
 	if not guard(await terminal() and g.run.done=="CAPSIZED" and g.run.first_loss_tick>=0 and g.opening_practice_offer(),"actual ranked-origin capsize and offer"):return
 	var leg: int=g.opening_practice_leg()
+	var expected := 0
+	for at: int in g.run.split_ticks:
+		if at < g.run.first_loss_tick: expected += 1
 	var x: float=lerpf(g.run.START,g.run.sea.finish,leg*0.25)
 	var old_crew: int=g.run.crew.aboard()
 	var old_tick: int=g.run.tick
+	var first_loss: int=g.run.first_loss_tick
+	var terminal_leg: int=g.run.split
 	var old_cause: String=g.run.loss_cause
 	var record: String=g.records.encode_to_text()
-	if not guard(leg>0 and old_crew<2 and not FileAccess.file_exists(g.SLOT) and await snap("01-terminal-offer"),"use actual crossed leg and retain result"):return
+	if not guard(expected<g.run.split and leg==expected and old_crew<2 and not FileAccess.file_exists(g.SLOT) and await snap("01-terminal-offer"),"drill starts before first loss, not later capsize"):return
 	if visual:
 		var card: Rect2i=g.hud._score_rect(g.run.hull.get_global_transform_with_canvas().origin.x)
 		var at:=Vector2(card.position+Vector2i(212,82))
@@ -75,7 +80,7 @@ func run() -> void:
 	if not guard(g.menu and not g.practice_run and g.route==2,"dock returns to same course without practice latch"):return
 	tap(KEY_ENTER)
 	if not guard(not g.practice_run and g.run.split==0 and absf(g.run.hull.position.x-g.run.START)<0.1,"new campaign starts from normal launch"):return
-	print("PRACTICE_PASS ",JSON.stringify({"origin":"campaign","route":2,"actual_result":"CAPSIZED","tick":old_tick,"cause":old_cause,"crew":old_crew,"zero_based_leg":leg,"start_x":x,"practice_result":practice_end,"practice_tick":practice_tick,"no_records":true,"renderer":RenderingServer.get_video_adapter_name()}))
+	print("PRACTICE_PASS ",JSON.stringify({"origin":"campaign","route":2,"actual_result":"CAPSIZED","tick":old_tick,"cause":old_cause,"crew":old_crew,"first_loss_tick":first_loss,"terminal_leg":terminal_leg,"zero_based_leg":leg,"start_x":x,"practice_result":practice_end,"practice_tick":practice_tick,"no_records":true,"renderer":RenderingServer.get_video_adapter_name()}))
 	g.queue_free()
 	await process_frame
 	quit(0)

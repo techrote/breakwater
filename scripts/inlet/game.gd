@@ -692,7 +692,15 @@ func opening_practice_offer() -> bool:
 	return not menu and route<3 and run.done in ["CAPSIZED","TOWED"] and _finish_wait<=0.0 and not result_inspect and not practice_run and not sandbox_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run
 
 func opening_practice_leg() -> int:
-	return clampi(run.split,0,3)
+	# A delayed capsize can occur several waves after the first crew loss.
+	# Crossing records losses before any same-tick split, so start on the
+	# earlier side of a split if both happened in the same physics tick.
+	if run.first_loss_tick < 0: return clampi(run.split,0,3)
+	var before_loss := 0
+	for at: int in run.split_ticks:
+		if at >= run.first_loss_tick: break
+		before_loss += 1
+	return clampi(before_loss,0,3)
 
 func _ranked_origin() -> bool:
 	return _campaign_course_run() and not demo_run
