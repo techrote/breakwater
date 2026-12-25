@@ -88,13 +88,13 @@ func step(run: Node) -> void:
 	if recovery_ticks>=RECOVERY_TICKS and recovery_distance>=RECOVERY_DISTANCE:
 		outcome = "INTERCEPT COMPLETE"
 
-func status_text() -> String:
+func status_text(pitch := "A", jet := "SHIFT", release := "RELEASE A", hold := "HOLD A") -> String:
 	if not outcome.is_empty(): return outcome
 	if swat_tick>=0: return "CONTACT / LAND BRACED"
 	if ignition_tick>=0 and _last_tick-ignition_tick<=BURN_TO_CONTACT:
-		return "RELEASE A / STAY BRACED" if _trim_release else "HOLD A / STAY BRACED"
-	if launch_hint and _jet_ready: return "JET READY / SHIFT"
+		return (release if _trim_release else hold)+" / STAY BRACED"
+	if launch_hint and _jet_ready: return "JET READY / "+jet
 	if launch_hint: return "HOLD LINE / RECHARGE"
-	if _bow_trim_zone: return "A / BRING THE BOW UP"
+	if _bow_trim_zone: return pitch+" / BRING THE BOW UP"
 	if encounter_seen: return "TRACK GULL / BRACE"
 	return "BRACE / APPROACH TRIM BUOY"
