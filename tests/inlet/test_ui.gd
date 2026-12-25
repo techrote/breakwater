@@ -121,6 +121,8 @@ func _exercise() -> void:
 	game.run.done = "HOME"
 	game.run.stars = 3
 	game._end()
+	# This fixture seeds a terminal result without playing its result delay.
+	game._finish_wait = 0.0
 	expect(game.clearance(17)==0 and game.cleared_count()==17,"Demo filled final clearance")
 	expect(hud._next_dock_label()=="N THIS ROUTE","Final unranked result hid the outstanding course")
 	game._key(KEY_N)
@@ -130,6 +132,8 @@ func _exercise() -> void:
 	game.run.done = "HOME"
 	game.run.stars = 3
 	game._end()
+	# This fixture seeds a terminal result without playing its result delay.
+	game._finish_wait = 0.0
 	expect(game.cleared_count()==18,"Final ranked finish did not complete campaign")
 	expect(hud._next_dock_label()=="N REVIEW","Completed campaign lost its Review label")
 	game._key(KEY_N)

@@ -670,7 +670,7 @@ func sector() -> int:
 	return route / PER_SECTOR
 
 func next_dock_available() -> bool:
-	return not menu and run.done=="HOME" and not outer_bar_run and not cargo_run and not intercept_run and not practice_run and not result_inspect and _finish_wait<=0.0
+	return not menu and run.done=="HOME" and _campaign_course_run() and not result_inspect and _finish_wait<=0.0
 
 func next_course() -> int:
 	for offset in range(1,Sea.NAMES.size()):
@@ -692,7 +692,10 @@ func opening_practice_leg() -> int:
 	return clampi(run.split,0,3)
 
 func _ranked_origin() -> bool:
-	return not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not demo_run and not practice_run
+	return _campaign_course_run() and not demo_run
+
+func _campaign_course_run() -> bool:
+	return not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2

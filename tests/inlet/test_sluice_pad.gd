@@ -82,6 +82,28 @@ func play() -> void:
 	check(called and countdown and waited and opened,"Real call, wait and opening")
 	check(r.done=="HOME" and r.crew.aboard()==2 and gate.through=="SURFACE LOCK" and gate.door_hits==0,"Surface line brings both home without hitting the gate")
 	print("SLUICE PAD ",r.done," crew=",r.crew.aboard()," gate=",gate.through," hits=",gate.door_hits," t=",r.tick," call=",gate.called_tick)
+	for i in 85: await physics_frame
+	check(paused and g._finish_wait==0.0,"Surface result has settled")
+	check(not g.next_dock_available(),"Standalone trial has no campaign Next Dock")
+	tap(JOY_BUTTON_DPAD_RIGHT)
+	check(g.run==r and g.sluice_run and not g.menu,"Pad Right cannot leave the trial for another course")
+	if g.run!=r:
+		quit(1)
+		return
+	var next := InputEventKey.new()
+	next.physical_keycode=KEY_N
+	next.keycode=KEY_N
+	next.pressed=true
+	Input.parse_input_event(next)
+	Input.flush_buffered_events()
+	next = next.duplicate()
+	next.pressed=false
+	Input.parse_input_event(next)
+	Input.flush_buffered_events()
+	check(g.run==r and g.sluice_run and not g.menu,"Keyboard N cannot leave the trial for another course")
+	if g.run!=r:
+		quit(1)
+		return
 	var old: RID=r.hull.get_rid()
 	tap(JOY_BUTTON_A)
 	await physics_frame
