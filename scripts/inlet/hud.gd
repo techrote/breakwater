@@ -180,12 +180,12 @@ func _dock() -> void:
 	_button(DOCK_MUTE_X,320,69,"M "+("MUTE" if not ui.muted else "SOUND"),KEY_M,ICE)
 
 	_text(16,348,"SANDBOX / UNRANKED" if ui.sandbox_enabled() else "SANDBOX / OFF",LEMON if ui.sandbox_enabled() else ICE)
-	_button(144,340,96,"K TORQUE",KEY_K,LEMON,ui.sandbox_torque)
-	_button(246,340,100,"J RECHARGE",KEY_J,LEMON,ui.sandbox_recharge)
-	_button(352,340,96,"L BURN",KEY_L,LEMON,ui.sandbox_duration)
-	_button(454,340,98,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
-	_button(558,340,67,"0 STOCK",KEY_0,ICE)
-	_button(556,340,68,"O SURVEY",KEY_O,CYAN)
+	_button(140,340,84,"K TORQUE",KEY_K,LEMON,ui.sandbox_torque)
+	_button(229,340,94,"J RECHARGE",KEY_J,LEMON,ui.sandbox_recharge)
+	_button(328,340,72,"L BURN",KEY_L,LEMON,ui.sandbox_duration)
+	_button(405,340,72,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
+	_button(482,340,68,"0 STOCK",KEY_0,ICE)
+	_button(555,340,69,"O SURVEY",KEY_O,CYAN)
 
 func cargo_controls() -> String:
 	return "RT/LT POWER / L3 PRECISION / %s SECURE OR UNLOAD"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD"
