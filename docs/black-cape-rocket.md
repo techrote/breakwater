@@ -2,6 +2,8 @@
 
 In the ordinary Black Cape rescue (course 15), hold throttle and brace, then release and re-press jet for the next burn. Holding RB through the entire route fired once, not whenever the rocket was ready. For keyboard, the ordinary jet key is Shift. The default pad shoulders are LB for brace and RB for jet; the dock can swap them.
 
+When the cooldown has expired but the trigger is still held, the underway HUD says **RELEASE RB**, **RELEASE LB** (swapped), or **RELEASE SHIFT**. It shows **JET READY** again on release. Holding both inputs requires releasing both. This is a cue change only; it does not alter the ignition edge or timers.
+
 ## Verified line
 
 The test used full RT with LB held from the normal ranked dock, no steering injection or throws. The pulse arm held RB for 15 ticks every 90 ticks (about a quarter second every second and a half). Use the jet readiness cue when playing rather than treating that replay cadence as a universal rule.

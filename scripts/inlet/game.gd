@@ -728,6 +728,17 @@ func _pad_shoulder(boost: bool) -> int:
 func _raw_boost() -> bool:
 	return Input.is_key_pressed(KEY_SHIFT) or bool(_pad_buttons.get(_pad_shoulder(true),false))
 
+## Report which input is holding the rocket ignition edge open.
+func jet_rearm_hint() -> String:
+	var keyboard := Input.is_key_pressed(KEY_SHIFT)
+	var shoulder := _pad_shoulder(true)
+	var pad_held := bool(_pad_buttons.get(shoulder,false))
+	if keyboard and pad_held: return "RELEASE BOTH"
+	if keyboard: return "RELEASE SHIFT"
+	if pad_held: return "RELEASE RB" if shoulder == JOY_BUTTON_RIGHT_SHOULDER else "RELEASE LB"
+	return ""
+
+
 func _pad_connection(device: int, connected: bool) -> void:
 	if connected or device != pad_device: return
 	pad_device = -1

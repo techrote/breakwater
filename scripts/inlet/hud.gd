@@ -253,8 +253,9 @@ func jet_status_text() -> String:
 		return "DIVE BURN" if boat.stern_boost_diving else "JET BURNING"
 	if not boat.stern_boost_ready:
 		return "JET %.1fS" % (ceilf(boat.stern_boost_cooldown * 10.0) / 10.0) if boat.stern_boost_cooldown > 0.0 else "JET CHARGING"
-	if Input.is_key_pressed(KEY_SHIFT):
-		return "RELEASE SHIFT"
+	var rearm: String = ui.jet_rearm_hint()
+	if not rearm.is_empty():
+		return rearm
 	if boat.sandbox_dive:
 		return "G+SHIFT DIVE"
 	return "LAB JET READY" if boat.sandbox_recharge else "JET READY"
@@ -386,7 +387,7 @@ func _draw() -> void:
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,"TAP ON / F7 OFF / F8 DIVE" if ui.survey_tap_helm else "F7 ENABLE TAP HELM",CYAN)
 	var jet_text := "TAP HELM ON" if ui.sluice_run and ui.survey_tap_helm else ("F7 TAP HELM" if ui.sluice_run else jet_status_text())
-	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
+	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text.begins_with("RELEASE ") else (CYAN if b.stern_boost_ready else ICE)
 	if not show_results: _text(536,331,jet_text,jet_tint)
 	var brace_hint := ("BRACE ON" if r.braced else "BRACE OFF") if ui.brace_toggle_active() else ("BRACED" if r.braced else "LOOSE")
 	_text(10,346,brace_hint,LEMON if r.braced else PAPER)
