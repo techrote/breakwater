@@ -402,12 +402,28 @@ func _draw() -> void:
 	elif ui.frozen:
 		_panel(168,92,304,161,LEMON)
 		_text(186,109,"TRANSIT PAUSED",PAPER,2)
-		_text(186,142,"A RAISES BOW / D LOWERS BOW")
-		_text(186,159,"HOLD SPACE BEFORE IMPACT TO BRACE")
-		_text(186,176,"W OR S DISENGAGES CRUISE")
+		var guide := _pause_guide()
+		for i in guide.size():
+			_text(186,142+17*i,guide[i])
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
 		_button(324,200,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
 		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
+
+func _pause_guide() -> PackedStringArray:
+	var trim := "A RAISES BOW / D LOWERS BOW"
+	var brace := "HOLD SPACE BEFORE IMPACT TO BRACE"
+	var cruise := "W OR S DISENGAGES CRUISE"
+	if ui.pad_prompt:
+		var shoulder := "LB" if ui._pad_shoulder(false)==JOY_BUTTON_LEFT_SHOULDER else "RB"
+		trim = "LEFT STICK TRIMS THE HULL"
+		brace = "TAP %s TO TOGGLE BRACE"%shoulder if ui.brace_toggle_active() else "HOLD %s BEFORE IMPACT TO BRACE"%shoulder
+		cruise = "FRESH RT OR LT DISENGAGES CRUISE"
+	elif (ui.deep_survey_run or ui.sluice_run) and ui.survey_tap_helm:
+		trim = "TAP A OR D TO LATCH OR RELEASE TRIM"
+		brace = "TAP SPACE TO LATCH OR RELEASE BRACE"
+	elif ui.brace_toggle_active():
+		brace = "TAP SPACE TO TOGGLE BRACE"
+	return PackedStringArray([trim,brace,cruise])
 
 # Central notices and the lower departure panel use overlapping vertical space.
 # Notices (including an actual demo takeover) get first claim.
