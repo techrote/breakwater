@@ -817,6 +817,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_UP: _key(KEY_B)
 				JOY_BUTTON_DPAD_DOWN: _key(KEY_F3)
 				JOY_BUTTON_BACK: _key(KEY_F4)
+				JOY_BUTTON_START: _key(KEY_F9)
 				JOY_BUTTON_Y: _key(KEY_I)
 				JOY_BUTTON_B:
 					if show_help: _key(KEY_ESCAPE)
@@ -833,7 +834,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif not frozen:
 			if event.button_index==JOY_BUTTON_LEFT_STICK: _pad_precision_live = true
 			if event.button_index==JOY_BUTTON_RIGHT_STICK: _pad_astern_live = true
-			if event.button_index==JOY_BUTTON_X: _key(KEY_E if cargo_run else KEY_X)
+			if event.button_index==JOY_BUTTON_X: _key(KEY_E if cargo_run or sluice_run else KEY_X)
 			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
 				_take_helm()
 				if brace_toggle_active() and event.button_index == _pad_shoulder(false):

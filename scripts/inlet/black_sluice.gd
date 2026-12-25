@@ -5,6 +5,11 @@ const WIDTH := 32.0
 const TOP := 139.0
 const BOTTOM := 246.0
 const BED := 392.0
+const CALL_RANGE := 525.0
+const LIFT_DELAY := 225
+const LIFT_TICKS := 90
+const TRAVEL := 151.0
+const OPEN_DROP := -125.0
 var door: AnimatableBody2D
 var floor_body: StaticBody2D
 var ship: Hull
@@ -58,7 +63,7 @@ func _touch(body: Node) -> void:
 	if body==floor_body: bed_hits+=1
 
 func request() -> void:
-	if called_tick<0 and absf(ship.position.x-X)<525.0: called_tick=current_tick
+	if called_tick<0 and absf(ship.position.x-X)<CALL_RANGE: called_tick=current_tick
 
 func vessel_envelope() -> Rect2:
 	var pts:=PackedVector2Array()
@@ -78,7 +83,7 @@ func vessel_envelope() -> Rect2:
 func step(sea: RefCounted,tick: int) -> void:
 	current_tick=tick
 	if called_tick>=0:
-		drop=clampf((tick-called_tick-225)/90.0,0.0,1.0)*-151.0
+		drop=clampf(float(tick-called_tick-LIFT_DELAY)/LIFT_TICKS,0.0,1.0)*-TRAVEL
 		door.position.y=drop
 	var box:=vessel_envelope()
 	var water: float=sea.height(ship.position.x)
@@ -107,17 +112,19 @@ func step(sea: RefCounted,tick: int) -> void:
 	if not through.is_empty() and prior_wet and clearance<0.0 and ship.wet>0.10 and absf(ship.rotation)<0.40: recovered=true
 	queue_redraw()
 
-func instruction() -> String:
+func instruction(call_button := "E", trim := "W+D") -> String:
 	if not through.is_empty():
 		if prior_wet and not recovered:
 			return "STERN CLEAR / EASE POWER OR LIFT BOW"
 		return "WATERLINE REACHED / KEEP BOTH HOME" if recovered else through+" / KEEP BOTH HOME"
-	if drop < -125.0: return "GATE OPEN / TAKE THE SURFACE ROUTE"
-	if called_tick >= 0: return "LOCK LIFTING / HOLD OFF" if drop < 0.0 else "LOCK CALLED / HOLD OFF"
+	if drop < OPEN_DROP: return "GATE OPEN / SURFACE ROUTE"
+	if called_tick >= 0:
+		var remaining: int = maxi(0,LIFT_DELAY+floori(-OPEN_DROP/TRAVEL*LIFT_TICKS)+1-(current_tick-called_tick))
+		return "%s %.1fS / HOLD OFF"%["LOCK LIFTING" if drop < 0.0 else "LOCK CALLED",ceilf(remaining/6.0)/10.0]
 	if started_pass and clearance > 0.0: return "UNDER GATE / HOLD YOUR LINE"
 	var x := ship.position.x
-	if absf(x-X) < 525.0: return "E CALL LOCK / OR HOLD DIVE LINE" if clearance < 12.0 else "STAY DEEP / KEEP YOUR LINE"
-	if x >= X-780.0 and x <= X-700.0: return "DIVE HERE / W+D AND BRACE"
+	if absf(x-X) < CALL_RANGE: return call_button+" CALL LOCK / OR HOLD DIVE LINE" if clearance < 12.0 else "STAY DEEP / KEEP YOUR LINE"
+	if x >= X-780.0 and x <= X-700.0: return "DIVE HERE / "+trim+" AND BRACE"
 	return "DIVE AT TRIANGLE / LOCK CALL AHEAD"
 
 func result_hint(outcome: String, aboard: int) -> String:
@@ -142,6 +149,16 @@ func _draw() -> void:
 	for i in range(7):
 		var x:=X-72+i*23
 		draw_line(Vector2(x,BED+9),Vector2(x-10,BED+26),Color("354950"),2)
+	# Call and stand-off pylons bracket the surface approach, separate from the dive triangle.
+	var radio_x := X-CALL_RANGE+12.0
+	var signal_tint := Color("91e2c6") if drop<OPEN_DROP else (Color("f6c174") if called_tick>=0 else Color("7cdae8"))
+	draw_line(Vector2(radio_x,192),Vector2(radio_x,238),edge,5.0)
+	draw_rect(Rect2(radio_x-9,190,18,12),deep)
+	draw_rect(Rect2(radio_x-9,190,18,12),signal_tint,false,2.0)
+	draw_arc(Vector2(radio_x,192),12.0,PI*1.24,PI*1.76,8,signal_tint,2.0)
+	var hold_x := X-275.0
+	draw_line(Vector2(hold_x,202),Vector2(hold_x,242),edge,5.0)
+	draw_rect(Rect2(hold_x-10,200,20,7),Color("8bdccc") if drop<OPEN_DROP else Color("dd6d4a"))
 	# Background winch trellis and a readable fixed guide rail; only door and bed collide.
 	var frame:=Color("233940")
 	draw_rect(Rect2(X-68,83,136,13),frame)
