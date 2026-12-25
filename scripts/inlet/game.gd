@@ -137,6 +137,7 @@ var pad_prompt_device_name := ""
 var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
 var _pad_buttons := {}
 var _pad_precision_live := false
+var _pad_astern_live := false
 
 const AUDIO_QUIT_DRAIN_SECONDS := 0.35
 var _quitting := false
@@ -530,6 +531,7 @@ func _helm_key(key: int) -> bool:
 
 func _build(dock: bool) -> void:
 	_pad_precision_live = false
+	_pad_astern_live = false
 	result_inspect = false
 	_brace_latched = false
 	_survey_clear_latches()
@@ -733,6 +735,7 @@ func _pad_connection(device: int, connected: bool) -> void:
 	_pad_motion = Vector3.ZERO
 	_pad_buttons.clear()
 	_pad_precision_live = false
+	_pad_astern_live = false
 	if is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
 	if is_instance_valid(hud): hud.queue_redraw()
 
@@ -788,6 +791,8 @@ func _pad_event(event: InputEvent) -> void:
 		_pad_buttons[event.button_index]=event.pressed
 		if event.button_index==JOY_BUTTON_LEFT_STICK and not event.pressed:
 			_pad_precision_live = false
+		if event.button_index==JOY_BUTTON_RIGHT_STICK and not event.pressed:
+			_pad_astern_live = false
 		if not event.pressed or prior: return
 		pad_prompt = true
 		if menu:
@@ -815,6 +820,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
 			if event.button_index==JOY_BUTTON_LEFT_STICK: _pad_precision_live = true
+			if event.button_index==JOY_BUTTON_RIGHT_STICK: _pad_astern_live = true
 			if event.button_index==JOY_BUTTON_X: _key(KEY_E if cargo_run else KEY_X)
 			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
 				_take_helm()
@@ -843,6 +849,8 @@ func _pause(enable: bool) -> void:
 	if enable != frozen:
 		if enable:
 			_pad_precision_live = false
+			_pad_astern_live = false
+			look_astern = false
 			_brace_latched = false
 			_throw_input = 0
 			_want_cargo = false
@@ -1178,7 +1186,7 @@ func _camera(dt: float) -> void:
 			follow = lerpf(follow,0.94,mix)
 	var alpha := 1.0 if not _camera_ready else 1.0-exp(-dt*lerpf(6.0,10.0,mix))
 	_zoom = lerpf(_zoom,z,alpha)
-	look_astern = not menu and Input.is_key_pressed(KEY_F10)
+	look_astern = not menu and (Input.is_key_pressed(KEY_V) or Input.is_key_pressed(KEY_F10) or _pad_astern_live)
 	var anchor := 260.0 if menu else 234.0-clampf(b.linear_velocity.x/6.0,-21.0,39.0)
 	if look_astern:
 		anchor = 456.0
