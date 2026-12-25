@@ -23,7 +23,9 @@ Going quickly through the boom is faster, but throwing away that speed is part o
 
 `Breakwater.ps1 -Verify` includes raw Game input success, early release, fast in-berth release, pass-through still attached, no pickup, retry and isolated record cases. The original crate must stay in the receiver under real physics; a separate rigid body that overlaps it and a geometrically valid release with sensing disabled both fail to earn credit. On a candidate with Godot 4.7 and Rapier2D v0.35.2, also test the same short drive in a clean visible renderer and examine dock targets and scoring placement.
 
-## Optional Lee Tow (F12 at the dock)
+## Optional Lee Tow
+
+After a successful Cargo Recovery, press **N**, **D-pad Right**, or the **Lee Tow** result button to take the exposed follow-up contract. Retry still repeats Cargo Recovery. The tougher job remains unranked and Back returns to the dock selection you started from. Keyboard **F12** at the dock also opens Lee Tow directly.
 
 A separate unranked Still Reach contract, with the Rescue Runner and two crew.
 The same crate travels more than 450 world pixels under tow, across a wave

@@ -537,8 +537,10 @@ func _card() -> void:
 		_text(x+10,y+22,r.done,PAPER,2)
 		_text(x+10,y+43,"CRATE HELD IN THE BERTH" if delivered else ("SLOW TOW BETWEEN AMBER FLAGS" if r.done=="TOW LINE PARTED" else "SLOW DOWN AND RELEASE BETWEEN POSTS"),LEMON)
 		_text(x+10,y+58,"TIME %sS ACTIVE"%_time(r.tick),ICE)
-		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
-		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_button(x+10,y+79,92,ui.face_caption(JOY_BUTTON_A)+" RETRY" if ui.pad_prompt else "ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,ui.face_caption(JOY_BUTTON_B)+" DOCK" if ui.pad_prompt else "TAB DOCK",KEY_TAB,ICE,true)
+		if ui.next_cargo_job_available():
+			_button(x+204,y+79,92,"D> LEE TOW" if ui.pad_prompt else "N LEE TOW",KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.sluice_run:

@@ -238,13 +238,37 @@ func main() -> void:
 		var id: RID=g.cargo_job.crate.get_rid()
 		await drive(arm,60 if checks>40 else 0)
 		check(FileAccess.get_file_as_bytes(SLOT)==seeded,"Normal PB, splits and medals are byte-identical")
-		tap(KEY_N)
-		check(g.cargo_run and not g.menu,"N cannot move an unranked job into another course")
+		if arm != "safe":
+			tap(KEY_N)
+			check(g.cargo_run and not g.menu and not g.lee_tow,"A non-delivery cannot advance into Lee Tow")
 		tap(KEY_ENTER if arm=="safe" else KEY_R)
 		await physics_frame
 		check(g.cargo_run and not g.cargo_job.picked and g.cargo_job.crate.get_rid()!=id and g.run.tick==0,"Retry clears native cargo generation and input")
 	tap(KEY_ESCAPE)
 	check(g.menu and not g.cargo_run and g.cargo_job==null and Vector2i(g.route,g.boat)==before,"Dock restores former course and craft")
+	# Follow a real settled result into the harder route, not a synthetic result.
+	tap(KEY_F3)
+	if controller: pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	else: tap(KEY_N)
+	check(not g.lee_tow and g.run.tick==0,"Follow-up shortcut is inert underway")
+	await drive("safe",0)
+	for i in 90:
+		if g._finish_wait<=0.0: break
+		await physics_frame
+	var delivered_id: RID = g.cargo_job.crate.get_rid()
+	check(g.run.done=="CARGO DELIVERED" and g._finish_wait<=0.0,"Real Cargo Recovery result is settled")
+	await capture("05-follow-up-offer")
+	if controller: pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	else: tap(KEY_N)
+	check(g.lee_tow and g.cargo_run and g.cargo_job.lee_tow and g.run.tick==0,"Next job starts fresh Lee Tow from the settled result")
+	check(g.cargo_job.crate.get_rid()!=delivered_id and not g.cargo_job.picked and g.run.crew.aboard()==2 and not g._ranked_origin(),"Fresh native crate and crew, still unranked")
+	if controller: pad_tap(JOY_BUTTON_START)
+	else: tap(KEY_P)
+	await capture("06-lee-tow-start")
+	if controller: pad_tap(JOY_BUTTON_B)
+	else: tap(KEY_ESCAPE)
+	check(g.menu and not g.cargo_run and g.cargo_job==null and Vector2i(g.route,g.boat)==before,"Exiting Lee Tow returns to the original dock")
+	check(FileAccess.get_file_as_bytes(SLOT)==seeded,"Both jobs leave all seeded campaign records untouched")
 	for k in [KEY_O,KEY_Y,KEY_T]:
 		tap(k)
 		check(not g.menu and not g.cargo_run and g.cargo_job==null and (g.dive_survey_run if k==KEY_O else g.outer_bar_run),"Existing side mode still launches")
