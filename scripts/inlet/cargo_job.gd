@@ -222,7 +222,9 @@ func status_text(action := "E", precision := "CTRL") -> String:
 		return "LEE BERTH / START BRAKING"
 	if is_instance_valid(link):
 		return "%s UNLOAD / HOLD IT IN BERTH"%action if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=berth_left else "CARRY TO THE TWIN POSTS")
-	if loose: return "CRATE SETTLING IN BERTH" if settle_ticks>0 else "CRATE LOOSE / WATCH THE POSTS"
+	if is_instance_valid(berth_latch): return "CARGO SECURED"
+	if loose:
+		return "BERTH HOLD %02d/%02d" % [settle_ticks,SETTLE] if settle_ticks>0 else "CRATE LOOSE / WATCH THE POSTS"
 	return "%s SECURE CRATE"%action if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
 
 func _draw() -> void:
@@ -248,3 +250,10 @@ func _draw() -> void:
 		var lip := -32.0 if lee_tow else -25.0
 		draw_line(v+Vector2(0,lip),v+Vector2(inward,lip),MINT,2.0)
 		draw_line(v+Vector2(-4,3),v+Vector2(4,3),MINT,1.0)
+	# This is the live receiver dwell, not a hull-position objective meter.
+	if loose and settle_ticks>0:
+		var x := (berth_left+berth_right)*0.5
+		var at := Vector2(x-17.0,_sea.height(x)-43.0)
+		var fill := Vector2(32.0*clampf(float(settle_ticks)/SETTLE,0.0,1.0),3.0)
+		draw_rect(Rect2(at,Vector2(34,5)),Color("182325"))
+		draw_rect(Rect2(at+Vector2(1,1),fill),MINT if is_instance_valid(berth_latch) else AMBER)

@@ -122,6 +122,8 @@ func drive(arm: String, settling: int) -> void:
 		await physics_frame
 		if g.run.done!="": break
 		if arm=="safe" and not captured_settle and c.settle_ticks>=6:
+			check(c.status_text() == "BERTH HOLD %02d/%02d" % [c.settle_ticks,c.SETTLE],
+				"Live berth cue follows native custody dwell, not release or approach")
 			queue_capture("03-loose-settle")
 			captured_settle = true
 		if i%100==99: dump(arm+"-progress")
@@ -170,6 +172,7 @@ func drive(arm: String, settling: int) -> void:
 		check(loaded and dropped and c.loose and not is_instance_valid(c.link),"Used separate native secure and release edges")
 		check(c.crate.get_rid()==id and c.crate.mass==mass,"Release retained native identity and mass")
 	if arm=="safe":
+		check(c.status_text()=="CARGO SECURED", "Success cue appears only after native custody")
 		check(g.run.done=="CARGO DELIVERED" and c.settle_ticks==c.SETTLE and c._in_berth(g.run.sea) and c._receiver_has_cargo(c.crate) and is_instance_valid(c.berth_latch) and c.berth_latch.get_node_or_null(c.berth_latch.node_b)==c.crate,"Same freed body physically settled between berth posts")
 	elif arm=="blind":
 		check(c._in_berth(g.run.sea) and c.crate.linear_velocity.length()<=c.UNLOAD_SPEED
@@ -177,6 +180,7 @@ func drive(arm: String, settling: int) -> void:
 			"Matched release still meets the geometry, speed, angle and distance criteria")
 		check(g.run.done=="" and c.settle_ticks==0 and not is_instance_valid(c.berth_latch),
 			"Without native receiver sensing the same release cannot earn credit")
+		check(c.status_text()=="CRATE LOOSE / WATCH THE POSTS","Receiver-disabled release does not show any custody progress")
 	elif arm=="early":
 		check(g.run.done=="CARGO LOST" and c.settle_ticks==0,"Premature drop cannot score")
 	elif arm=="rush":
