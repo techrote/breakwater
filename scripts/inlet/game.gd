@@ -921,6 +921,13 @@ func _key(key: int) -> void:
 	if frozen: return
 	if menu:
 		sound.cue("switch")
+		if key==KEY_0:
+			sandbox_torque = false
+			sandbox_recharge = false
+			sandbox_duration = false
+			sandbox_dive = false
+			hud.queue_redraw()
+			return
 		if key in [KEY_K, KEY_J, KEY_L, KEY_U]:
 			match key:
 				KEY_K: sandbox_torque = not sandbox_torque

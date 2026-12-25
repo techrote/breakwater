@@ -184,6 +184,7 @@ func _dock() -> void:
 	_button(246,340,100,"J RECHARGE",KEY_J,LEMON,ui.sandbox_recharge)
 	_button(352,340,96,"L BURN",KEY_L,LEMON,ui.sandbox_duration)
 	_button(454,340,98,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
+	_button(558,340,67,"0 STOCK",KEY_0,ICE)
 	_button(556,340,68,"O SURVEY",KEY_O,CYAN)
 
 func cargo_controls() -> String:
