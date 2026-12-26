@@ -51,8 +51,8 @@ func run() -> void:
 	var saved_run: Node=g.run
 	tap(KEY_B)
 	if not guard(g.run==saved_run and not g.practice_run,"B during run ignored"):return
-	if not guard(await terminal() and g.run.done=="CAPSIZED" and g.run.first_loss_tick>=0 and g.opening_practice_offer(),"actual ranked-origin capsize and offer"):return
-	var leg: int=g.opening_practice_leg()
+	if not guard(await terminal() and g.run.done=="CAPSIZED" and g.run.first_loss_tick>=0 and g.rescue_practice_offer(),"actual ranked-origin capsize and offer"):return
+	var leg: int=g.rescue_practice_leg()
 	var expected := 0
 	for at: int in g.run.split_ticks:
 		if at < g.run.first_loss_tick: expected += 1
@@ -75,7 +75,7 @@ func run() -> void:
 	var recover := OS.get_environment("BW_BRACED_PRACTICE") == "1"
 	key(KEY_W,true)
 	key(KEY_SPACE,recover)
-	if not guard(await terminal() and not g.opening_practice_offer() and g.records.encode_to_text()==record and not FileAccess.file_exists(g.SLOT),"practice completes native attempt with no records/nested offer"):return
+	if not guard(await terminal() and not g.rescue_practice_offer() and g.records.encode_to_text()==record and not FileAccess.file_exists(g.SLOT),"practice completes native attempt with no records/nested offer"):return
 	key(KEY_SPACE,false)
 	var goal: String = g.hud.practice_goal_text()
 	var expected_goal := "CHECKPOINT: BOTH HELD" if recover else "CHECKPOINT: CREW LOST"

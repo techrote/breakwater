@@ -1,25 +1,7 @@
-# Opening-course practice bridge
+# Rescue practice after crew loss
 
-On a capsize or tow in Palm Cut, Sunset Rip or Squall Line, the
-ordinary result offers Practice N. Press B, click it or use controller X.
-The button is separate from Retry. If a passenger was lost, it uses the
-last quarter mark crossed **before the first loss**. Without a recorded
-loss, it uses the last mark before the terminal result. It starts a fresh attempt in the same craft and
-course, with the usual practice spawn and no records. The dock clears the
-practice state; choose the normal start to race from the launch again.
-The practice HUD asks for both crew at the next course mark and shows that
-result separately from how many make it all the way home. A final-sector
-practice uses home as the goal. The attempt continues after the mark;
-nothing is scored or saved. For Squall Line's first mark, bracing before
-the initial wave sets worked in an ordinary full-power keyboard replay:
-both crew reached the mark, but a later landing still cost one passenger.
+An ordinary campaign capsize, tow, or partial recovery can offer an unranked practice leg. This is available on all campaign courses. Press B, click the practice button, or use the controller's left face button. After a partial recovery, Next Dock remains a separate choice; neither button alters the result you just earned. A clean arrival does not need this shortcut.
 
-No special job, sandbox run, practice attempt, victory or later course is
-given this shortcut. No boat, water, route geometry, par or ranking changed.
+The drill starts fresh on the same course and craft, with both crew and the stock quarter-mark spawn. It selects the last quarter mark crossed **before the first crew loss**, or the last mark before a capsize or tow if there was no recorded loss. A same-tick split does not outrank the loss. The HUD asks for both crew at the next mark, separately from the longer ride's final result. No nested practice or record writes. Return to the dock for a normal launch.
 
-The DevRig witness drove Squall Line with ordinary injected keyboard
-events. The first hard landing lost crew before the first quarter mark;
-the capsize happened after crossing it. The result offered Practice 1,
-not Practice 2. The drill used a fresh native spawn on the same course
-and left records untouched; the ordinary dock launch remained available.
-This is an input replay, not an uncoached human playtest.
+DevRig proof: on Fume Bank with Rescue Runner, ordinary unbraced full-throttle inputs brought one crew home at tick 1104. The first hard landing lost one at tick 623, after halfway at 589 and before the third mark at 846. Practice therefore started at halfway with both passengers; bracing brought both through the next mark at tick 341 headless / 342 rendered. The real 640x360 HUD showed independent hit targets for Practice and Next Dock. Inspect blocked the shortcut; the scratch ranked file stayed byte-identical. The original Squall Line capsize-to-practice replay also passed. This is injected normal input, not human or physical-controller testing.

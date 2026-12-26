@@ -713,10 +713,11 @@ func _sample_active_time(now: int) -> void:
 		_active_us += maxi(0,now-_active_anchor)
 	_active_anchor = now
 
-func opening_practice_offer() -> bool:
-	return not menu and route<3 and run.done in ["CAPSIZED","TOWED"] and _finish_wait<=0.0 and not result_inspect and not practice_run and not sandbox_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run
+func rescue_practice_offer() -> bool:
+	if menu or not _ranked_origin() or result_inspect or _finish_wait>0.0: return false
+	return run.done in ["CAPSIZED","TOWED"] or (run.done=="HOME" and run.crew.aboard()<run.crew.total())
 
-func opening_practice_leg() -> int:
+func rescue_practice_leg() -> int:
 	# A delayed capsize can occur several waves after the first crew loss.
 	# Crossing records losses before any same-tick split, so start on the
 	# earlier side of a split if both happened in the same physics tick.
@@ -870,7 +871,7 @@ func _pad_event(event: InputEvent) -> void:
 			elif event.button_index==JOY_BUTTON_B: _key(KEY_TAB)
 			elif event.button_index==JOY_BUTTON_Y: _key(KEY_I)
 			elif event.button_index==JOY_BUTTON_DPAD_RIGHT: _key(KEY_N)
-			elif event.button_index==JOY_BUTTON_X and opening_practice_offer(): _key(KEY_B)
+			elif event.button_index==JOY_BUTTON_X and rescue_practice_offer(): _key(KEY_B)
 		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
@@ -1049,8 +1050,8 @@ func _key(key: int) -> void:
 		if key == KEY_I and _finish_wait<=0.0:
 			result_inspect = not result_inspect
 			hud.queue_redraw()
-		elif key == KEY_B and opening_practice_offer():
-			practice_slot = opening_practice_leg()
+		elif key == KEY_B and rescue_practice_offer():
+			practice_slot = rescue_practice_leg()
 			practice_run = true
 			pilot = ""
 			_build(false)
