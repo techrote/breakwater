@@ -444,7 +444,11 @@ func _draw() -> void:
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
-		_text(10,331,survey_control_text() if ui.dive_survey_run else cargo_controls() if ui.cargo_run else fowl_controls() if ui.intercept_run else sluice_controls() if ui.sluice_run else ("TRIGGERS DRIVE  STICK TRIM  L3 PRECISION  SHOULDERS BRACE/JET  X THROW" if ui.pad_prompt else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
+		var airborne := airborne_helm_line()
+		if not airborne.is_empty():
+			_text(10,331,airborne,CYAN if r.braced else LEMON)
+		else:
+			_text(10,331,survey_control_text() if ui.dive_survey_run else cargo_controls() if ui.cargo_run else fowl_controls() if ui.intercept_run else sluice_controls() if ui.sluice_run else ("TRIGGERS DRIVE  STICK TRIM  L3 PRECISION  SHOULDERS BRACE/JET  X THROW" if ui.pad_prompt else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
 		_text(18,39,ui.sluice.instruction(ui.face_caption(JOY_BUTTON_X), "STICK RIGHT") if ui.pad_prompt else ui.sluice.instruction(),LEMON)
@@ -462,7 +466,9 @@ func _draw() -> void:
 	_bar(125,347,68,5,NAVY)
 	_bar(125,347,int(absf(b.pilot.throttle)*68),5,CYAN if b.grip>0.1 else RED)
 	_text(209,346,"BOW %+03d"%roundi(wrapf(-rad_to_deg(b.rotation),-180,180)),PAPER)
-	_text(285,346,"AIR %.2fS"%r.max_air,LEMON)
+	# Once clear of the water, show current airtime instead of the best jump.
+	var live_air := not airborne_helm_line().is_empty()
+	_text(285,346,("AIR %.2fS"%b.air_time) if live_air else ("BEST %.2fS"%r.max_air),LEMON)
 	_text(385,346,"HELM "+Helm.NAMES[ui.mode]+"  %03d%%"%roundi(b.helm.authority*100),ICE)
 	_text(493,346,("ASTERN" if ui.look_astern else ("F2 FX "+("ON" if ui.water_effects else "OFF"))),CYAN if ui.look_astern or ui.water_effects else ICE)
 	_text(554,346,"M "+("SOUND OFF" if ui.muted else "SOUND ON"),ICE)
@@ -492,6 +498,22 @@ func live_first_loss_notice() -> String:
 	var r = ui.run
 	if r.first_loss_tick < 0 or r.tick-r.first_loss_tick >= 108 or r.loss_cause.is_empty(): return ""
 	return _short_title("CREW LOST / "+r.loss_cause,43)
+
+# Player-facing coaching only. This uses the hull's native wet/air state,
+# not world height, an authored gate, or a claim that any landing is safe.
+func airborne_helm_line() -> String:
+	if ui.menu or ui.frozen or ui.cargo_run or ui.dive_survey_run or ui.intercept_run or ui.sluice_run:
+		return ""
+	var r: Node = ui.run
+	if not r.launched or not r.done.is_empty() or r.crew.aboard()==0 or r.hull.air_time<0.10:
+		return ""
+	var phase := "DESCENDING" if r.hull.linear_velocity.y>14.0 else "AIRBORNE"
+	if r.braced: return phase+" / STAY BRACED"
+	var control := "SPACE"
+	if ui.pad_prompt:
+		control = "LB" if ui._pad_shoulder(false)==JOY_BUTTON_LEFT_SHOULDER else "RB"
+	var action := "TAP" if ui.brace_toggle_active() else "HOLD"
+	return phase+" / "+action+" "+control+" TO BRACE"
 
 func _pause_guide() -> PackedStringArray:
 	var trim := "A RAISES BOW / D LOWERS BOW"

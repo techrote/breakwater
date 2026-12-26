@@ -65,6 +65,13 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 	var actual_brace:=0
 	var last_x:=0.0
 	var premature_clear:=false
+	var air_samples := 0
+	var desc_samples := 0
+	var clear_samples := 0
+	var captions_matched := true
+	var returned_to_water := false
+	var path := OS.get_environment("BREAKWATER_LANDING_SHOTS")
+	var witnessed := false
 	press(JOY_BUTTON_LEFT_SHOULDER,brace)
 	axis(1.0)
 	for i in 6000:
@@ -95,6 +102,24 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 			contact_splits.append([r.tick,b.position.x,observed_contacts,r.crew.aboard()])
 		premature_clear = premature_clear or (r.done.is_empty() and game.fume_bow_clear())
 		peak_air=maxf(peak_air,b.get("air_time"))
+		var advice: String = game.hud.airborne_helm_line()
+		if r.launched and r.done.is_empty() and r.crew.aboard()>0 and b.air_time>=0.10:
+			air_samples+=1
+			var phase: String = "DESCENDING" if b.linear_velocity.y>14.0 else "AIRBORNE"
+			captions_matched = captions_matched and advice == phase+(" / STAY BRACED" if r.braced else " / HOLD LB TO BRACE")
+			if phase=="DESCENDING":
+				desc_samples+=1
+				if not witnessed and not path.is_empty() and boat==2 and r.crew.aboard()==2:
+					await process_frame
+					await RenderingServer.frame_post_draw
+					if game.hud.airborne_helm_line()==advice:
+						var file := path.path_join("descent-braced.png" if brace else "descent-loose.png")
+						check(root.get_texture().get_image().save_png(file)==OK,"Actual descent HUD capture")
+						witnessed=true
+		elif b.air_time==0.0:
+			clear_samples+=1
+			captions_matched = captions_matched and advice.is_empty()
+			returned_to_water = returned_to_water or desc_samples>0
 		if r.braced: actual_brace+=1
 		last_x=b.position.x
 	axis(0.0)
@@ -110,6 +135,12 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 	var drop_sources: Array=live_drops.values().map(func(d: Array) -> int: return int(d[1]))
 	check(drop_sources.size()==4 if brace else (drop_sources.size()==3 and swats.size()==1 and not drop_sources.has(swats.keys()[0])), "Four launched gulls: one native pre-release bow swat only on unbraced line")
 	check(never_false,"No live first-loss caption before crew is actually dropped")
+	check(air_samples>0 and desc_samples>0 and clear_samples>0 and returned_to_water,
+		"Real launch, descent and water re-entry all occurred")
+	check(captions_matched and game.hud.airborne_helm_line().is_empty(),
+		"Actual phase advice agrees with applied brace; never sticks on water or results")
+	row.air_advice={"active":air_samples,"descending":desc_samples,"on_water":clear_samples}
+	if not path.is_empty() and boat==2: check(witnessed,"Captured the matching airborne footer")
 	if boat==2 and not brace:
 		check(row.loss=="HARD LANDING" and loss_caption=="CREW LOST / HARD LANDING" and captured_expiry,
 			"Show true first-loss cause immediately and clear after 108 simulation ticks")
