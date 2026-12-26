@@ -194,7 +194,7 @@ func _dock() -> void:
 	_button(328,340,72,"L BURN",KEY_L,LEMON,ui.sandbox_duration)
 	_button(405,340,72,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
 	_button(482,340,68,"0 STOCK",KEY_0,ICE)
-	_button(555,340,69,"O SURVEY",KEY_O,CYAN)
+	_button(555,340,74,(ui.face_caption(JOY_BUTTON_B)+" SURVEY") if ui.pad_prompt else "O SURVEY",KEY_O,CYAN)
 
 func fowl_controls() -> String:
 	if not ui.pad_prompt: return "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE"
@@ -260,6 +260,11 @@ func survey_control_text() -> String:
 		return "STAY BRACED / CROSS THE REMAINING MARKS"
 	if leg == 1 and not hull.stern_boost_ready:
 		return "STAY BRACED / WAIT FOR JET"
+	if ui.pad_prompt and not ui.survey_tap_helm:
+		var dive: String = ui.face_caption(JOY_BUTTON_Y)+"+"+("LB" if ui.pad_swap_shoulders else "RB")
+		var brace := "RB" if ui.pad_swap_shoulders else "LB"
+		if leg==1: return "HOLD %s BRACE / %s AT DIAMOND 0.8S"%[brace,dive]
+		return "L3+RT+RIGHT / RELEASE DRIVE / %s BRACE + %s %s"%[brace,dive,"0.25S" if ui.deep_survey_run else "0.4S"]
 	if ui.deep_survey_run:
 		if ui.survey_tap_helm:
 			return "TAP CTRL+W+D / RELEASE AT DIAMOND / BRACE + F8" if leg == 0 else "STAY BRACED / PRESS F8 AT DIAMOND"
@@ -436,7 +441,8 @@ func _draw() -> void:
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
 		if ui.sluice_run: tip = "RT POWER / BRACE / KEEP BOTH ABOARD" if ui.pad_prompt else "W POWER / BRACE / DELIVER BOTH CREW"
-		if ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
+		if ui.dive_survey_run and ui.pad_prompt and not ui.survey_tap_helm: tip = "HOLD L3 + RT + STICK RIGHT"
+		elif ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
 		if ui.cargo_run: tip = "L3+RT / %s SECURE"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "CTRL+W TO THE CRATE / E TO SECURE"
 		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
@@ -593,7 +599,7 @@ func _card() -> void:
 		if ui.next_survey_available(): _text(x+10,y+68,"NEXT: TWO DIVES, ONE RUN",CYAN)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
-		if ui.next_survey_available(): _button(x+204,y+79,92,"N DEEP SURVEY",KEY_N,CYAN,true)
+		if ui.next_survey_available(): _button(x+204,y+79,92,"D> DEEP SURVEY" if ui.pad_prompt else "N DEEP SURVEY",KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.outer_bar_run:

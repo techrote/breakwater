@@ -21,6 +21,7 @@ var _survey_held: Dictionary = {}
 const DEEP_FIRST_BURN_TICKS := 15
 const DEEP_SECOND_BURN_TICKS := 48
 var _survey_dive_ticks := 0
+var _pad_survey_dive := false
 const SURVEY_MARKS := [232.0,256.0]
 const SURVEY_EXIT_LIMIT := 485.0
 const DEEP_MARKS := [532.0,552.0]
@@ -525,6 +526,7 @@ func _draw_intercept_gate(x: float, tint: Color, shape: int) -> void:
 func _survey_clear_latches() -> void:
 	_survey_held.clear()
 	_survey_dive_ticks = 0
+	_pad_survey_dive = false
 
 func _helm_key(key: int) -> bool:
 	return bool(_survey_held.get(key,false)) if (deep_survey_run or sluice_run) and survey_tap_helm else Input.is_key_pressed(key)
@@ -762,6 +764,7 @@ func _pad_connection(device: int, connected: bool) -> void:
 	pad_prompt = false
 	_pad_motion = Vector3.ZERO
 	_pad_buttons.clear()
+	_pad_survey_dive = false
 	_pad_precision_live = false
 	_pad_astern_live = false
 	if is_instance_valid(run) and not menu and run.done=="" and pilot=="": _pause(true)
@@ -817,6 +820,7 @@ func _pad_event(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton:
 		var prior := bool(_pad_buttons.get(event.button_index,false))
 		_pad_buttons[event.button_index]=event.pressed
+		if event.button_index==JOY_BUTTON_Y and not event.pressed: _pad_survey_dive = false
 		if event.button_index==JOY_BUTTON_LEFT_STICK and not event.pressed:
 			_pad_precision_live = false
 		if event.button_index==JOY_BUTTON_RIGHT_STICK and not event.pressed:
@@ -838,6 +842,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_Y: _key(KEY_I)
 				JOY_BUTTON_B:
 					if show_help: _key(KEY_ESCAPE)
+					else: _key(KEY_O)
 				JOY_BUTTON_RIGHT_STICK: _key(KEY_F10)
 				JOY_BUTTON_LEFT_STICK: _key(KEY_F11)
 		elif run.done!="":
@@ -849,6 +854,9 @@ func _pad_event(event: InputEvent) -> void:
 		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
+			if event.button_index==JOY_BUTTON_Y and dive_survey_run and not survey_tap_helm:
+				_pad_survey_dive = true
+				_take_helm()
 			if event.button_index==JOY_BUTTON_LEFT_STICK: _pad_precision_live = true
 			if event.button_index==JOY_BUTTON_RIGHT_STICK: _pad_astern_live = true
 			if event.button_index==JOY_BUTTON_X: _key(KEY_E if cargo_run or sluice_run else KEY_X)
@@ -878,6 +886,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _pause(enable: bool) -> void:
 	if enable != frozen:
 		if enable:
+			_pad_survey_dive = false
 			_pad_precision_live = false
 			_pad_astern_live = false
 			look_astern = false
@@ -1162,7 +1171,8 @@ func _physics_process(delta: float) -> void:
 	var old_hits := salvage.hit_count
 	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
-	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or Input.is_key_pressed(KEY_G)))
+	var pad_dive := dive_survey_run and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
+	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
 	if sluice_run:
 		sluice.step(run.sea,run.tick)
 		if run.done=="HOME":

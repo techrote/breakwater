@@ -15,3 +15,6 @@ The scheduled pass used Godot 4.7 and Rapier 0.35.2. Scripted controls from the 
 A headless input witness is not a hands-on visual evaluation. The amber and survey cues still need a small-screen read on an available DevRig.
 
 The production Game input path also passed from an ordinary spawn with raw key events: Ctrl+W+D for 42 ticks (x156.31), then Space+G+Shift for 24 ticks, and Space alone on exit. The brief dive completed at tick 85 with both riders and no eligible record. The HUD progress reports two marks and one recovery, not the course finish distance.
+
+### Gamepad
+At the dock, press the right face button (B on Xbox) to start Underkeel. Hold L3, RT and stick right to approach. Release drive and trim at the buoy, brace, and hold the top face button (Y on Xbox) with the assigned jet shoulder. D-pad Right after a successful Underkeel starts Deep Survey with a fresh crew. Both surveys stay unranked. The same keyboard and Tap Helm controls remain available.
