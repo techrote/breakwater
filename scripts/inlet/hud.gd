@@ -573,6 +573,8 @@ func _card() -> void:
 		_button(x+107,y+79,92,ui.face_caption(JOY_BUTTON_B)+" DOCK" if ui.pad_prompt else "TAB DOCK",KEY_TAB,ICE,true)
 		if ui.next_cargo_job_available():
 			_button(x+204,y+79,92,"D> LEE TOW" if ui.pad_prompt else "N LEE TOW",KEY_N,CYAN,true)
+		elif ui.sheltered_cargo_available():
+			_button(x+204,y+79,92,"D> CALM TOW" if ui.pad_prompt else "N CALM TOW",KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.sluice_run:

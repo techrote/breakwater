@@ -26,6 +26,22 @@ func tap(k: Key) -> void:
 	key(k,true)
 	key(k,false)
 
+func pad_right() -> void:
+	for down: bool in [true,false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index=JOY_BUTTON_DPAD_RIGHT
+		e.pressed=down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
+func pad_right_guide() -> void:
+	for down: bool in [true,false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index=JOY_BUTTON_Y
+		e.pressed=down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
 func dump(arm: String) -> void:
 	var c = g.cargo_job
 	print("CARGO ",arm," tick=",g.run.tick," hull=",g.run.hull.position," hvel=",g.run.hull.linear_velocity," cargo=",c.crate.position," cvel=",c.crate.linear_velocity," angle=",c.crate.rotation," picked=",c.picked," loose=",c.loose," dwell=",c.settle_ticks," result=",g.run.done)
@@ -126,7 +142,11 @@ func arm(kind: String, offset: int = 0) -> void:
 			if g._finish_wait<=0.0: break
 			await physics_frame
 		check(g._finish_wait<=0.0 and not g.run.done.is_empty(), "Real result card finished its reveal delay")
+	if kind=="rush" and visual:
+		pad_right_guide()
+		pad_right_guide()
 	await capture(kind+"-03-result")
+
 
 func main() -> void:
 	visual = not OS.get_environment("BREAKWATER_PROOF").is_empty()
@@ -151,6 +171,24 @@ func main() -> void:
 		var old: RID = g.cargo_job.crate.get_rid()
 		await arm(spec[0],spec[1])
 		check(FileAccess.get_file_as_bytes(SLOT)==seeded,"No ranked file writes")
+		while g._finish_wait>0.0: await physics_frame
+		if spec[0]=="rush":
+			check(g.sheltered_cargo_available(),"Real parted tow offers sheltered practice")
+			tap(KEY_I)
+			tap(KEY_N)
+			pad_right()
+			check(g.lee_tow and g.result_inspect,"Inspect owns the controls")
+			tap(KEY_I)
+			if visual: pad_right()
+			else: tap(KEY_N)
+			await physics_frame
+			check(g.cargo_run and not g.lee_tow and g.run.done=="" and g.cargo_job.crate.get_rid()!=old and g.cargo_job.berth_left==398.0 and not g._ranked_origin(),"Calm practice uses a fresh unranked sheltered job")
+			check(not g.sheltered_cargo_available(),"No fallback offered during live sheltered run")
+			tap(KEY_ESCAPE)
+			check(g.menu and Vector2i(g.route,g.boat)==before and FileAccess.get_file_as_bytes(SLOT)==seeded,"Fallback keeps original dock and ranked bytes")
+			tap(KEY_F12)
+			continue
+		check(g.sheltered_cargo_available()==(spec[0]=="early"),"Fallback offered only for failures")
 		tap(KEY_R)
 		await physics_frame
 		check(g.lee_tow and g.cargo_job.crate.get_rid()!=old and g.run.tick==0,"Retry retains variant with new cargo body")

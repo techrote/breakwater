@@ -677,6 +677,9 @@ func next_dock_available() -> bool:
 func next_cargo_job_available() -> bool:
 	return not menu and cargo_run and not lee_tow and run.done=="CARGO DELIVERED" and not result_inspect and _finish_wait<=0.0
 
+func sheltered_cargo_available() -> bool:
+	return not menu and cargo_run and lee_tow and run.done in ["TOW LINE PARTED", "CARGO LOST", "CRATE NOT RECOVERED", "BERTH MISSED"] and not result_inspect and _finish_wait<=0.0
+
 func next_survey_available() -> bool:
 	return not menu and dive_survey_run and not deep_survey_run and run.done=="SURVEY COMPLETE" and not result_inspect and _finish_wait<=0.0
 
@@ -1043,6 +1046,11 @@ func _key(key: int) -> void:
 		elif key == KEY_N and next_survey_available():
 			# Keep the original dock return point.
 			deep_survey_run = true
+			pilot = ""
+			_build(false)
+		elif key == KEY_N and sheltered_cargo_available():
+			# Keep the same dock origin; replace the exposed tow with a fresh sheltered job.
+			lee_tow = false
 			pilot = ""
 			_build(false)
 		elif key == KEY_N and next_cargo_job_available():
