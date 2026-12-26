@@ -1,5 +1,8 @@
 extends SceneTree
 const Game := preload("res://breakwater.tscn")
+
+class FlatSea:
+	func height(_x: float) -> float: return 0.0
 var checks := 0
 var failures := 0
 
@@ -20,6 +23,44 @@ func expect(ok: bool, detail: String) -> void:
 	if not ok:
 		failures += 1
 		push_error(detail)
+
+func verify_aborted_mark(game: Node) -> void:
+	# Isolate the actual survey sensor and move a real polygon through its
+	# sampled boundary. This tests the evidence and wording, not free sailing.
+	var hull := RigidBody2D.new()
+	var shape := CollisionPolygon2D.new()
+	shape.polygon = PackedVector2Array([Vector2(-4,-2),Vector2(4,-2),Vector2(4,2),Vector2(-4,2)])
+	hull.add_child(shape)
+	root.add_child(hull)
+	hull.freeze = true
+	var sea := FlatSea.new()
+	var survey: RefCounted = game.dive_survey
+	survey.setup(10.0,30.0)
+	hull.position = Vector2(5,10)
+	survey.step(hull,sea)
+	hull.position = Vector2(11,10)
+	survey.step(hull,sea)
+	expect(survey.mark_count==1,"Submerged polygon registers the first marker")
+	hull.position = Vector2(15,0)
+	survey.step(hull,sea)
+	expect(survey.mark_count==0 and game.dive_survey_miss_hint()=="DIVE 1 / SURFACED AFTER MARK 1",
+		"Surfacing after mark one is not reported as never reaching it")
+	hull.position = Vector2(5,10)
+	survey.step(hull,sea)
+	hull.position = Vector2(11,10)
+	survey.step(hull,sea)
+	hull.position = Vector2(8,10)
+	survey.step(hull,sea)
+	expect(survey.mark_count==0 and game.dive_survey_miss_hint()=="DIVE 1 / BACKED OUT AFTER MARK 1",
+		"An underwater reversal is not reported as surfacing")
+	hull.position = Vector2(11,10)
+	survey.step(hull,sea)
+	hull.position = Vector2(31,10)
+	survey.step(hull,sea)
+	expect(survey.mark_count==2 and survey.lost_first_mark.is_empty(),"A valid second approach clears stale miss evidence")
+	survey.setup(10.0,30.0)
+	expect(survey.lost_first_mark.is_empty() and survey.mark_count==0,"A new leg starts with no inherited miss")
+	hull.queue_free()
 
 func check_cards() -> void:
 	if "--isolated-survey-feedback" not in OS.get_cmdline_user_args() or FileAccess.file_exists("user://inlet-times.cfg"):
@@ -49,6 +90,7 @@ func check_cards() -> void:
 		expect(game.dive_survey_miss_hint()=="DIVE 1 / JET NEVER FIRED","Objective miss still explains absent jet")
 		game.run.hull.stern_boost_count = 1
 		expect(game.dive_survey_miss_hint()=="DIVE 1 / 0 OF 2 MARKS","A fired jet without marks is not a missed ignition")
+		verify_aborted_mark(game)
 		game.dive_survey.mark_count = 2
 		expect(game.dive_survey_miss_hint()=="DIVE 1 / NO UPRIGHT RECOVERY","Two marks are not sufficient without recovery")
 		tap(KEY_ESCAPE)

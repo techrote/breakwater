@@ -490,6 +490,8 @@ func dive_survey_miss_hint() -> String:
 	if _survey_failure_cause=="TOWED": return "TIME LIMIT / KEEP MOVING"
 	var leg := dive_survey_leg+1
 	if run.hull.stern_boost_count<leg: return "DIVE %d / JET NEVER FIRED"%leg
+	if dive_survey.mark_count==0 and not dive_survey.lost_first_mark.is_empty():
+		return "DIVE %d / %s AFTER MARK 1"%[leg,dive_survey.lost_first_mark]
 	if dive_survey.mark_count<2: return "DIVE %d / %d OF 2 MARKS"%[leg,dive_survey.mark_count]
 	return "DIVE %d / NO UPRIGHT RECOVERY"%leg
 
