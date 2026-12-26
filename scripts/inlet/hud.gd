@@ -145,7 +145,7 @@ func _dock() -> void:
 	if ui.route==ui.CAPE_RESERVE_ROUTE:
 		_button(321,150,303,"Z CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
 		_text(332,173,"BOTH HOME / MINT TO AMBER / "+_time(ui.CAPE_RESERVE_TICKS)+"S",ICE)
-	_button(16,102,182,"F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
+	_button(16,102,182,"HEROIC / FIELD GUIDE" if ui.pad_prompt else "F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
 	_button(204,102,104,"START SLUICE" if ui.pad_prompt else "F9 BLACK SLUICE",KEY_F9,CYAN)
 	var brace_mode := "TOGGLE" if ui.toggle_brace else "HOLD"
 	_button(16,126,130,("L3" if ui.pad_prompt else "F11")+" BRACE "+brace_mode,KEY_F11,LEMON,ui.toggle_brace)
@@ -159,7 +159,7 @@ func _dock() -> void:
 	_button(99,220,76,"E  NEXT",KEY_E,ICE)
 	_text(186,226,"SECTOR %d/%d  /  KEYS 1-6"%[sector+1,sector_total],tint)
 	_text(375,226,"CLEARED %02d/%02d"%[ui.cleared_count(),course_total],PAPER)
-	_button(516,220,108,"I  FIELD GUIDE",KEY_I,LEMON)
+	_button(516,220,108,(ui.face_caption(JOY_BUTTON_Y)+" GUIDE") if ui.pad_prompt else "I  FIELD GUIDE",KEY_I,LEMON)
 	_bar(16,242,608,1,NAVY)
 	for j in range(PER_SECTOR):
 		var course: int = sector*PER_SECTOR+j
@@ -215,6 +215,14 @@ func heroic_recovery_line(progress: Vector2) -> String:
 	if progress.x<1.0: return "HOLD BRACE / KEEP THE STERN DOWN"
 	return "BRACED / KEEP MOVING TO BANK"
 
+func heroic_approach_line(x: float, jet_ready: bool) -> String:
+	var jet := ("LB" if ui.pad_swap_shoulders else "RB") if ui.pad_prompt else "SHIFT"
+	var line := ("RT + %s BRACE / WHITE BUOY"%("RB" if ui.pad_swap_shoulders else "LB")) if ui.pad_prompt else "W + SPACE / APPROACH WHITE BUOY"
+	if x >= Intercept.TRIM_X: line = ("STICK LEFT / %s AT AMBER"%jet) if ui.pad_prompt else "HOLD A / SHIFT AT AMBER"
+	if x >= Intercept.LEAD_X and x < Intercept.LEAD_X+14.0 and jet_ready: line = ("TAP %s / STICK LEFT"%jet) if ui.pad_prompt else "TAP SHIFT / HOLD A"
+	if x >= Intercept.RELEASE_X: line = "CENTER STICK / KEEP DRIVING" if ui.pad_prompt else "RELEASE A / KEEP DRIVING"
+	return line
+
 func cargo_controls() -> String:
 	return "RT/LT POWER / L3 PRECISION / %s SECURE OR UNLOAD"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD"
 
@@ -242,8 +250,8 @@ func _field_guide() -> void:
 	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / SEMICOLON STRIKE FX.",ICE)
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
 	_button(70,300,174,("%s / %s  CLOSE GUIDE"%[ui.face_caption(JOY_BUTTON_Y),ui.face_caption(JOY_BUTTON_B)]) if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
-	_text(260,302,"O SURVEY / F6 DEEP: CTRL+W+D TO LAUNCH",CYAN)
-	_text(260,316,"RELEASE DRIVE. BRACE, DIVE, KEEP BRACING.",ICE)
+	_button(260,298,224,("%s LAUNCH HEROIC / UNRANKED"%ui.face_caption(JOY_BUTTON_X)) if ui.pad_prompt else "F5 LAUNCH HEROIC / UNRANKED",KEY_F5,CYAN)
+	_text(260,322,"SURVEY: O / F6 DEEP. BRACE, DIVE, RECOVER.",ICE)
 
 
 func _time(tick: int) -> String:
@@ -347,10 +355,7 @@ func _draw() -> void:
 		_ribbon(190,35,216,16,INK)
 		if ui.heroic_run:
 			var score: Dictionary = ui.heroic_ledger.snapshot()
-			var line := "W + SPACE / APPROACH WHITE BUOY"
-			if b.position.x >= Intercept.TRIM_X: line = "HOLD A / SHIFT AT AMBER"
-			if b.position.x >= Intercept.LEAD_X and b.position.x < Intercept.LEAD_X+14.0 and b.stern_boost_ready: line = "TAP SHIFT / HOLD A"
-			if b.position.x >= Intercept.RELEASE_X: line = "RELEASE A / KEEP DRIVING"
+			var line := heroic_approach_line(b.position.x,b.stern_boost_ready)
 			if b.position.x >= Intercept.LIMIT_X: line = "KEEP BOTH CREW / DRIVE HOME"
 			if int(score.failures) > 0: line = "CREW LOST / NO DOUBLE"
 			elif int(score.base) > 0: line = "STUNT BANKED / GET BOTH HOME"

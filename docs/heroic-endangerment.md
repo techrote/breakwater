@@ -10,6 +10,12 @@ F5 is an optional unranked exhibition on the full Fowl Play course. F4 still end
 
 The markers suggest timing; they don't steer, initiate a burn or score the stunt. R or Enter at results starts over. Esc or the results Tab button returns to the previous dock selection. No cruise, throwing or Lab overrides in this exhibition.
 
+## Controller
+
+At the dock, press the top face button (Y on Xbox pads) for the Field Guide, then the left face button (X) to launch Heroic. Hold RT and your brace shoulder, steer left at the white buoy, tap your configured jet shoulder by the amber diamond, and center the stick at the blue ring. The HUD names the active jet and brace mapping. At results the bottom face retries; the right face returns to the previous dock and hull. View still launches the separate short Fowl job when the guide is closed.
+
+The two DevRig native pad replays matched: ignition tick 371, real gull contact 390, recovered and banked at 480, both crew HOME at tick 922 for 200 points. The rendered swapped-shoulder replay matched and the guide, in-run cue, and results were checked. These were injected gamepad events, not a physical-pad test.
+
 ## Scoring
 
 - 100 base points for a real airborne bow strike on the first gull after a fresh stock ignition (within 90 ticks), followed by 12 consecutive upright, braced, supported forward ticks and at least 12 pixels of travel. That recovery must happen within 180 ticks of the hit, before any crew loss.

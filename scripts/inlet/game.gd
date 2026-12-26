@@ -897,7 +897,7 @@ func _pad_event(event: InputEvent) -> void:
 		if menu:
 			match event.button_index:
 				JOY_BUTTON_A: _key(KEY_ENTER)
-				JOY_BUTTON_X: _key(KEY_TAB)
+				JOY_BUTTON_X: _key(KEY_F5 if show_help else KEY_TAB)
 				JOY_BUTTON_DPAD_LEFT: _key(KEY_LEFT)
 				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
 				JOY_BUTTON_LEFT_SHOULDER: _key(KEY_BRACKETLEFT)
@@ -977,7 +977,9 @@ func _key(key: int) -> void:
 		show_help = not show_help
 		hud.queue_redraw()
 		return
-	if show_help: return
+	if show_help:
+		if menu and key==KEY_F5: _begin_intercept(true)
+		return
 	if menu and key==KEY_F11:
 		toggle_brace = not toggle_brace
 		_brace_latched = false
