@@ -142,6 +142,9 @@ func _dock() -> void:
 	_text(26,41,"BREAKWATER",PAPER,4)
 	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
 	_course_card(tint)
+	if ui.route==ui.STILL_MOOR_ROUTE:
+		_button(321,150,303,"X STILL MOORING / UNRANKED",KEY_X,CYAN)
+		_text(332,173,"STEADY AT BUOYS / EASE BOTH HOME",ICE)
 	if ui.route==ui.CAPE_RESERVE_ROUTE:
 		_button(321,150,303,"Z CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
 		_text(332,173,"BOTH HOME / MINT TO AMBER / "+_time(ui.CAPE_RESERVE_TICKS)+"S",ICE)
@@ -346,6 +349,11 @@ func _draw() -> void:
 		if ui.practice_run:
 			_ribbon(9,53,174,15,INK)
 			_text(18,57,practice_goal_text(),LEMON)
+	if not show_results and ui.still_mooring_run:
+		_ribbon(9,36,182,15,INK)
+		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
+		_ribbon(9,53,182,15,INK)
+		_text(18,57,ui.still_mooring_cue(),CYAN)
 	if not show_results and ui.cape_reserve_run:
 		_ribbon(9,36,174,15,INK)
 		_text(18,40,"CAPE RESERVE / UNRANKED",LEMON)
@@ -634,6 +642,17 @@ func _card() -> void:
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
+		return
+	if ui.still_mooring_run:
+		var mooring: String = ui.still_mooring_result()
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if mooring=="MOORING CLEARED" else RED)
+		_text(x+10,y+9,"STILL REACH / MOORING / UNRANKED",ICE)
+		_text(x+10,y+22,mooring,PAPER,2)
+		_text(x+10,y+43,"CREW %d/2 / STEADY %02d/%02d"%[n,ui.moor_dwell,ui.MOOR_HOLD],ICE)
+		_text(x+10,y+58,"DOCK %d / %d MAX"%[roundi(ui.moor_arrival_speed),int(ui.MOOR_ARRIVAL_SPEED)],LEMON)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
 		return
 	if ui.cape_reserve_run:
 		var reserve: String = ui.cape_reserve_result()

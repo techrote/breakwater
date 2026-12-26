@@ -71,6 +71,16 @@ var sandbox_run := false
 var outer_bar_run := false
 const SOFT_DECK_SLAM := 1.50
 var _soft_deck_split := ""
+const STILL_MOOR_ROUTE := 5
+const MOOR_SPEED := 48.0
+const MOOR_ARRIVAL_SPEED := 60.0
+const MOOR_HOLD := 24
+var still_mooring_run := false
+var moor_dwell := 0
+var moor_bank_tick := -1
+var moor_bank_speed := -1.0
+var moor_arrival_speed := -1.0
+var _moor_return_boat := 0
 const CAPE_RESERVE_ROUTE := 14
 const CAPE_RESERVE_OPEN := 900.0
 const CAPE_RESERVE_CLOSE := 1500.0
@@ -279,6 +289,48 @@ func cape_reserve_cue() -> String:
 	if x<CAPE_RESERVE_OPEN: return "SAVE JET / WAIT FOR MINT BUOY"
 	if x>CAPE_RESERVE_CLOSE: return "MISSED WINDOW / GET HOME"
 	return "ONE BURN NOW / "+_palm_boost_label()
+
+func _begin_still_mooring() -> void:
+	_moor_return_boat = boat
+	boat = 2
+	pilot = ""
+	practice_run = false
+	still_mooring_run = true
+	_build(false)
+
+func still_mooring_bounds() -> Vector2:
+	return Vector2(run.sea.finish-205.0,run.sea.finish-72.0)
+
+func still_mooring_cue() -> String:
+	if moor_bank_tick>=0: return "EASE HOME / %d MAX"%int(MOOR_ARRIVAL_SPEED)
+	var b := still_mooring_bounds()
+	var x: float = run.hull.position.x
+	if x<b.x: return "EASE BEFORE AMBER"
+	if x>b.y: return "MISSED / REVERSE INTO BERTH"
+	if absf(run.hull.linear_velocity.x)>MOOR_SPEED: return "SLOW TO %d OR LESS"%int(MOOR_SPEED)
+	if run.hull.wet<0.22: return "SETTLE THE HULL"
+	return "STEADY %02d/%02d"%[moor_dwell,MOOR_HOLD]
+
+func still_mooring_result() -> String:
+	if run.done!="HOME": return run.done
+	if run.crew.aboard()!=run.crew.total(): return "CREW SHORT"
+	if moor_bank_tick<0: return "SLOW ZONE MISSED"
+	return "DOCK TOO FAST" if moor_arrival_speed>MOOR_ARRIVAL_SPEED else "MOORING CLEARED"
+
+func _step_still_mooring() -> void:
+	if not still_mooring_run: return
+	if not run.done.is_empty():
+		run.stars = 0
+		if moor_arrival_speed<0.0: moor_arrival_speed = absf(run.hull.linear_velocity.x)
+	if moor_bank_tick>=0: return
+	var b := still_mooring_bounds()
+	var x: float = run.hull.position.x
+	var settled: bool = run.launched and x>=b.x and x<=b.y and absf(run.hull.linear_velocity.x)<=MOOR_SPEED and run.hull.wet>=0.22 and run.crew.aboard()==run.crew.total()
+	moor_dwell = moor_dwell+1 if settled else 0
+	if moor_dwell>=MOOR_HOLD:
+		moor_bank_tick = run.tick
+		moor_bank_speed = absf(run.hull.linear_velocity.x)
+		sound.cue("gate",0.75)
 
 func soft_deck_enabled() -> bool:
 	return outer_bar_run and not heavy_crew_run and not menu and not demo_run
@@ -524,6 +576,11 @@ func _draw_mooring_marks() -> void:
 func _draw() -> void:
 	if route==Sea.MOORING_ROUTE and not menu and is_instance_valid(run): _draw_mooring_marks()
 	if palm_bell_active(): _draw_palm_bell()
+	if still_mooring_run and not menu and is_instance_valid(run):
+		var moor := still_mooring_bounds()
+		var tint := Color("7ce6c5") if moor_bank_tick>=0 else Color("ffbd7e")
+		_draw_intercept_gate(moor.x,tint,0)
+		_draw_intercept_gate(moor.y,tint,1)
 	if cape_reserve_run and not menu and is_instance_valid(run):
 		for x: float in [CAPE_RESERVE_OPEN,CAPE_RESERVE_CLOSE]:
 			if absf(run.hull.position.x-x)<=440.0:
@@ -594,6 +651,13 @@ func _build(dock: bool) -> void:
 	_pad_astern_live = false
 	result_inspect = false
 	_soft_deck_split = ""
+	moor_dwell = 0
+	moor_bank_tick = -1
+	moor_bank_speed = -1.0
+	moor_arrival_speed = -1.0
+	if dock and still_mooring_run:
+		boat = _moor_return_boat
+		still_mooring_run = false
 	cape_reserve_ignition_x = -1.0
 	if dock and cape_reserve_run:
 		boat = _cape_return_boat
@@ -637,7 +701,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
+	sandbox_run = not dock and not still_mooring_run and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -665,7 +729,7 @@ func _build(dock: bool) -> void:
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea,lee_tow)
 	run.hull.sync_stern_boost_input(_raw_boost())
-	_reference_splits = [] if cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if still_mooring_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
@@ -778,7 +842,7 @@ func _ranked_origin() -> bool:
 	return _campaign_course_run() and not demo_run
 
 func _campaign_course_run() -> bool:
-	return not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
+	return not still_mooring_run and not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -1028,6 +1092,9 @@ func _key(key: int) -> void:
 		return
 	if frozen: return
 	if menu:
+		if key==KEY_X and route==STILL_MOOR_ROUTE:
+			_begin_still_mooring()
+			return
 		if key==KEY_Z and route==CAPE_RESERVE_ROUTE:
 			_begin_cape_reserve()
 			return
@@ -1252,6 +1319,7 @@ func _physics_process(delta: float) -> void:
 	var pad_dive := dive_survey_run and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
 	_step_soft_deck()
+	_step_still_mooring()
 	if cape_reserve_run:
 		if cape_reserve_ignition_x<0.0 and run.hull.stern_boost_count>0: cape_reserve_ignition_x = reserve_x
 		if not run.done.is_empty(): run.stars = 0
@@ -1358,7 +1426,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
-	if cape_reserve_run or dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
+	if still_mooring_run or cape_reserve_run or dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick
