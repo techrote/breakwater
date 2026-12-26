@@ -5,6 +5,7 @@ const Sea := preload("res://scripts/inlet/swell.gd")
 const SHARK := 0
 const GULL := 1
 const CINDER_FERRY := 7
+const FUME_BANK := 15
 const BEAM := 2
 const TITLE := ["RAM SHARK", "ACID GULL", "TRACTOR CARRIER"]
 const TINT := [Color("ff776f"), Color("d9ff65"), Color("d89eff")]

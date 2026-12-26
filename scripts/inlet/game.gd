@@ -548,6 +548,12 @@ func palm_jump_cleared() -> bool:
 	return (_palm_jump_landed and _ranked_origin() and route==0 and not menu
 		and run.done=="HOME" and run.crew.aboard()==run.crew.total())
 
+# Optional debrief recognition, not a medal or record condition.
+func fume_bow_clear() -> bool:
+	return (route==Hazard.FUME_BANK and not menu and _ranked_origin() and is_instance_valid(run)
+		and run.done=="HOME" and run.crew.aboard()==run.crew.total()
+		and not run.hazards.last_bow_swat.is_empty())
+
 func _step_palm_jump(fired_on_face: bool) -> void:
 	if not palm_bell_active():
 		_palm_jump_pending = false

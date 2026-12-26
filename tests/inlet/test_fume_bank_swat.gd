@@ -64,6 +64,7 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 	var never_false := true
 	var actual_brace:=0
 	var last_x:=0.0
+	var premature_clear:=false
 	press(JOY_BUTTON_LEFT_SHOULDER,brace)
 	axis(1.0)
 	for i in 6000:
@@ -92,6 +93,7 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 		if h.contacts!=observed_contacts:
 			observed_contacts=h.contacts
 			contact_splits.append([r.tick,b.position.x,observed_contacts,r.crew.aboard()])
+		premature_clear = premature_clear or (r.done.is_empty() and game.fume_bow_clear())
 		peak_air=maxf(peak_air,b.get("air_time"))
 		if r.braced: actual_brace+=1
 		last_x=b.position.x
@@ -113,6 +115,15 @@ func run_arm(boat: int, brace: bool) -> Dictionary:
 			"Show true first-loss cause immediately and clear after 108 simulation ticks")
 	else:
 		check(loss_caption.is_empty() and row.first_loss<0,"No false first-loss banner on clean control lines")
+	var clear_expected := boat==0 and not brace
+	check(not premature_clear and game.fume_bow_clear()==clear_expected,"Optional mark requires native bow contact and a complete rescue")
+	check(game.hud._stunt_debrief()==("BOW SWAT CLEARED / BOTH HOME" if clear_expected else ""),"Results only show the actual cleared stunt")
+	row.stunt_clear=game.fume_bow_clear()
+	var shot:=OS.get_environment("BREAKWATER_FUME_SHOT")
+	if clear_expected and not shot.is_empty():
+		while game._finish_wait>0.0: await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(shot)==OK,"Fume Bank result frame captured")
 	row.first_loss_caption=loss_caption
 	print("FUME BANK RAW ",JSON.stringify(row))
 	game.queue_free()

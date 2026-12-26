@@ -126,6 +126,7 @@ func _course_card(tint: Color) -> void:
 	var brief := "NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)
 	if route==0: brief = "BELL JUMP / JET ON AMBER / LAND BRACED"
 	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
+	if route==Hazard.FUME_BANK: brief = "BOW SWAT / GET BOTH CREW HOME"
 	if route==Hazard.CINDER_FERRY: brief = "ACID PASS / KEEP MOVING OR BRACE"
 	if route==Sea.MOORING_ROUTE: brief = "AMBER REEF / EASE OFF AND BRACE"
 	_text(333,86,brief,ICE)
@@ -529,6 +530,11 @@ func practice_goal_text() -> String:
 	var intact: bool = r.first_loss_tick < 0 or r.first_loss_tick > target
 	return "CHECKPOINT: BOTH HELD" if intact else "CHECKPOINT: CREW LOST"
 
+func _stunt_debrief() -> String:
+	if ui.palm_jump_cleared(): return "BELL JUMP CLEARED / BOTH HOME"
+	if ui.fume_bow_clear(): return "BOW SWAT CLEARED / BOTH HOME"
+	return ""
+
 func _debrief(r: Node,n: int) -> String:
 	# Use only the confirmed terminal result, not incidental hazard contacts.
 	if n<2 and r.loss_cause!="":
@@ -687,9 +693,9 @@ func _card() -> void:
 		_button(x+204,y+79,92,_next_dock_label(),KEY_N,CYAN,true)
 	elif not practice:
 		_text(x+212,y+85,"NO CLEAR",ICE)
-	var bell_jump: bool = ui.palm_jump_cleared()
-	_text(x+10,y+97,"BELL JUMP CLEARED / BOTH HOME" if bell_jump else _short_title(_debrief(r,n),47),
-		CYAN if bell_jump else (LEMON if not home or n<2 else ICE))
+	var stunt := _stunt_debrief()
+	_text(x+10,y+97,stunt if not stunt.is_empty() else _short_title(_debrief(r,n),47),
+		CYAN if not stunt.is_empty() else (LEMON if not home or n<2 else ICE))
 	if practice:
 		var key_label: String = ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "B"
 		var leg: String = str(ui.rescue_practice_leg()+1)
