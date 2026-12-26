@@ -13,6 +13,7 @@ const RECOVERY_MIN_VX := 15.0
 var first_x := 232.0
 var second_x := 256.0
 var mark_count := 0
+var lost_first_mark := ""
 var completed := false
 var recovery_ticks := 0
 var recovery_distance := 0.0
@@ -28,6 +29,7 @@ func setup(mark_a: float, mark_b: float) -> void:
 	first_x = mark_a
 	second_x = mark_b
 	mark_count = 0
+	lost_first_mark = ""
 	completed = false
 	recovery_ticks = 0
 	recovery_distance = 0.0
@@ -57,12 +59,15 @@ func step(hull: RigidBody2D, sea, _dt := 1.0 / 60.0) -> void:
 		if not submerged or (mark_count == 1 and x < first_x):
 			# A shallow breach or backing out spoils a partial survey. There
 			# is deliberately no partial-credit route across two dives.
+			if mark_count == 1:
+				lost_first_mark = "SURFACED" if not submerged else "BACKED OUT"
 			mark_count = 0
 		if _have_last and _last_submerged and submerged and x > _last_x:
 			if mark_count == 0 and _last_x < first_x and x >= first_x:
 				mark_count = 1
 			elif mark_count == 1 and _last_x < second_x and x >= second_x:
 				mark_count = 2
+				lost_first_mark = ""
 	if mark_count == 2:
 		var pitch := absf(wrapf(hull.global_rotation, -PI, PI))
 		var recovered := is_finite(full_depth) and full_depth <= -MIN_SUBMERGENCE and float(hull.get("wet")) >= RECOVERY_MIN_WET and bool(hull.get("stern_supported"))

@@ -26,3 +26,21 @@ Reproduce via `Breakwater.ps1 -Verify`, which gives the new `test_palm_cut.gd` a
 ### Compact coaching pass
 
 This pass changes copy and visibility only. On a real 640×360 Windows OpenGL viewport, the timed braced raw-key trial fired once on the advertised rise at tick 373, recorded 66.38 px peak center clearance, regained upright stern support at tick 445, and finished at tick 982 with both passengers and rank eligibility. The companion same-power no-jet trial finished at tick 1031 with both passengers. The first exploratory run did not fire and still finished safely; the paired witness is not human reaction-time or general first-run qualification. The native headless matrix passed 45/45 including the cue bindings, pause, ignition/recovery, and early negative. No physical controller or hands-on beginner study.
+
+### Ranked controller timing regression
+
+The full-course controller timing check in
+`tests/inlet/test_palm_bell_timing.gd` uses the ordinary ranked dock and six
+runs with Inlet Runner, full RT and LB, and either no jet or one RB press
+at +0, +5, +10, +15 or +25 physics ticks after the first bright hint.
+The no-jet run showed the hint for 10 ticks (370–379). All five RB presses
+fired exactly once, even the three after the switch back to the brace hint.
+All six brought both passengers home with record eligibility. The no-jet
+run finished at tick 1031; the jet runs finished at 983, 980, 980, 978 and 975.
+On this approach, the hint is coaching, not a cutoff for using the jet.
+This is one line on one hull, not a recommendation to delay on other approaches.
+
+Verified headless in Godot 4.7 / Rapier 0.35.2: 42 checks passed against
+`590bca4004828c2b3a8cf9d7bb2b89b7a1e2dfcd`. Run with a fresh user-data
+profile, `--headless --fixed-fps 60 --script res://tests/inlet/test_palm_bell_timing.gd -- --isolated-bell-profile`.
+The test uses synthetic events, not physical controller or human input.

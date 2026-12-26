@@ -26,6 +26,22 @@ func tap(k: Key) -> void:
 	key(k,true)
 	key(k,false)
 
+func pad_right() -> void:
+	for down: bool in [true,false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index=JOY_BUTTON_DPAD_RIGHT
+		e.pressed=down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
+func pad_right_guide() -> void:
+	for down: bool in [true,false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index=JOY_BUTTON_Y
+		e.pressed=down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
 func dump(arm: String) -> void:
 	var c = g.cargo_job
 	print("CARGO ",arm," tick=",g.run.tick," hull=",g.run.hull.position," hvel=",g.run.hull.linear_velocity," cargo=",c.crate.position," cvel=",c.crate.linear_velocity," angle=",c.crate.rotation," picked=",c.picked," loose=",c.loose," dwell=",c.settle_ticks," result=",g.run.done)
@@ -57,6 +73,7 @@ func arm(kind: String, offset: int = 0) -> void:
 	var cut_w := false
 	var dropped := false
 	var rough := false
+	var warned := false
 	var lea := false
 	check(g.lee_tow and c.lee_tow and g.cargo_run and not g._ranked_origin() and crew_before==2,"Lee Tow is a separate two-crew unranked dock path")
 	check(g.run.sea.energy(500)>g.run.sea.energy(780)*8 and c.berth_left>700,"Exposed group gives way to a genuinely lower-energy receiver")
@@ -75,6 +92,11 @@ func arm(kind: String, offset: int = 0) -> void:
 			check(c.crate.get_rid()==id and is_instance_valid(c.link) and c.link.get_node_or_null(c.link.node_b)==c.crate,"Real pickup keeps original native crate and tow")
 		if c.picked and not dropped and not c.loose:
 			var cx: float = c.crate.position.x
+			if cx>=310.0 and cx<365.0 and not warned:
+				warned = true
+				check(c.status_text()=="AMBER AHEAD / CTRL EASE OFF","Real tow receives advice before the wave group")
+				check(c.status_text("X","L3")=="AMBER AHEAD / L3 EASE OFF","Pad cue names the correct control")
+				queue_capture(kind+"-00-before-amber")
 			if cx>=370.0 and not rough:
 				rough = true
 				if kind=="rush": key(KEY_CTRL,false)
@@ -104,11 +126,13 @@ func arm(kind: String, offset: int = 0) -> void:
 				dropped = true
 	if kind=="safe":
 		check(g.run.done=="CARGO DELIVERED" and c.settle_ticks==c.SETTLE and c._receiver_has_cargo(c.crate) and c.berth_latch.get_node_or_null(c.berth_latch.node_b)==c.crate,"Safe tow delivered the same freely settled native crate")
-		check(g.run.crew.aboard()==crew_before and rough and lea and biggest_swell>8.0,"Safe tow crossed the live swell with both crew")
+		check(g.run.crew.aboard()==crew_before and warned and rough and lea and biggest_swell>8.0,"Safe tow crossed the live swell with both crew")
 	elif kind=="rush":
 		check(g.run.done=="TOW LINE PARTED" and c.loose and c.peak_immersion_speed>c.LEE_TOW_LIMIT and not is_instance_valid(c.berth_latch) and c.crate.position.x<c.berth_left,"Rush causes real harsh re-entry and loses custody before the berth")
 	else:
 		check(g.run.done=="CARGO LOST" and dropped and c.settle_ticks==0,"Premature release cannot earn credit")
+	var expected := "CRATE HELD IN THE BERTH" if kind=="safe" else ("EASE OFF BEFORE THE AMBER FLAGS" if kind=="rush" else "RELEASE SLOW AND LEVEL BETWEEN POSTS")
+	check(g.hud.cargo_result_hint(g.run.done)==expected,"Debrief matches actual cargo outcome: "+kind)
 	check(c.crate.get_rid()==id,"Result still refers to original crate")
 	print("LEE TOW ",kind," offset=",offset," tick=",g.run.tick," result=",g.run.done," crew=",g.run.crew.aboard()," x=",c.crate.position.x," pickup=",pickup_x," swell=",biggest_swell," reentry=",c.peak_immersion_speed)
 	dump(kind+"-end")
@@ -118,7 +142,11 @@ func arm(kind: String, offset: int = 0) -> void:
 			if g._finish_wait<=0.0: break
 			await physics_frame
 		check(g._finish_wait<=0.0 and not g.run.done.is_empty(), "Real result card finished its reveal delay")
+	if kind=="rush" and visual:
+		pad_right_guide()
+		pad_right_guide()
 	await capture(kind+"-03-result")
+
 
 func main() -> void:
 	visual = not OS.get_environment("BREAKWATER_PROOF").is_empty()
@@ -143,6 +171,24 @@ func main() -> void:
 		var old: RID = g.cargo_job.crate.get_rid()
 		await arm(spec[0],spec[1])
 		check(FileAccess.get_file_as_bytes(SLOT)==seeded,"No ranked file writes")
+		while g._finish_wait>0.0: await physics_frame
+		if spec[0]=="rush":
+			check(g.sheltered_cargo_available(),"Real parted tow offers sheltered practice")
+			tap(KEY_I)
+			tap(KEY_N)
+			pad_right()
+			check(g.lee_tow and g.result_inspect,"Inspect owns the controls")
+			tap(KEY_I)
+			if visual: pad_right()
+			else: tap(KEY_N)
+			await physics_frame
+			check(g.cargo_run and not g.lee_tow and g.run.done=="" and g.cargo_job.crate.get_rid()!=old and g.cargo_job.berth_left==398.0 and not g._ranked_origin(),"Calm practice uses a fresh unranked sheltered job")
+			check(not g.sheltered_cargo_available(),"No fallback offered during live sheltered run")
+			tap(KEY_ESCAPE)
+			check(g.menu and Vector2i(g.route,g.boat)==before and FileAccess.get_file_as_bytes(SLOT)==seeded,"Fallback keeps original dock and ranked bytes")
+			tap(KEY_F12)
+			continue
+		check(g.sheltered_cargo_available()==(spec[0]=="early"),"Fallback offered only for failures")
 		tap(KEY_R)
 		await physics_frame
 		check(g.lee_tow and g.cargo_job.crate.get_rid()!=old and g.run.tick==0,"Retry retains variant with new cargo body")

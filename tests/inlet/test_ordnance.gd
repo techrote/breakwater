@@ -62,7 +62,8 @@ func fixture(miss: bool) -> Dictionary:
 	var receipt := {"miss":miss,"recorded_frames":arc_frames,"dx":travelled,"delta_vy":gravity_change,
 		"hits":salvage.hit_count,"contacts":salvage.contact_count,"wrecks":lane.wrecks.size(),
 		"alive":lane.targets().size(),"children":salvage.get_child_count(),"own_contact":own_contact,
-		"layers":layers_ok,"dead_mask":unit.collision_mask}
+		"layers":layers_ok,"dead_mask":unit.collision_mask,
+		"feedback":salvage.feedback_text(),"marker":salvage._marker_ticks,"impact":salvage._impact_point}
 	scene.queue_free()
 	await process_frame
 	return receipt
@@ -86,6 +87,10 @@ func run() -> void:
 	check(miss.contacts==0 and miss.hits==0 and miss.wrecks==0 and miss.alive==1
 		and miss.recorded_frames>=95 and miss.children==0,
 		"nearby upward miss must preserve carrier and retire at its bounded lifetime")
+	check(hit.feedback == "TARGET DISABLED" and hit.marker > 0 and hit.impact.x > 138.0,
+		"confirmed hit needs feedback at the actual native impact")
+	check(miss.feedback == "THROW MISSED" and miss.marker == 0,
+		"expiry must be a miss with no false impact marker")
 	var game := Game.instantiate()
 	root.add_child(game)
 	await physics_frame
@@ -106,6 +111,8 @@ func run() -> void:
 	game._key(KEY_R)
 	check(game.salvage!=old_manager and game.salvage.hit_count==0 and game.salvage.throw_count==0
 		and game.run.hazards.wrecks.is_empty(),"retry kept a throwable or hit/encounter state from prior run")
+	check(game.salvage_status_text()=="THROW READY" and game.salvage._marker_ticks==0,
+		"retry must clear prior feedback and begin ready")
 	game._key(KEY_ENTER)
 	var x := InputEventKey.new()
 	x.keycode = KEY_X

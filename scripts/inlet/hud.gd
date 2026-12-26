@@ -1,4 +1,13 @@
 extends Node2D
+
+func cargo_result_hint(outcome: String) -> String:
+	match outcome:
+		"CARGO DELIVERED": return "CRATE HELD IN THE BERTH"
+		"CRATE NOT RECOVERED": return "MATCH CRATE SPEED TO SECURE THE TOW"
+		"BERTH MISSED": return "RELEASE THE CRATE BEFORE THE FAR POST"
+		"CARGO LOST": return "RELEASE SLOW AND LEVEL BETWEEN POSTS"
+		"TOW LINE PARTED": return "EASE OFF BEFORE THE AMBER FLAGS"
+		_: return ""
 const Type := preload("res://scripts/inlet/letters.gd")
 const Hazard := preload("res://scripts/inlet/hazards.gd")
 const Intercept := preload("res://scripts/inlet/intercept_job.gd")
@@ -46,10 +55,10 @@ func click(p: Vector2) -> int:
 
 func _button(x: int,y: int,width: int,label: String,key: int,tint: Color,lit:=false) -> void:
 	if ui.pad_prompt:
-		if key==KEY_ENTER: label = label.replace("ENTER","A")
-		elif key==KEY_TAB: label = label.replace("TAB","X" if ui.menu else "B")
+		if key==KEY_ENTER: label = label.replace("ENTER",ui.face_caption(JOY_BUTTON_A))
+		elif key==KEY_TAB: label = label.replace("TAB",ui.face_caption(JOY_BUTTON_X if ui.menu else JOY_BUTTON_B))
 		elif key==KEY_P: label = label.replace("P  ","START ")
-		elif key==KEY_I: label = label.replace("I  ","Y  ")
+		elif key==KEY_I: label = label.replace("I  ",ui.face_caption(JOY_BUTTON_Y)+"  ")
 	var area := Rect2(x,y,width,19)
 	targets[area] = key
 	var over := area.has_point(get_local_mouse_position())
@@ -133,8 +142,14 @@ func _dock() -> void:
 	_text(26,41,"BREAKWATER",PAPER,4)
 	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
 	_course_card(tint)
-	_button(16,102,182,"F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
-	_button(204,102,104,"F9 BLACK SLUICE",KEY_F9,CYAN)
+	if ui.route==ui.STILL_MOOR_ROUTE:
+		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" STILL MOORING / UNRANKED",KEY_X,CYAN)
+		_text(332,173,"STEADY AT BUOYS / EASE BOTH HOME",ICE)
+	if ui.route==ui.CAPE_RESERVE_ROUTE:
+		_button(321,150,303,("LT" if ui.pad_prompt else "Z")+" CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
+		_text(332,173,"BOTH HOME / MINT TO AMBER / "+_time(ui.CAPE_RESERVE_TICKS)+"S",ICE)
+	_button(16,102,182,"HEROIC / FIELD GUIDE" if ui.pad_prompt else "F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
+	_button(204,102,104,"START SLUICE" if ui.pad_prompt else "F9 BLACK SLUICE",KEY_F9,CYAN)
 	var brace_mode := "TOGGLE" if ui.toggle_brace else "HOLD"
 	_button(16,126,130,("L3" if ui.pad_prompt else "F11")+" BRACE "+brace_mode,KEY_F11,LEMON,ui.toggle_brace)
 	_button(153,126,155,("R3" if ui.pad_prompt else "F10")+" "+("SWAPPED" if ui.pad_swap_shoulders else "STD SHOULDERS"),KEY_F10,ICE,ui.pad_swap_shoulders)
@@ -147,7 +162,7 @@ func _dock() -> void:
 	_button(99,220,76,"E  NEXT",KEY_E,ICE)
 	_text(186,226,"SECTOR %d/%d  /  KEYS 1-6"%[sector+1,sector_total],tint)
 	_text(375,226,"CLEARED %02d/%02d"%[ui.cleared_count(),course_total],PAPER)
-	_button(516,220,108,"I  FIELD GUIDE",KEY_I,LEMON)
+	_button(516,220,108,(ui.face_caption(JOY_BUTTON_Y)+" GUIDE") if ui.pad_prompt else "I  FIELD GUIDE",KEY_I,LEMON)
 	_bar(16,242,608,1,NAVY)
 	for j in range(PER_SECTOR):
 		var course: int = sector*PER_SECTOR+j
@@ -163,13 +178,13 @@ func _dock() -> void:
 	var record: float = ui.best()
 	_text(387,280,"CREW RECORD  "+("%.2fS"%record if record>0 else "--"),ICE)
 	_text(494,280,"F2  FX "+("ON" if ui.water_effects else "OFF"),ICE)
-	_button(16,296,42,"<",KEY_BRACKETLEFT,ICE)
+	_button(16,296,42,("L1" if ui.pad_prompt else "<"),KEY_BRACKETLEFT,ICE)
 	_text(65,302,"LEG %d/4"%(ui.practice_slot+1),ICE)
-	_button(123,296,42,">",KEY_BRACKETRIGHT,ICE)
-	_button(174,296,116,"B  PRACTICE",KEY_B,LEMON)
-	_button(296,296,76,"F4 FOWL",KEY_F4,CYAN)
+	_button(123,296,42,("R1" if ui.pad_prompt else ">"),KEY_BRACKETRIGHT,ICE)
+	_button(174,296,116,("UP  PRACTICE" if ui.pad_prompt else "B  PRACTICE"),KEY_B,LEMON)
+	_button(296,296,76,("VIEW FOWL" if ui.pad_prompt else "F4 FOWL"),KEY_F4,CYAN)
 	_button(293,274,82,"F12 LEE TOW",KEY_F12,CYAN)
-	_button(377,296,93,"F3 CARGO",KEY_F3,LEMON)
+	_button(377,296,93,"DOWN CARGO" if ui.pad_prompt else "F3 CARGO",KEY_F3,LEMON)
 	_button(477,296,72,"Y BAR 2",KEY_Y,LEMON)
 	_button(552,296,73,"T BAR 4",KEY_T,CYAN)
 	_button(16,321,155,"ENTER  DEPART",KEY_ENTER,LEMON,true)
@@ -180,26 +195,54 @@ func _dock() -> void:
 	_button(DOCK_MUTE_X,320,69,"M "+("MUTE" if not ui.muted else "SOUND"),KEY_M,ICE)
 
 	_text(16,348,"SANDBOX / UNRANKED" if ui.sandbox_enabled() else "SANDBOX / OFF",LEMON if ui.sandbox_enabled() else ICE)
-	_button(144,340,96,"K TORQUE",KEY_K,LEMON,ui.sandbox_torque)
-	_button(246,340,100,"J RECHARGE",KEY_J,LEMON,ui.sandbox_recharge)
-	_button(352,340,96,"L BURN",KEY_L,LEMON,ui.sandbox_duration)
-	_button(454,340,98,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
-	_button(556,340,68,"O SURVEY",KEY_O,CYAN)
+	_button(140,340,84,"K TORQUE",KEY_K,LEMON,ui.sandbox_torque)
+	_button(229,340,94,"J RECHARGE",KEY_J,LEMON,ui.sandbox_recharge)
+	_button(328,340,72,"L BURN",KEY_L,LEMON,ui.sandbox_duration)
+	_button(405,340,72,"U DIVE",KEY_U,LEMON,ui.sandbox_dive)
+	_button(482,340,68,"0 STOCK",KEY_0,ICE)
+	_button(555,340,74,(ui.face_caption(JOY_BUTTON_B)+" SURVEY") if ui.pad_prompt else "O SURVEY",KEY_O,CYAN)
+
+func fowl_controls() -> String:
+	if not ui.pad_prompt: return "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE"
+	var jet := "LB" if ui.pad_swap_shoulders else "RB"
+	var brace := "RB" if ui.pad_swap_shoulders else "LB"
+	return "RT POWER  /  STICK LEFT TRIM  /  %s JET  /  %s BRACE"%[jet,brace]
+
+func sluice_controls() -> String:
+	if ui.pad_prompt:
+		return "RT/LT POWER  STICK TRIM  L3 PREC  %s BRACE  %s LOCK"%[("RB" if ui.pad_swap_shoulders else "LB"),ui.face_caption(JOY_BUTTON_X)]
+	return "W/S POWER  A/D TRIM  CTRL PREC  SPACE BRACE  E LOCK"
+
+func heroic_recovery_line(progress: Vector2) -> String:
+	if progress.x<=0.0: return "BOW SWAT / LAND BRACED"
+	if progress.x<1.0: return "HOLD BRACE / KEEP THE STERN DOWN"
+	return "BRACED / KEEP MOVING TO BANK"
+
+func heroic_approach_line(x: float, jet_ready: bool) -> String:
+	var jet := ("LB" if ui.pad_swap_shoulders else "RB") if ui.pad_prompt else "SHIFT"
+	var line := ("RT + %s BRACE / WHITE BUOY"%("RB" if ui.pad_swap_shoulders else "LB")) if ui.pad_prompt else "W + SPACE / APPROACH WHITE BUOY"
+	if x >= Intercept.TRIM_X: line = ("STICK LEFT / %s AT AMBER"%jet) if ui.pad_prompt else "HOLD A / SHIFT AT AMBER"
+	if x >= Intercept.LEAD_X and x < Intercept.LEAD_X+14.0 and jet_ready: line = ("TAP %s / STICK LEFT"%jet) if ui.pad_prompt else "TAP SHIFT / HOLD A"
+	if x >= Intercept.RELEASE_X: line = "CENTER STICK / KEEP DRIVING" if ui.pad_prompt else "RELEASE A / KEEP DRIVING"
+	return line
+
+func cargo_controls() -> String:
+	return "RT/LT POWER / L3 PRECISION / %s SECURE OR UNLOAD"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD"
 
 func _field_guide() -> void:
 	targets.clear()
 	_bar(0,0,640,360,Color("080d10b8"))
-	_panel(49,25,542,312,LEMON)
+	_panel(49,25,542,328,LEMON)
 	_text(70,44,"TRANSIT FIELD GUIDE",PAPER,2)
 	_bar(70,68,500,1,NAVY)
 	_text(70,80,"DOCK / ROUTE BOARD",LEMON)
 	_text(70,94,"Q/E SWITCH SECTOR. 1-6 SELECT A COURSE. TAB CYCLES HULL.")
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
-	_text(70,122,"BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS.",ICE)
-	_text(70,133,"Y BAR / T HEAVY / F3 CARGO / F4 FOWL / F5 HEROIC.",ICE)
+	_text(70,122,("SHOULDERS SELECT LEG. D-PAD UP PRACTICES. NO RECORDS." if ui.pad_prompt else "BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS."),ICE)
+	_text(70,133,"VIEW: FOWL. DOWN: CARGO. START: BLACK SLUICE." if ui.pad_prompt else "Y BAR / T HEAVY / F3 CARGO / F4 FOWL / F5 HEROIC.",ICE)
 	_text(70,145,"UNDER WAY / SHARED CONTROLS",LEMON)
 	_text(70,159,"W/S POWER. A/D TRIM. SHIFT BOOST. SPACE BRACE. CTRL PRECISION.")
-	_text(70,173,"F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
+	_text(70,173,"HOLD R3 TO LOOK BACK." if ui.pad_prompt else "F/Z CRUISE. C CLOSE CAMERA. HOLD V TO LOOK BACK. F2 WATER FX.",ICE)
 	_text(70,185,"JET RECHARGES. RELEASE SHIFT, THEN PRESS AGAIN WHEN READY.",ICE)
 	_text(70,196,"HAZARDS / READ THE WATER",LEMON)
 	_text(70,210,"THE BRIEF MAPS THREAT MARKERS. THE WARNING PRECEDES THE HIT.")
@@ -209,9 +252,11 @@ func _field_guide() -> void:
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
 	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / SEMICOLON STRIKE FX.",ICE)
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
-	_button(70,300,174,"Y / B  CLOSE GUIDE" if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
-	_text(260,302,"O SURVEY / F6 DEEP: CTRL+W+D TO LAUNCH",CYAN)
-	_text(260,316,"RELEASE DRIVE. BRACE, DIVE, KEEP BRACING.",ICE)
+	_button(70,300,174,("%s / %s  CLOSE GUIDE"%[ui.face_caption(JOY_BUTTON_Y),ui.face_caption(JOY_BUTTON_B)]) if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
+	_button(260,298,224,("%s LAUNCH HEROIC / UNRANKED"%ui.face_caption(JOY_BUTTON_X)) if ui.pad_prompt else "F5 LAUNCH HEROIC / UNRANKED",KEY_F5,CYAN)
+	_button(70,320,200,("D-LEFT" if ui.pad_prompt else "LEFT")+"  MOORING DOCK",KEY_LEFT,CYAN)
+	_button(286,320,200,("D-RIGHT" if ui.pad_prompt else "RIGHT")+"  RESERVE DOCK",KEY_RIGHT,CYAN)
+	_text(70,341,"SURVEY: O / F6 DEEP. BRACE, DIVE, RECOVER.",ICE)
 
 
 func _time(tick: int) -> String:
@@ -219,14 +264,38 @@ func _time(tick: int) -> String:
 
 # The ignition edge is separate from the charge. A charged jet is not
 # actionable until a previously held Shift has been released.
+# Show the next step, not the dive input again after both marks are banked.
+func survey_control_text() -> String:
+	var leg: int = ui.dive_survey_leg
+	var hull: Node = ui.run.hull
+	if ui.dive_survey.mark_count >= 2:
+		return "STAY BRACED / SURFACE UPRIGHT"
+	if hull.stern_boost_count > leg:
+		if hull.stern_boost_time > 0.0:
+			return "DIVE BURN / STAY BRACED" if ui.survey_tap_helm else "HOLD DIVE / STAY BRACED"
+		return "STAY BRACED / CROSS THE REMAINING MARKS"
+	if leg == 1 and not hull.stern_boost_ready:
+		return "STAY BRACED / WAIT FOR JET"
+	if ui.pad_prompt and not ui.survey_tap_helm:
+		var dive: String = ui.face_caption(JOY_BUTTON_Y)+"+"+("LB" if ui.pad_swap_shoulders else "RB")
+		var brace := "RB" if ui.pad_swap_shoulders else "LB"
+		if leg==1: return "HOLD %s BRACE / %s AT DIAMOND 0.8S"%[brace,dive]
+		return "L3+RT+RIGHT / RELEASE DRIVE / %s BRACE + %s %s"%[brace,dive,"0.25S" if ui.deep_survey_run else "0.4S"]
+	if ui.deep_survey_run:
+		if ui.survey_tap_helm:
+			return "TAP CTRL+W+D / RELEASE AT DIAMOND / BRACE + F8" if leg == 0 else "STAY BRACED / PRESS F8 AT DIAMOND"
+		return "CTRL+W+D TO DIAMOND / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.25S" if leg == 0 else "STAY BRACED / HOLD G+SHIFT AT DIAMOND FOR 0.8S"
+	return "CTRL+W+D TO AMBER / RELEASE DRIVE / BRACE + G+SHIFT FOR 0.4S"
+
 func jet_status_text() -> String:
 	var boat = ui.run.hull
 	if boat.stern_boost_time > 0.0:
 		return "DIVE BURN" if boat.stern_boost_diving else "JET BURNING"
 	if not boat.stern_boost_ready:
 		return "JET %.1fS" % (ceilf(boat.stern_boost_cooldown * 10.0) / 10.0) if boat.stern_boost_cooldown > 0.0 else "JET CHARGING"
-	if Input.is_key_pressed(KEY_SHIFT):
-		return "RELEASE SHIFT"
+	var rearm: String = ui.jet_rearm_hint()
+	if not rearm.is_empty():
+		return rearm
 	if boat.sandbox_dive:
 		return "G+SHIFT DIVE"
 	return "LAB JET READY" if boat.sandbox_recharge else "JET READY"
@@ -249,7 +318,7 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_bar(239,14,215,3,NAVY)
 	var progress: float = r.distance
 	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-138.0)/(ui.cargo_job.berth_right-158.0),0,1)
@@ -267,7 +336,7 @@ func _draw() -> void:
 	_text(555,6,"%d/%d"%[crew,capacity],PAPER if crew==capacity else RED,2)
 	_text(597,12,"HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
-	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run or ui.cargo_run or ui.intercept_run) and not show_results:
+	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run or ui.cargo_run or ui.intercept_run) and not show_results and not ui.sluice_run:
 		_ribbon(9,36,174,15,INK)
 		var badge := "DEMO / NO RECORD"
 		if ui.pilot=="full": badge = "DEMO / HIGH POWER"
@@ -279,23 +348,43 @@ func _draw() -> void:
 		if ui.cargo_run: badge = "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
 		if ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
 		_text(18,40,badge,LEMON)
+		if ui.practice_run:
+			_ribbon(9,53,174,15,INK)
+			_text(18,57,practice_goal_text(),LEMON)
+	if not show_results and ui.still_mooring_run:
+		_ribbon(9,36,182,15,INK)
+		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
+		_ribbon(9,53,182,15,INK)
+		_text(18,57,ui.still_mooring_cue(),CYAN)
+	if not show_results and ui.cape_reserve_run:
+		_ribbon(9,36,174,15,INK)
+		_text(18,40,"CAPE RESERVE / UNRANKED",LEMON)
+		_ribbon(9,53,174,15,INK)
+		_text(18,57,ui.cape_reserve_cue(),CYAN)
 	if not show_results and ui.intercept_run:
 		_ribbon(190,35,216,16,INK)
 		if ui.heroic_run:
 			var score: Dictionary = ui.heroic_ledger.snapshot()
-			var line := "W + SPACE / APPROACH WHITE BUOY"
-			if b.position.x >= Intercept.TRIM_X: line = "HOLD A / SHIFT AT AMBER"
-			if b.position.x >= Intercept.LEAD_X and b.position.x < Intercept.LEAD_X+14.0 and b.stern_boost_ready: line = "TAP SHIFT / HOLD A"
-			if b.position.x >= Intercept.RELEASE_X: line = "RELEASE A / KEEP DRIVING"
+			var line := heroic_approach_line(b.position.x,b.stern_boost_ready)
 			if b.position.x >= Intercept.LIMIT_X: line = "KEEP BOTH CREW / DRIVE HOME"
 			if int(score.failures) > 0: line = "CREW LOST / NO DOUBLE"
 			elif int(score.base) > 0: line = "STUNT BANKED / GET BOTH HOME"
-			elif bool(score.get("pending",false)): line = "BOW SWAT / LAND BRACED"
-			_text(198,39,line,CYAN)
-		else: _text(198,39,ui.intercept_job.status_text(),CYAN)
+			elif bool(score.get("pending",false)):
+				var recovery: Vector2 = ui.heroic_ledger.recovery_progress()
+				line = heroic_recovery_line(recovery)
+				_bar(198,47,96,2,NAVY)
+				_bar(301,47,96,2,NAVY)
+				_bar(198,47,roundi(96.0*recovery.x),2,LEMON)
+				_bar(301,47,roundi(96.0*recovery.y),2,CYAN)
+			elif int(score.swats)>0: line = "SWAT LANDED / RECOVERY MISSED"
+			_text(198,38,line,CYAN)
+		else:
+			var jet := "LB" if ui.pad_swap_shoulders else "RB"
+			var hint: String = ui.intercept_job.status_text("STICK LEFT",jet,"CENTER STICK","HOLD STICK LEFT") if ui.pad_prompt else ui.intercept_job.status_text()
+			_text(198,39,hint,CYAN)
 	elif not show_results and ui.cargo_run:
 		_ribbon(190,35,216,16,INK)
-		_text(198,39,ui.cargo_job.status_text(),CYAN)
+		_text(198,39,ui.cargo_job.status_text(ui.face_caption(JOY_BUTTON_X), "L3") if ui.pad_prompt else ui.cargo_job.status_text(),CYAN)
 	elif not show_results and ui.dive_survey_run:
 		_ribbon(190,35,216,16,INK)
 		_text(198,39,_short_title(ui.dive_survey_status_text(),32),CYAN)
@@ -311,19 +400,27 @@ func _draw() -> void:
 		if not reef.is_empty():
 			_ribbon(412,35,216,16,INK)
 			_text(423,39,reef,LEMON if reef.begins_with("AMBER") else CYAN)
+	if not show_results and ui.soft_deck_enabled() and r.hazards==null:
+		_draw_soft_deck_meter(r.worst)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
 	if ui.route==4 and notice=="TRACTOR CARRIER / WINDUP": notice=""
+	if ui.sluice_run and notice in ["OUTER BAR","HALFWAY","LAST SET"]: notice=""
 	var warning: bool = ui.route!=4 and r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:
 		notice = Hazard.TITLE[r.hazards.active]+" / WINDUP"
+	var loss_notice := live_first_loss_notice()
+	if not loss_notice.is_empty(): notice = loss_notice
 	var strike_notice: bool = not r.outboard_contacts.is_empty() and r.tick - int(r.outboard_contacts.back().tick) < 72
 	if strike_notice:
 		notice = "OUTBOARD STRIKE"
+	var danger_notice := strike_notice or not loss_notice.is_empty()
 	var dock_status := ""
 	if not show_results and ui.route==4 and r.hazards!=null:
 		dock_status = r.hazards.dock_51_indicator_text()
 	if not show_results and ui.route==Hazard.CINDER_FERRY and r.hazards!=null and not ui.frozen:
 		dock_status = r.hazards.cinder_acid_notice()
+	if not show_results and ui.soft_deck_enabled() and r.hazards!=null and r.hazards.active<0:
+		_draw_soft_deck_meter(r.worst)
 	if not dock_status.is_empty():
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,dock_status,Hazard.TINT[Hazard.GULL if ui.route==Hazard.CINDER_FERRY else Hazard.BEAM])
@@ -335,8 +432,8 @@ func _draw() -> void:
 		_text(423,39,("%s %d.%dS"%["THREAT IN" if warning else "FIELD LIVE",tenths/10,tenths%10]),Hazard.TINT[hazard_id])
 	if not notice.is_empty() and not show_results:
 		var w: int = notice.length()*12+28
-		_panel(320-w/2,54,w,25,RED if strike_notice else _course_tint(ui.route))
-		_text(335-w/2,59,notice,RED if strike_notice else LEMON,2)
+		_panel(320-w/2,54,w,25,RED if danger_notice else _course_tint(ui.route))
+		_text(335-w/2,59,notice,RED if danger_notice else LEMON,2)
 	_bar(0,324,640,36,INK)
 	_bar(0,324,640,1,NAVY)
 	if show_results:
@@ -345,20 +442,17 @@ func _draw() -> void:
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
-		_text(10,331,("SPACE BRACE / G+SHIFT AT THE DIAMOND" if ui.deep_survey_run and ui.dive_survey_leg==1 else ("CTRL+W+D TO DIAMOND  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY" if ui.deep_survey_run else "CTRL+W+D TO AMBER  /  RELEASE DRIVE  /  SPACE + G+SHIFT, THEN SPACE ONLY")) if ui.dive_survey_run else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD" if ui.cargo_run else "W POWER  /  A NOSE UP  /  SHIFT JET  /  SPACE BRACE" if ui.intercept_run else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW",ICE)
+		_text(10,331,survey_control_text() if ui.dive_survey_run else cargo_controls() if ui.cargo_run else fowl_controls() if ui.intercept_run else sluice_controls() if ui.sluice_run else ("TRIGGERS DRIVE  STICK TRIM  L3 PRECISION  SHOULDERS BRACE/JET  X THROW" if ui.pad_prompt else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
-		_text(18,39,ui.sluice.instruction(),LEMON)
+		_text(18,39,ui.sluice.instruction(ui.face_caption(JOY_BUTTON_X), "STICK RIGHT") if ui.pad_prompt else ui.sluice.instruction(),LEMON)
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,("SUBMERGED / TOP %d"%int(ui.sluice.clearance) if ui.sluice.clearance>=12.0 else (("WASH / RISING" if b.linear_velocity.y<-8.0 else "WATERLINE") if ui.sluice.clearance>=-10.0 else "SURFACE")),CYAN)
 	if ui.deep_survey_run and not show_results:
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,"TAP ON / F7 OFF / F8 DIVE" if ui.survey_tap_helm else "F7 ENABLE TAP HELM",CYAN)
-		if ui.survey_tap_helm:
-			_bar(0,326,531,16,INK)
-			_text(10,331,"TAP CTRL+W+D TO DIAMOND / TAP AGAIN TO RELEASE / SPACE BRACE / F8 DIVE" if ui.dive_survey_leg==0 else "SPACE BRACE / F8 DIVE AT THE DIAMOND",ICE)
-	var jet_text := "TAP HELM ON" if ui.sluice_run and ui.survey_tap_helm else ("F7 TAP HELM" if ui.sluice_run else jet_status_text())
-	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text == "RELEASE SHIFT" else (CYAN if b.stern_boost_ready else ICE)
+	var jet_text := "TAP HELM ON" if ui.sluice_run and ui.survey_tap_helm else ("F7 TAP HELM" if ui.sluice_run and not ui.pad_prompt else jet_status_text())
+	var jet_tint := LEMON if b.stern_boost_time > 0.0 or jet_text.begins_with("RELEASE ") else (CYAN if b.stern_boost_ready else ICE)
 	if not show_results: _text(536,331,jet_text,jet_tint)
 	var brace_hint := ("BRACE ON" if r.braced else "BRACE OFF") if ui.brace_toggle_active() else ("BRACED" if r.braced else "LOOSE")
 	_text(10,346,brace_hint,LEMON if r.braced else PAPER)
@@ -373,9 +467,10 @@ func _draw() -> void:
 	if departure_tip_visible(notice,show_results):
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
-		if ui.sluice_run: tip = "W POWER / BRACE / DELIVER BOTH CREW"
-		if ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
-		if ui.cargo_run: tip = "CTRL+W TO THE CRATE / E TO SECURE"
+		if ui.sluice_run: tip = "RT POWER / BRACE / KEEP BOTH ABOARD" if ui.pad_prompt else "W POWER / BRACE / DELIVER BOTH CREW"
+		if ui.dive_survey_run and ui.pad_prompt and not ui.survey_tap_helm: tip = "HOLD L3 + RT + STICK RIGHT"
+		elif ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
+		if ui.cargo_run: tip = "L3+RT / %s SECURE"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "CTRL+W TO THE CRATE / E TO SECURE"
 		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
 		_text(186,75,tip,PAPER)
@@ -384,12 +479,33 @@ func _draw() -> void:
 	elif ui.frozen:
 		_panel(168,92,304,161,LEMON)
 		_text(186,109,"TRANSIT PAUSED",PAPER,2)
-		_text(186,142,"A RAISES BOW / D LOWERS BOW")
-		_text(186,159,"HOLD SPACE BEFORE IMPACT TO BRACE")
-		_text(186,176,"W OR S DISENGAGES CRUISE")
+		var guide := _pause_guide()
+		for i in guide.size():
+			_text(186,142+17*i,guide[i])
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
-		_button(324,200,124,"B  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
+		_button(324,200,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
 		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
+
+func live_first_loss_notice() -> String:
+	var r = ui.run
+	if r.first_loss_tick < 0 or r.tick-r.first_loss_tick >= 108 or r.loss_cause.is_empty(): return ""
+	return _short_title("CREW LOST / "+r.loss_cause,43)
+
+func _pause_guide() -> PackedStringArray:
+	var trim := "A RAISES BOW / D LOWERS BOW"
+	var brace := "HOLD SPACE BEFORE IMPACT TO BRACE"
+	var cruise := "W OR S DISENGAGES CRUISE"
+	if ui.pad_prompt:
+		var shoulder := "LB" if ui._pad_shoulder(false)==JOY_BUTTON_LEFT_SHOULDER else "RB"
+		trim = "LEFT STICK TRIMS THE HULL"
+		brace = "TAP %s TO TOGGLE BRACE"%shoulder if ui.brace_toggle_active() else "HOLD %s BEFORE IMPACT TO BRACE"%shoulder
+		cruise = "FRESH RT OR LT DISENGAGES CRUISE"
+	elif (ui.deep_survey_run or ui.sluice_run) and ui.survey_tap_helm:
+		trim = "TAP A OR D TO LATCH OR RELEASE TRIM"
+		brace = "TAP SPACE TO LATCH OR RELEASE BRACE"
+	elif ui.brace_toggle_active():
+		brace = "TAP SPACE TO TOGGLE BRACE"
+	return PackedStringArray([trim,brace,cruise])
 
 # Central notices and the lower departure panel use overlapping vertical space.
 # Notices (including an actual demo takeover) get first claim.
@@ -398,6 +514,20 @@ func departure_tip_visible(notice:String, showing_results:bool) -> bool:
 # Keep the result above the normal waterline and put it away from the hull.
 func _score_rect(hull_x: float) -> Rect2i:
 	return Rect2i(Vector2i(322 if hull_x<320.0 else 12,39),SCORE_SIZE)
+
+func practice_goal_text() -> String:
+	# The first new split of this practice run is the next authored mark.
+	# Crossing logs losses before splits; a same-tick loss fails the goal.
+	var r = ui.run
+	var target: int = 0
+	if not r.split_ticks.is_empty():
+		target = r.split_ticks[0]
+	elif ui.practice_slot == 3 and r.done == "HOME":
+		target = r.tick
+	else:
+		return "NEXT MARK: BOTH CREW" if ui.practice_slot < 3 else "DOCK WITH BOTH CREW"
+	var intact: bool = r.first_loss_tick < 0 or r.first_loss_tick > target
+	return "CHECKPOINT: BOTH HELD" if intact else "CHECKPOINT: CREW LOST"
 
 func _debrief(r: Node,n: int) -> String:
 	# Use only the confirmed terminal result, not incidental hazard contacts.
@@ -411,6 +541,13 @@ func _debrief(r: Node,n: int) -> String:
 	if ui.practice_run: return "PRACTICE / RETURN TO DOCK FOR A TIMED RUN"
 	if ui.demo_run: return "DEMO / DRIVE SOLO TO LOG THIS CLEARANCE"
 	return "ALL CHECKS PASSED / TRY THE NEXT COURSE"
+
+func _next_dock_label() -> String:
+	var prefix := "D> " if ui.pad_prompt else "N "
+	if ui.cleared_count()==Sea.NAMES.size(): return prefix+"REVIEW"
+	var next: int = ui.next_course()
+	if next==ui.route: return prefix+"THIS ROUTE"
+	return prefix+"DOCK %02d"%(next+1)
 
 func _card() -> void:
 	var r = ui.run
@@ -435,6 +572,7 @@ func _card() -> void:
 		if not r.loss_cause.is_empty(): reason = "FIRST LOSS / "+r.loss_cause
 		elif doubled: reason = "STUNT BANKED + ALL CREW HOME"
 		elif int(score.base) > 0: reason = "STUNT BANKED / NO CLEAN RETURN"
+		elif int(score.swats) > 0: reason = "JET SWAT LANDED / RECOVERY MISSED"
 		_text(x+10,y+67,_short_title(reason,43),CYAN if doubled else ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
@@ -456,10 +594,14 @@ func _card() -> void:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if delivered else RED)
 		_text(x+10,y+9,"STILL REACH / LEE TOW" if ui.lee_tow else "STILL REACH / CARGO RECOVERY",ICE)
 		_text(x+10,y+22,r.done,PAPER,2)
-		_text(x+10,y+43,"CRATE HELD IN THE BERTH" if delivered else ("SLOW TOW BETWEEN AMBER FLAGS" if r.done=="TOW LINE PARTED" else "SLOW DOWN AND RELEASE BETWEEN POSTS"),LEMON)
+		_text(x+10,y+43,cargo_result_hint(r.done),LEMON)
 		_text(x+10,y+58,"TIME %sS ACTIVE"%_time(r.tick),ICE)
-		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
-		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_button(x+10,y+79,92,ui.face_caption(JOY_BUTTON_A)+" RETRY" if ui.pad_prompt else "ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,ui.face_caption(JOY_BUTTON_B)+" DOCK" if ui.pad_prompt else "TAB DOCK",KEY_TAB,ICE,true)
+		if ui.next_cargo_job_available():
+			_button(x+204,y+79,92,"D> LEE TOW" if ui.pad_prompt else "N LEE TOW",KEY_N,CYAN,true)
+		elif ui.sheltered_cargo_available():
+			_button(x+204,y+79,92,"D> CALM TOW" if ui.pad_prompt else "N CALM TOW",KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.sluice_run:
@@ -468,21 +610,25 @@ func _card() -> void:
 		_text(x+10,y+22,r.done,PAPER,2)
 		_text(x+10,y+43,ui.sluice.through if not ui.sluice.through.is_empty() else "LOCK NOT CLEARED",LEMON)
 		_text(x+10,y+58,"HELD %d/2 / TIME %sS"%[n,_time(r.tick)],ICE)
+		var sluice_tip: String = ui.sluice.result_hint(r.done,n)
+		if not sluice_tip.is_empty(): _text(x+10,y+67,sluice_tip,LEMON)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NO CAMPAIGN RECORD",ICE)
 		return
 	if ui.dive_survey_run:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if r.done=="SURVEY COMPLETE" else RED)
-		_text(x+10,y+9,"STILL REACH / DIVE SURVEY",ICE)
-		_text(x+10,y+22,"DIVE SURVEY",PAPER,2)
+		_text(x+10,y+9,"STILL REACH / DEEP SURVEY" if ui.deep_survey_run else "STILL REACH / UNDERKEEL SURVEY",ICE)
+		_text(x+10,y+22,"DEEP SURVEY" if ui.deep_survey_run else "UNDERKEEL SURVEY",PAPER,2)
 		_text(x+10,y+43,_short_title(ui.dive_survey_result_text(),46),LEMON)
-		var survey_hint: String = ui.deep_survey_miss_hint()
+		var survey_hint: String = ui.dive_survey_miss_hint()
 		var survey_line := "HELD %d/2  TIME %sS"%[n,_time(r.tick)]
 		if not survey_hint.is_empty(): survey_line = "%s / HELD %d/2"%[survey_hint,n]
 		_text(x+10,y+58,survey_line,ICE)
+		if ui.next_survey_available(): _text(x+10,y+68,"NEXT: TWO DIVES, ONE RUN",CYAN)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		if ui.next_survey_available(): _button(x+204,y+79,92,"D> DEEP SURVEY" if ui.pad_prompt else "N DEEP SURVEY",KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.outer_bar_run:
@@ -492,16 +638,44 @@ func _card() -> void:
 		_text(x+10,y+43,"CREW %d/%d  /  PEAK SLAM %.2f"%[n,capacity,r.worst],ICE)
 		var detail := "FIRST LOSS %sS / %s"%[_time(r.first_loss_tick),r.loss_cause] if ui.heavy_crew_run and r.first_loss_tick>=0 else "AIR %.2fS  /  %sS ACTIVE"%[r.max_air,_time(r.tick)]
 		_text(x+10,y+58,_short_title(detail,44),ICE)
+		var bonus: String = ui.soft_deck_outcome()
+		if not bonus.is_empty():
+			_text(x+10,y+68,bonus,CYAN if bonus=="SOFT SPLIT CLEARED" else LEMON)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
 		return
-	_panel(x,y,rect.size.x,rect.size.y,CYAN if home else RED)
+	if ui.still_mooring_run:
+		var mooring: String = ui.still_mooring_result()
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if mooring=="MOORING CLEARED" else RED)
+		_text(x+10,y+9,"STILL REACH / MOORING / UNRANKED",ICE)
+		_text(x+10,y+22,mooring,PAPER,2)
+		_text(x+10,y+43,"CREW %d/2 / STEADY %02d/%02d"%[n,ui.moor_dwell,ui.MOOR_HOLD],ICE)
+		_text(x+10,y+58,"DOCK %d / %d MAX"%[roundi(ui.moor_arrival_speed),int(ui.MOOR_ARRIVAL_SPEED)],LEMON)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
+		return
+	if ui.cape_reserve_run:
+		var reserve: String = ui.cape_reserve_result()
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if reserve=="RESERVE CLEARED" else RED)
+		_text(x+10,y+9,"BLACK CAPE / ONE BURN / UNRANKED",ICE)
+		_text(x+10,y+22,reserve,PAPER,2)
+		_text(x+10,y+43,"CREW %d/2 / BURNS %d/1"%[n,r.hull.stern_boost_count],ICE)
+		_text(x+10,y+58,"TIME %sS / %sS TARGET"%[_time(r.tick),_time(ui.CAPE_RESERVE_TICKS)],LEMON)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
+		return
+	var next_dock: bool = ui.next_dock_available()
+	var practice: bool = ui.rescue_practice_offer()
+	_panel(x,y,rect.size.x,rect.size.y+(23 if next_dock and practice else 0),CYAN if home else RED)
 	_text(x+10,y+9,("FINISH" if home else r.done)+" / "+Sea.NAMES[ui.route]+" / "+_time(r.tick)+"S ACTIVE",ICE)
 	_text(x+10,y+22,phrase,PAPER,2)
 	var throws: int = ui.salvage.throw_count if ui.salvage != null else 0
 	var hits: int = ui.salvage.hit_count if ui.salvage != null else 0
 	var extras := ("  DEMO" if ui.demo_run else ("  PRACTICE" if ui.practice_run else ""))+("  THROWS %d / HITS %d"%[throws,hits] if throws>0 or hits>0 else "  RUN %d%%"%roundi(r.distance*100))
+	if ui.practice_run: extras = "  /  "+practice_goal_text()
 	_text(x+10,y+41,"HELD %d/2  AIR %.2fS"%[n,r.max_air]+extras,ICE)
 	for i in 3:
 		var passed: bool = home and (i==0 or (i==1 and n==2) or (i==2 and r.tick<=r.PAR[ui.route]*60))
@@ -509,10 +683,24 @@ func _card() -> void:
 		_text(x+17+99*i,y+59,("* " if passed else "- ")+["FINISH","BOTH HELD","TIME"][i],CYAN if passed else ICE)
 	_button(x+10,y+79,92,("ENTER DRIVE" if ui.demo_run else "ENTER RETRY"),KEY_ENTER,LEMON,true)
 	_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
-	if home and not ui.practice_run:
-		_button(x+204,y+79,92,("N REVIEW" if ui.cleared_count()==Sea.NAMES.size() else ("N THIS ROUTE" if ui.next_course()==ui.route else "N NEXT")),KEY_N,CYAN,true)
-	elif ui.opening_practice_offer():
-		_button(x+204,y+79,92,("X" if ui.pad_prompt else "B")+" PRACTICE "+str(ui.opening_practice_leg()+1),KEY_B,CYAN,true)
-	else:
+	if next_dock:
+		_button(x+204,y+79,92,_next_dock_label(),KEY_N,CYAN,true)
+	elif not practice:
 		_text(x+212,y+85,"NO CLEAR",ICE)
 	_text(x+10,y+97,_short_title(_debrief(r,n),47),LEMON if not home or n<2 else ICE)
+	if practice:
+		var key_label: String = ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "B"
+		var leg: String = str(ui.rescue_practice_leg()+1)
+		if next_dock:
+			_button(x+10,y+110,286,key_label+" PRACTICE LEG "+leg+" / UNRANKED",KEY_B,CYAN,true)
+		else:
+			_button(x+204,y+79,92,key_label+" DRILL "+leg,KEY_B,CYAN,true)
+
+func _draw_soft_deck_meter(worst: float) -> void:
+	var target: float = ui.SOFT_DECK_SLAM
+	_ribbon(412,35,216,16,INK)
+	var result: String = ui.soft_deck_outcome()
+	if result.is_empty():
+		_text(423,39,"HALFWAY SLAM %.2f / %.2f"%[worst,target],CYAN if worst<=target else LEMON)
+	else:
+		_text(423,39,result,CYAN if result=="SOFT SPLIT CLEARED" else LEMON)

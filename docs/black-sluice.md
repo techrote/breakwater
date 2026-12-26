@@ -1,4 +1,4 @@
-# Black Sluice — bow-burial preview
+# Black Sluice â€” bow-burial preview
 
 Press F9 at the dock. W is power, Space braces the riders, and D gives nose-down trim. Start the descent around the cyan marker before the gate. Once the stern has cleared, release D, ease power or lift the bow with A. E calls the slower physical surface lock. F7 remains optional tap accessibility for ordinary held keys, not a diving mode.
 
@@ -6,3 +6,8 @@ The earlier imposed centre force and pitch-to-target are removed. Every hull has
 
 Baseline, steering-only, lift-only and combined checks use the same inputs. The combined version cleared the closed gate at the tested early approach points; late approach is not assured and hanging on to nose-down trim risks a capsize. F9 remains unranked. Its gate, scoring, and clearance rules are exclusive to Black Sluice; the hull handling applies throughout the campaign.
 Corrective D also keeps authority during a wet-stern wheelie. The added manual authority is absent in flight and at neutral. Use tests/inlet/test_black_sluice_wheelie.gd with -- --isolated-bow-control for a seeded steering comparison; passenger survival is covered by the separate full-course game test.
+
+### Controller surface route
+From the dock, press **Start** for Black Sluice (keyboard **F9**). Use RT/LT for power, the left stick for trim, L3 for precision, and the configured brace shoulder. To take the surface route, press the left face button (X on Xbox-style pads; keyboard E) at the radio mast. Ease off at the red stand-off lamp and use the countdown; continue when the lamp turns mint and the gate opens. Pressing lock outside the call range does not queue a request. The original dive triangle, keyboard dive and gate mechanics are unchanged. The trial and retries do not write campaign records.
+
+Reproduce the controller route with `tests/inlet/test_sluice_pad.gd` and `-- --isolated-sluice-pad` in a clean profile. It uses injected controller events from the dock, not forced boat positions, and checks both crew home, zero gate hits, a fresh retry and return to the previous dock selection. The existing `test_black_sluice.gd` covers the keyboard dive, surface line and closed gate. No physical controller test is implied.

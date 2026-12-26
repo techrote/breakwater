@@ -22,3 +22,9 @@ All four arms use the native Crossing at ordinary spawn, Godot 4.7 / Rapier 0.35
 | Rescue Runner, ordinary Squall Line, 70% braced with trim | Home at tick 1902 | 1/2 | 1.371 |
 
 The lower 52/60/70% braced Heavy Barge lines timed out in alternate controls. Raw Ctrl+W+Space with no trim also timed out with one aboard. Throttle reduction alone is not the safe line; active trim and bracing are what worked in the scripted full-power line. This proves a bumpy successful recovery and a failed no-trim approach in the exact engine, not hands-on playfeel or real-time renderer pacing.
+
+## Optional Soft Deck halfway split
+
+On the two-crew Outer Bar Trial, hold both crew and keep the largest measured landing impact at or below 1.50 to the existing halfway marker. Brace and trim early. The live panel shows the worst impact so far, then locks the split's outcome. Keep driving after it: it does not finish a run or award medals. It does not apply to the four-crew trial or campaign.
+
+The DevRig native replay uses the real game input path with synthetic controls and drives from the dock to halfway. Full throttle with brace and active trim reaches halfway with both crew at tick 1123 (peak 1.223); full throttle without brace or trim reaches halfway with neither at tick 1135 (peak 1.429). The result is the halfway split only, not an assertion of a full rescue or human play. Retry resets the split; exiting restores the dock and leaves ranked save bytes untouched.
