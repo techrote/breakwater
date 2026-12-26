@@ -142,6 +142,9 @@ func _dock() -> void:
 	_text(26,41,"BREAKWATER",PAPER,4)
 	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
 	_course_card(tint)
+	if ui.route==ui.CAPE_RESERVE_ROUTE:
+		_button(321,150,303,"Z CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
+		_text(332,173,"BOTH HOME / MINT TO AMBER / "+_time(ui.CAPE_RESERVE_TICKS)+"S",ICE)
 	_button(16,102,182,"F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
 	_button(204,102,104,"START SLUICE" if ui.pad_prompt else "F9 BLACK SLUICE",KEY_F9,CYAN)
 	var brace_mode := "TOGGLE" if ui.toggle_brace else "HOLD"
@@ -302,7 +305,7 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_bar(239,14,215,3,NAVY)
 	var progress: float = r.distance
 	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-138.0)/(ui.cargo_job.berth_right-158.0),0,1)
@@ -335,6 +338,11 @@ func _draw() -> void:
 		if ui.practice_run:
 			_ribbon(9,53,174,15,INK)
 			_text(18,57,practice_goal_text(),LEMON)
+	if not show_results and ui.cape_reserve_run:
+		_ribbon(9,36,174,15,INK)
+		_text(18,40,"CAPE RESERVE / UNRANKED",LEMON)
+		_ribbon(9,53,174,15,INK)
+		_text(18,57,ui.cape_reserve_cue(),CYAN)
 	if not show_results and ui.intercept_run:
 		_ribbon(190,35,216,16,INK)
 		if ui.heroic_run:
@@ -621,6 +629,17 @@ func _card() -> void:
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
+		return
+	if ui.cape_reserve_run:
+		var reserve: String = ui.cape_reserve_result()
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if reserve=="RESERVE CLEARED" else RED)
+		_text(x+10,y+9,"BLACK CAPE / ONE BURN / UNRANKED",ICE)
+		_text(x+10,y+22,reserve,PAPER,2)
+		_text(x+10,y+43,"CREW %d/2 / BURNS %d/1"%[n,r.hull.stern_boost_count],ICE)
+		_text(x+10,y+58,"TIME %sS / %sS TARGET"%[_time(r.tick),_time(ui.CAPE_RESERVE_TICKS)],LEMON)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
 		return
 	var next_dock: bool = ui.next_dock_available()
 	var practice: bool = ui.rescue_practice_offer()

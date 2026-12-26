@@ -71,6 +71,13 @@ var sandbox_run := false
 var outer_bar_run := false
 const SOFT_DECK_SLAM := 1.50
 var _soft_deck_split := ""
+const CAPE_RESERVE_ROUTE := 14
+const CAPE_RESERVE_OPEN := 900.0
+const CAPE_RESERVE_CLOSE := 1500.0
+const CAPE_RESERVE_TICKS := 1170
+var cape_reserve_run := false
+var cape_reserve_ignition_x := -1.0
+var _cape_return_boat := 0
 var heavy_crew_run := false
 var _bar_return_route := 0
 var _bar_return_boat := 0
@@ -241,6 +248,37 @@ func _begin_outer_bar(heavy := false) -> void:
 	outer_bar_run = true
 	heavy_crew_run = heavy
 	_build(false)
+
+func _begin_cape_reserve() -> void:
+	_cape_return_boat = boat
+	boat = 2
+	pilot = ""
+	practice_run = false
+	cape_reserve_run = true
+	_build(false)
+
+func cape_reserve_result() -> String:
+	if not cape_reserve_run or run.done.is_empty(): return ""
+	if run.done!="HOME": return run.done
+	if run.crew.aboard()!=run.crew.total(): return "CREW SHORT"
+	if run.hull.stern_boost_count==0: return "JET NOT USED"
+	if run.hull.stern_boost_count>1: return "EXTRA BURN"
+	if cape_reserve_ignition_x<CAPE_RESERVE_OPEN: return "JET FIRED TOO EARLY"
+	if cape_reserve_ignition_x>CAPE_RESERVE_CLOSE: return "JET FIRED TOO LATE"
+	if run.tick>CAPE_RESERVE_TICKS: return "OUTSIDE TIME"
+	return "RESERVE CLEARED"
+
+func cape_reserve_cue() -> String:
+	var count: int = run.hull.stern_boost_count
+	var x: float = run.hull.position.x
+	if count>1: return "EXTRA BURN / STILL GET HOME"
+	if count==1:
+		if cape_reserve_ignition_x<CAPE_RESERVE_OPEN: return "EARLY BURN / STILL GET HOME"
+		if cape_reserve_ignition_x>CAPE_RESERVE_CLOSE: return "LATE BURN / STILL GET HOME"
+		return "BURN USED / BRACE HOME"
+	if x<CAPE_RESERVE_OPEN: return "SAVE JET / WAIT FOR MINT BUOY"
+	if x>CAPE_RESERVE_CLOSE: return "MISSED WINDOW / GET HOME"
+	return "ONE BURN NOW / "+_palm_boost_label()
 
 func soft_deck_enabled() -> bool:
 	return outer_bar_run and not heavy_crew_run and not menu and not demo_run
@@ -486,6 +524,10 @@ func _draw_mooring_marks() -> void:
 func _draw() -> void:
 	if route==Sea.MOORING_ROUTE and not menu and is_instance_valid(run): _draw_mooring_marks()
 	if palm_bell_active(): _draw_palm_bell()
+	if cape_reserve_run and not menu and is_instance_valid(run):
+		for x: float in [CAPE_RESERVE_OPEN,CAPE_RESERVE_CLOSE]:
+			if absf(run.hull.position.x-x)<=440.0:
+				_draw_intercept_gate(x,Color("7ce6c5") if x==CAPE_RESERVE_OPEN else Color("ffbd7e"),1 if x==CAPE_RESERVE_OPEN else 2)
 	if intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
 		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
 		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)
@@ -552,6 +594,10 @@ func _build(dock: bool) -> void:
 	_pad_astern_live = false
 	result_inspect = false
 	_soft_deck_split = ""
+	cape_reserve_ignition_x = -1.0
+	if dock and cape_reserve_run:
+		boat = _cape_return_boat
+		cape_reserve_run = false
 	_brace_latched = false
 	_survey_clear_latches()
 	if dock: survey_tap_helm = false
@@ -591,7 +637,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
+	sandbox_run = not dock and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -619,7 +665,7 @@ func _build(dock: bool) -> void:
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea,lee_tow)
 	run.hull.sync_stern_boost_input(_raw_boost())
-	_reference_splits = [] if dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
@@ -732,7 +778,7 @@ func _ranked_origin() -> bool:
 	return _campaign_course_run() and not demo_run
 
 func _campaign_course_run() -> bool:
-	return not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
+	return not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -980,6 +1026,9 @@ func _key(key: int) -> void:
 		return
 	if frozen: return
 	if menu:
+		if key==KEY_Z and route==CAPE_RESERVE_ROUTE:
+			_begin_cape_reserve()
+			return
 		sound.cue("switch")
 		if key==KEY_0:
 			sandbox_torque = false
@@ -1197,9 +1246,13 @@ func _physics_process(delta: float) -> void:
 	var old_hits := salvage.hit_count
 	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
+	var reserve_x := run.hull.position.x
 	var pad_dive := dive_survey_run and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
 	_step_soft_deck()
+	if cape_reserve_run:
+		if cape_reserve_ignition_x<0.0 and run.hull.stern_boost_count>0: cape_reserve_ignition_x = reserve_x
+		if not run.done.is_empty(): run.stars = 0
 	if sluice_run:
 		sluice.step(run.sea,run.tick)
 		if run.done=="HOME":
@@ -1303,7 +1356,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
-	if dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
+	if cape_reserve_run or dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick
