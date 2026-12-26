@@ -232,7 +232,7 @@ func cargo_controls() -> String:
 func _field_guide() -> void:
 	targets.clear()
 	_bar(0,0,640,360,Color("080d10b8"))
-	_panel(49,25,542,312,LEMON)
+	_panel(49,25,542,328,LEMON)
 	_text(70,44,"TRANSIT FIELD GUIDE",PAPER,2)
 	_bar(70,68,500,1,NAVY)
 	_text(70,80,"DOCK / ROUTE BOARD",LEMON)
@@ -254,7 +254,9 @@ func _field_guide() -> void:
 	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
 	_button(70,300,174,("%s / %s  CLOSE GUIDE"%[ui.face_caption(JOY_BUTTON_Y),ui.face_caption(JOY_BUTTON_B)]) if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
 	_button(260,298,224,("%s LAUNCH HEROIC / UNRANKED"%ui.face_caption(JOY_BUTTON_X)) if ui.pad_prompt else "F5 LAUNCH HEROIC / UNRANKED",KEY_F5,CYAN)
-	_text(260,322,"SURVEY: O / F6 DEEP. BRACE, DIVE, RECOVER.",ICE)
+	_button(70,320,200,("D-LEFT" if ui.pad_prompt else "LEFT")+"  MOORING DOCK",KEY_LEFT,CYAN)
+	_button(286,320,200,("D-RIGHT" if ui.pad_prompt else "RIGHT")+"  RESERVE DOCK",KEY_RIGHT,CYAN)
+	_text(70,341,"SURVEY: O / F6 DEEP. BRACE, DIVE, RECOVER.",ICE)
 
 
 func _time(tick: int) -> String:

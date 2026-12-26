@@ -1058,6 +1058,10 @@ func _key(key: int) -> void:
 		return
 	if show_help:
 		if menu and key==KEY_F5: _begin_intercept(true)
+		elif menu and key in [KEY_LEFT,KEY_RIGHT]:
+			route = STILL_MOOR_ROUTE if key==KEY_LEFT else CAPE_RESERVE_ROUTE
+			show_help = false
+			_build(true)
 		return
 	if menu and key==KEY_F11:
 		toggle_brace = not toggle_brace
