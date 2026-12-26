@@ -252,12 +252,13 @@ func _field_guide() -> void:
 	_text(70,247,"SCORING / THREE MEDALS",LEMON)
 	_text(70,261,"FINISH / BOTH CREW HELD / BEAT PAR. PAUSED TIME NEVER COUNTS.")
 	_text(70,275,"P PAUSE / R RETRY / ESC DOCK / SEMICOLON STRIKE FX.",ICE)
-	_text(70,287,"LAB: HOLD G THEN SHIFT TO DIVE. A LIFTS BOW. J REARMS.",ICE)
-	_button(70,300,174,("%s / %s  CLOSE GUIDE"%[ui.face_caption(JOY_BUTTON_Y),ui.face_caption(JOY_BUTTON_B)]) if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
-	_button(260,298,224,("%s LAUNCH HEROIC / UNRANKED"%ui.face_caption(JOY_BUTTON_X)) if ui.pad_prompt else "F5 LAUNCH HEROIC / UNRANKED",KEY_F5,CYAN)
-	_button(70,320,200,("D-LEFT" if ui.pad_prompt else "LEFT")+"  MOORING DOCK",KEY_LEFT,CYAN)
-	_button(286,320,200,("D-RIGHT" if ui.pad_prompt else "RIGHT")+"  RESERVE DOCK",KEY_RIGHT,CYAN)
-	_text(70,341,"SURVEY: O / F6 DEEP. BRACE, DIVE, RECOVER.",ICE)
+	_text(70,285,"LAB: G+SHIFT TO DIVE / J REARMS. SURVEY: O / F6.",ICE)
+	_button(70,294,208,("%s / %s  CLOSE GUIDE"%[ui.face_caption(JOY_BUTTON_Y),ui.face_caption(JOY_BUTTON_B)]) if ui.pad_prompt else "I / F1  CLOSE GUIDE",KEY_I,LEMON,true)
+	_button(286,294,264,("%s LAUNCH HEROIC / UNRANKED"%ui.face_caption(JOY_BUTTON_X)) if ui.pad_prompt else "F5 LAUNCH HEROIC / UNRANKED",KEY_F5,CYAN)
+	_button(70,314,208,("D-LEFT" if ui.pad_prompt else "LEFT")+"  MOORING DOCK",KEY_LEFT,CYAN)
+	_button(286,314,264,("D-RIGHT" if ui.pad_prompt else "RIGHT")+"  RESERVE DOCK",KEY_RIGHT,CYAN)
+	_button(70,334,208,("D-UP" if ui.pad_prompt else "UP")+"  PALM CUT / BELL JUMP",KEY_UP,LEMON)
+	_button(286,334,264,("D-DOWN" if ui.pad_prompt else "DOWN")+"  FUME BANK / BOW SWAT",KEY_DOWN,LEMON)
 
 
 func _time(tick: int) -> String:

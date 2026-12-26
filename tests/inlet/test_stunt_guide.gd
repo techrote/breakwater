@@ -45,7 +45,23 @@ func render_if_requested(g: Node) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	check(g.hud.targets.values().has(KEY_LEFT) and g.hud.targets.values().has(KEY_RIGHT),
-		"Both featured docks have visible clickable targets")
+		"Both classic stunt docks have visible clickable targets")
+	var palm := Rect2()
+	var fume := Rect2()
+	for area: Rect2 in g.hud.targets:
+		if g.hud.targets[area]==KEY_UP: palm=area
+		if g.hud.targets[area]==KEY_DOWN: fume=area
+	check(palm.has_area() and fume.has_area() and not palm.intersects(fume),
+		"Two separate ranked bonus docks have visible targets")
+	if fume.has_area():
+		var click := InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=true
+		click.position=g.hud.get_global_transform_with_canvas()*fume.get_center()
+		Input.parse_input_event(click)
+		Input.flush_buffered_events()
+		check(g.route==15 and g.menu and not g.show_help and g.boat==1,"Fume button selects the dock")
+		tap(JOY_BUTTON_Y)
 	check(root.get_texture().get_image().save_png(path)==OK,"Saved graphical guide witness")
 
 func run() -> void:
@@ -60,6 +76,24 @@ func run() -> void:
 	tap(JOY_BUTTON_Y)
 	check(g.show_help and g.menu,"Controller opens the guide")
 	await render_if_requested(g)
+	tap(JOY_BUTTON_DPAD_UP)
+	check(g.route==0 and g.boat==1 and g.menu and not g.show_help,"D-pad Up selects Palm, does not depart")
+	tap(JOY_BUTTON_A)
+	check(g.route==0 and g._ranked_origin() and not g.menu and g.run.tick==0 and g.run.crew.aboard()==2,"Palm launches as ordinary ranked rescue")
+	key(KEY_ESCAPE)
+	tap(JOY_BUTTON_Y)
+	tap(JOY_BUTTON_DPAD_DOWN)
+	check(g.route==15 and g.boat==1 and g.menu and not g.show_help,"D-pad Down selects Fume, not Cargo")
+	tap(JOY_BUTTON_A)
+	check(g.route==15 and g._ranked_origin() and not g.menu and g.run.tick==0 and g.run.crew.aboard()==2,"Fume launches as ordinary ranked rescue")
+	key(KEY_ESCAPE)
+	key(KEY_I)
+	key(KEY_UP)
+	check(g.route==0 and g.menu and g.boat==1 and not g.show_help,"Keyboard Up selects Palm dock")
+	key(KEY_I)
+	key(KEY_DOWN)
+	check(g.route==15 and g.menu and g.boat==1 and not g.show_help,"Keyboard Down selects Fume dock")
+	tap(JOY_BUTTON_Y)
 	tap(JOY_BUTTON_DPAD_LEFT)
 	check(g.route==5 and g.boat==1 and g.menu and not g.show_help and not g.still_mooring_run,
 		"Left selects Still Reach without launching or changing hull")

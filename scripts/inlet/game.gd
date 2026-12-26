@@ -1018,8 +1018,8 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
 				JOY_BUTTON_LEFT_SHOULDER: _key(KEY_BRACKETLEFT)
 				JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_BRACKETRIGHT)
-				JOY_BUTTON_DPAD_UP: _key(KEY_B)
-				JOY_BUTTON_DPAD_DOWN: _key(KEY_F3)
+				JOY_BUTTON_DPAD_UP: _key(KEY_UP if show_help else KEY_B)
+				JOY_BUTTON_DPAD_DOWN: _key(KEY_DOWN if show_help else KEY_F3)
 				JOY_BUTTON_BACK: _key(KEY_F4)
 				JOY_BUTTON_START: _key(KEY_F9)
 				JOY_BUTTON_Y: _key(KEY_I)
@@ -1095,8 +1095,12 @@ func _key(key: int) -> void:
 		return
 	if show_help:
 		if menu and key==KEY_F5: _begin_intercept(true)
-		elif menu and key in [KEY_LEFT,KEY_RIGHT]:
-			route = STILL_MOOR_ROUTE if key==KEY_LEFT else CAPE_RESERVE_ROUTE
+		elif menu and key in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+			match key:
+				KEY_LEFT: route = STILL_MOOR_ROUTE
+				KEY_RIGHT: route = CAPE_RESERVE_ROUTE
+				KEY_UP: route = 0
+				KEY_DOWN: route = Hazard.FUME_BANK
 			show_help = false
 			_build(true)
 		return
