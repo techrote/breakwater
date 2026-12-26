@@ -377,6 +377,8 @@ func _draw() -> void:
 		if not reef.is_empty():
 			_ribbon(412,35,216,16,INK)
 			_text(423,39,reef,LEMON if reef.begins_with("AMBER") else CYAN)
+	if not show_results and ui.soft_deck_enabled() and r.hazards==null:
+		_draw_soft_deck_meter(r.worst)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
 	if ui.route==4 and notice=="TRACTOR CARRIER / WINDUP": notice=""
 	if ui.sluice_run and notice in ["OUTER BAR","HALFWAY","LAST SET"]: notice=""
@@ -394,6 +396,8 @@ func _draw() -> void:
 		dock_status = r.hazards.dock_51_indicator_text()
 	if not show_results and ui.route==Hazard.CINDER_FERRY and r.hazards!=null and not ui.frozen:
 		dock_status = r.hazards.cinder_acid_notice()
+	if not show_results and ui.soft_deck_enabled() and r.hazards!=null and r.hazards.active<0:
+		_draw_soft_deck_meter(r.worst)
 	if not dock_status.is_empty():
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,dock_status,Hazard.TINT[Hazard.GULL if ui.route==Hazard.CINDER_FERRY else Hazard.BEAM])
@@ -611,6 +615,9 @@ func _card() -> void:
 		_text(x+10,y+43,"CREW %d/%d  /  PEAK SLAM %.2f"%[n,capacity,r.worst],ICE)
 		var detail := "FIRST LOSS %sS / %s"%[_time(r.first_loss_tick),r.loss_cause] if ui.heavy_crew_run and r.first_loss_tick>=0 else "AIR %.2fS  /  %sS ACTIVE"%[r.max_air,_time(r.tick)]
 		_text(x+10,y+58,_short_title(detail,44),ICE)
+		var bonus: String = ui.soft_deck_outcome()
+		if not bonus.is_empty():
+			_text(x+10,y+68,bonus,CYAN if bonus=="SOFT SPLIT CLEARED" else LEMON)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
@@ -636,3 +643,12 @@ func _card() -> void:
 	else:
 		_text(x+212,y+85,"NO CLEAR",ICE)
 	_text(x+10,y+97,_short_title(_debrief(r,n),47),LEMON if not home or n<2 else ICE)
+
+func _draw_soft_deck_meter(worst: float) -> void:
+	var target: float = ui.SOFT_DECK_SLAM
+	_ribbon(412,35,216,16,INK)
+	var result: String = ui.soft_deck_outcome()
+	if result.is_empty():
+		_text(423,39,"HALFWAY SLAM %.2f / %.2f"%[worst,target],CYAN if worst<=target else LEMON)
+	else:
+		_text(423,39,result,CYAN if result=="SOFT SPLIT CLEARED" else LEMON)

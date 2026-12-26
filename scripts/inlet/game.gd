@@ -69,6 +69,8 @@ var sandbox_duration := false
 var sandbox_dive := false
 var sandbox_run := false
 var outer_bar_run := false
+const SOFT_DECK_SLAM := 1.50
+var _soft_deck_split := ""
 var heavy_crew_run := false
 var _bar_return_route := 0
 var _bar_return_boat := 0
@@ -239,6 +241,20 @@ func _begin_outer_bar(heavy := false) -> void:
 	outer_bar_run = true
 	heavy_crew_run = heavy
 	_build(false)
+
+func soft_deck_enabled() -> bool:
+	return outer_bar_run and not heavy_crew_run and not menu and not demo_run
+
+func soft_deck_outcome() -> String:
+	if not soft_deck_enabled(): return ""
+	if not _soft_deck_split.is_empty(): return _soft_deck_split
+	return "RUN ENDED BEFORE SPLIT" if not run.done.is_empty() else ""
+
+func _step_soft_deck() -> void:
+	if not soft_deck_enabled() or not _soft_deck_split.is_empty() or run.split<2: return
+	if run.crew.aboard() != run.crew.total(): _soft_deck_split = "CREW SHORT AT HALFWAY"
+	elif run.worst > SOFT_DECK_SLAM: _soft_deck_split = "PEAK SLAM ABOVE TARGET"
+	else: _soft_deck_split = "SOFT SPLIT CLEARED"
 
 func _leave_outer_bar() -> void:
 	if not outer_bar_run: return
@@ -535,6 +551,7 @@ func _build(dock: bool) -> void:
 	_pad_precision_live = false
 	_pad_astern_live = false
 	result_inspect = false
+	_soft_deck_split = ""
 	_brace_latched = false
 	_survey_clear_latches()
 	if dock: survey_tap_helm = false
@@ -1181,6 +1198,7 @@ func _physics_process(delta: float) -> void:
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
 	var pad_dive := dive_survey_run and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
+	_step_soft_deck()
 	if sluice_run:
 		sluice.step(run.sea,run.tick)
 		if run.done=="HOME":
