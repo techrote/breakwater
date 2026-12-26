@@ -1056,6 +1056,7 @@ func _pad_event(event: InputEvent) -> void:
 			elif event.button_index==JOY_BUTTON_DPAD_RIGHT: _key(KEY_N)
 			elif event.button_index==JOY_BUTTON_X and rescue_practice_offer(): _key(KEY_B)
 		elif frozen and event.button_index==JOY_BUTTON_B: _key(KEY_ESCAPE)
+		elif frozen and event.button_index==JOY_BUTTON_X: _key(KEY_R)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
 			if event.button_index==JOY_BUTTON_Y and dive_survey_run and not survey_tap_helm:

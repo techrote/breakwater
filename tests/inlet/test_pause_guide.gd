@@ -59,6 +59,35 @@ func run() -> void:
 		game.survey_tap_helm=false
 	tap(JOY_BUTTON_START)
 	check(not game.frozen and not game.menu and game.run.tick == tick,"Pad Start resumes the same run")
+	var old_run = game.run
+	tap(JOY_BUTTON_START)
+	tap(JOY_BUTTON_X)
+	check(game.run!=old_run and not game.frozen and not game.menu and game.run.tick==0,"Pad X from pause immediately retries, not resumes or throws")
+	check(game.run.crew.aboard()==2 and game._ranked_origin(),"Fresh ordinary retry retains ranked route and both crew")
+	tap(JOY_BUTTON_START)
+	tap(JOY_BUTTON_B)
+	check(game.menu and not game.frozen,"Pad B still returns to dock")
+	tap(JOY_BUTTON_DPAD_UP)
+	check(not game.menu and game.practice_run and not game._ranked_origin(),"Pad enters unranked practice over its ordinary dock shortcut")
+	var practice_run = game.run
+	var leg: int = game.practice_slot
+	var route: int = game.route
+	var hull: int = game.boat
+	tap(JOY_BUTTON_START)
+	if not OS.get_environment("BREAKWATER_PAUSE_SHOT").is_empty():
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var retry := Rect2()
+		for area: Rect2 in game.hud.targets:
+			if game.hud.targets[area]==KEY_R: retry=area
+		check(retry.has_area(),"Rendered pause menu offers a Retry click target")
+		check(root.get_texture().get_image().save_png(OS.get_environment("BREAKWATER_PAUSE_SHOT"))==OK,
+			"Captured the actual pause card")
+	tap(JOY_BUTTON_X)
+	check(game.run!=practice_run and not game.frozen and game.run.tick==0,"Pad X also retries the paused practice attempt")
+	check(game.practice_run and not game._ranked_origin() and game.practice_slot==leg and game.route==route and game.boat==hull,
+		"Retry keeps practice leg, route, and hull, without opening ranked records")
+	check(not FileAccess.file_exists("user://inlet-times.cfg"),"No time record is written by pause or retry")
 	game.queue_free()
 	await process_frame
 	print("PAUSE GUIDE ",checks," CHECKS / ",failures," FAILURES")

@@ -499,6 +499,7 @@ func _draw() -> void:
 		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
 		_button(324,200,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
 		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
+		_button(324,223,124,(ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "R")+"  RETRY",KEY_R,LEMON)
 
 func live_first_loss_notice() -> String:
 	var r = ui.run
