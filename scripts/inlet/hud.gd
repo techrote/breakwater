@@ -1,4 +1,13 @@
 extends Node2D
+
+func cargo_result_hint(outcome: String) -> String:
+	match outcome:
+		"CARGO DELIVERED": return "CRATE HELD IN THE BERTH"
+		"CRATE NOT RECOVERED": return "MATCH CRATE SPEED TO SECURE THE TOW"
+		"BERTH MISSED": return "RELEASE THE CRATE BEFORE THE FAR POST"
+		"CARGO LOST": return "RELEASE SLOW AND LEVEL BETWEEN POSTS"
+		"TOW LINE PARTED": return "EASE OFF BEFORE THE AMBER FLAGS"
+		_: return ""
 const Type := preload("res://scripts/inlet/letters.gd")
 const Hazard := preload("res://scripts/inlet/hazards.gd")
 const Intercept := preload("res://scripts/inlet/intercept_job.gd")
@@ -552,7 +561,7 @@ func _card() -> void:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if delivered else RED)
 		_text(x+10,y+9,"STILL REACH / LEE TOW" if ui.lee_tow else "STILL REACH / CARGO RECOVERY",ICE)
 		_text(x+10,y+22,r.done,PAPER,2)
-		_text(x+10,y+43,"CRATE HELD IN THE BERTH" if delivered else ("SLOW TOW BETWEEN AMBER FLAGS" if r.done=="TOW LINE PARTED" else "SLOW DOWN AND RELEASE BETWEEN POSTS"),LEMON)
+		_text(x+10,y+43,cargo_result_hint(r.done),LEMON)
 		_text(x+10,y+58,"TIME %sS ACTIVE"%_time(r.tick),ICE)
 		_button(x+10,y+79,92,ui.face_caption(JOY_BUTTON_A)+" RETRY" if ui.pad_prompt else "ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,ui.face_caption(JOY_BUTTON_B)+" DOCK" if ui.pad_prompt else "TAB DOCK",KEY_TAB,ICE,true)

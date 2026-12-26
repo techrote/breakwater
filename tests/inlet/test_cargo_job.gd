@@ -189,6 +189,15 @@ func drive(arm: String, settling: int) -> void:
 		check(g.run.done=="BERTH MISSED" and c.picked and not c.loose and is_instance_valid(c.link),"Still-attached cargo cannot score even crossing receiver")
 	else:
 		check(g.run.done=="CRATE NOT RECOVERED" and not c.picked and not c.loose,"Boat crossing alone cannot deliver cargo")
+	if arm!="blind":
+		var expected: Dictionary = {
+			"safe": "CRATE HELD IN THE BERTH",
+			"early": "RELEASE SLOW AND LEVEL BETWEEN POSTS",
+			"rush": "RELEASE SLOW AND LEVEL BETWEEN POSTS",
+			"held": "RELEASE THE CRATE BEFORE THE FAR POST",
+			"empty": "MATCH CRATE SPEED TO SECURE THE TOW",
+		}
+		check(g.hud.cargo_result_hint(g.run.done)==expected[arm],"Debrief teaches the correct step for "+arm)
 	dump(arm+"-result")
 	for k in [KEY_W,KEY_S,KEY_CTRL,KEY_SPACE]: key(k,false)
 	if arm=="safe":

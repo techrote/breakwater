@@ -115,6 +115,8 @@ func arm(kind: String, offset: int = 0) -> void:
 		check(g.run.done=="TOW LINE PARTED" and c.loose and c.peak_immersion_speed>c.LEE_TOW_LIMIT and not is_instance_valid(c.berth_latch) and c.crate.position.x<c.berth_left,"Rush causes real harsh re-entry and loses custody before the berth")
 	else:
 		check(g.run.done=="CARGO LOST" and dropped and c.settle_ticks==0,"Premature release cannot earn credit")
+	var expected := "CRATE HELD IN THE BERTH" if kind=="safe" else ("EASE OFF BEFORE THE AMBER FLAGS" if kind=="rush" else "RELEASE SLOW AND LEVEL BETWEEN POSTS")
+	check(g.hud.cargo_result_hint(g.run.done)==expected,"Debrief matches actual cargo outcome: "+kind)
 	check(c.crate.get_rid()==id,"Result still refers to original crate")
 	print("LEE TOW ",kind," offset=",offset," tick=",g.run.tick," result=",g.run.done," crew=",g.run.crew.aboard()," x=",c.crate.position.x," pickup=",pickup_x," swell=",biggest_swell," reentry=",c.peak_immersion_speed)
 	dump(kind+"-end")
