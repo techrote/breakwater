@@ -57,6 +57,7 @@ func arm(kind: String, offset: int = 0) -> void:
 	var cut_w := false
 	var dropped := false
 	var rough := false
+	var warned := false
 	var lea := false
 	check(g.lee_tow and c.lee_tow and g.cargo_run and not g._ranked_origin() and crew_before==2,"Lee Tow is a separate two-crew unranked dock path")
 	check(g.run.sea.energy(500)>g.run.sea.energy(780)*8 and c.berth_left>700,"Exposed group gives way to a genuinely lower-energy receiver")
@@ -75,6 +76,11 @@ func arm(kind: String, offset: int = 0) -> void:
 			check(c.crate.get_rid()==id and is_instance_valid(c.link) and c.link.get_node_or_null(c.link.node_b)==c.crate,"Real pickup keeps original native crate and tow")
 		if c.picked and not dropped and not c.loose:
 			var cx: float = c.crate.position.x
+			if cx>=310.0 and cx<365.0 and not warned:
+				warned = true
+				check(c.status_text()=="AMBER AHEAD / CTRL EASE OFF","Real tow receives advice before the wave group")
+				check(c.status_text("X","L3")=="AMBER AHEAD / L3 EASE OFF","Pad cue names the correct control")
+				queue_capture(kind+"-00-before-amber")
 			if cx>=370.0 and not rough:
 				rough = true
 				if kind=="rush": key(KEY_CTRL,false)
@@ -104,7 +110,7 @@ func arm(kind: String, offset: int = 0) -> void:
 				dropped = true
 	if kind=="safe":
 		check(g.run.done=="CARGO DELIVERED" and c.settle_ticks==c.SETTLE and c._receiver_has_cargo(c.crate) and c.berth_latch.get_node_or_null(c.berth_latch.node_b)==c.crate,"Safe tow delivered the same freely settled native crate")
-		check(g.run.crew.aboard()==crew_before and rough and lea and biggest_swell>8.0,"Safe tow crossed the live swell with both crew")
+		check(g.run.crew.aboard()==crew_before and warned and rough and lea and biggest_swell>8.0,"Safe tow crossed the live swell with both crew")
 	elif kind=="rush":
 		check(g.run.done=="TOW LINE PARTED" and c.loose and c.peak_immersion_speed>c.LEE_TOW_LIMIT and not is_instance_valid(c.berth_latch) and c.crate.position.x<c.berth_left,"Rush causes real harsh re-entry and loses custody before the berth")
 	else:

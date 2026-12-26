@@ -216,8 +216,12 @@ func status_text(action := "E", precision := "CTRL") -> String:
 	if is_instance_valid(link):
 		if _unload_wait == "TOW": return "TOW FARTHER INTO BERTH"
 		if _unload_wait == "ANGLE": return "LET THE CRATE LEVEL OUT"
-	if lee_tow and is_instance_valid(link) and crate.position.x>=365.0 and crate.position.x<680.0:
-		return "ROUGH WATER / %s SLOW TOW"%precision
+	if lee_tow and is_instance_valid(link):
+		var x := crate.position.x
+		if x>=310.0 and x<365.0:
+			return "AMBER AHEAD / %s EASE OFF"%precision
+		if x>=365.0 and x<680.0:
+			return "ROUGH WATER / %s SLOW TOW"%precision
 	if lee_tow and is_instance_valid(link) and crate.position.x>=680.0 and not unload_ready:
 		return "LEE BERTH / START BRAKING"
 	if is_instance_valid(link):

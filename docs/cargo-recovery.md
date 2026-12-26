@@ -29,7 +29,7 @@ After a successful Cargo Recovery, press **N**, **D-pad Right**, or the **Lee To
 
 A separate unranked Still Reach contract, with the Rescue Runner and two crew.
 The same crate travels more than 450 world pixels under tow, across a wave
-group bracketed by amber flags. Ease off before the flags and use Ctrl
+group bracketed by amber flags. The HUD warns before the first flag; ease off there and use Ctrl
 precision across the exposed water. If the crate leaves the water and slams
 back in too hard, the actual native tow joint parts before the berth. A quiet
 band follows the second flag; start braking **before** the taller mint posts.
