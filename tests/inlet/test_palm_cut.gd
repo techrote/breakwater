@@ -45,6 +45,7 @@ func arm(g: Node, label: String, at: float, settle: int) -> Dictionary:
 	var recovered := false
 	var recovered_tick := -1
 	var cue_ticks := 0
+	var landed_notice := false
 	var appeared_unsafe := false
 	for i in 1850:
 		var b: RigidBody2D = g.run.hull
@@ -87,6 +88,7 @@ func arm(g: Node, label: String, at: float, settle: int) -> Dictionary:
 		if pulse and label=="timed":
 			expect(g.run.hull.stern_boost_count==1 and g.palm_bell_hint()=="SETTLE BOW / KEEP BRACE",
 				"Actual ignition replaces cue with recovery coaching")
+		landed_notice = landed_notice or g.run.toast.begins_with("BELL JUMP LANDED")
 		if g.run.done!="": break
 	for k: Key in [KEY_W,KEY_CTRL,KEY_SHIFT,KEY_SPACE]: key(k,false)
 	var r: Node = g.run
@@ -96,7 +98,20 @@ func arm(g: Node, label: String, at: float, settle: int) -> Dictionary:
 		"air":r.max_air,"peak_slam":r.worst,"cue_ticks":cue_ticks,"ignition_tick":ignition,"launch_x":launch_x,
 		"launch_face":launch_face,"launch_hint":launch_hint,"launch_supported":launch_supported,"clearance":peak_clearance,"rewet_tick":recovered_tick,"loss":r.loss_cause,
 		"first_loss_tick":r.first_loss_tick,"throws":g.salvage.throw_count,"eligible":g._eligible_for_best()}
+	var earned: bool=g.palm_jump_cleared()
+	row.bell_jump=earned
+	row.landed_notice=landed_notice
+	var intended := label in ["timed","timed_after_settle"]
+	expect(earned==intended,label+" only the actual bell jump and two home earns the mark")
+	expect(landed_notice==intended,label+" only the matched live landing gets coaching")
 	expect(row.throws==0,label+" no attack used")
+	if earned and not OS.get_environment("BREAKWATER_BELL_SHOT").is_empty():
+		for i in 120:
+			if g._finish_wait<=0.0: break
+			await physics_frame
+		await process_frame
+		await RenderingServer.frame_post_draw
+		expect(root.get_texture().get_image().save_png(OS.get_environment("BREAKWATER_BELL_SHOT"))==OK,"Bell Jump result frame captured")
 	print("PALM CUT RAW ",JSON.stringify(row))
 	return row
 

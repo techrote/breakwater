@@ -36,6 +36,10 @@ const PER_SECTOR := 6
 const PALM_BELL_X := 1030.0
 const PALM_READ_FROM := 790.0
 const PALM_READ_TO := 1140.0
+const PALM_LANDING_X := 1565.0
+var _palm_jump_pending := false
+var _palm_jump_dry := false
+var _palm_jump_landed := false
 const SafeConfig := preload("res://scripts/inlet/safe_config.gd")
 const OPTIONS := "user://breakwater-options.cfg"
 const SLOT := "user://inlet-times.cfg"
@@ -538,6 +542,30 @@ func palm_bell_hint() -> String:
 		return "RISING / TAP "+_palm_boost_label()
 	return "AMBER BELL / BRACE THROUGH"
 
+# This optional mark reads the same live jump as the bell. It awards no score
+# or time: the normal ranked Palm Cut rescue still decides the medals and PB.
+func palm_jump_cleared() -> bool:
+	return (_palm_jump_landed and _ranked_origin() and route==0 and not menu
+		and run.done=="HOME" and run.crew.aboard()==run.crew.total())
+
+func _step_palm_jump(fired_on_face: bool) -> void:
+	if not palm_bell_active():
+		_palm_jump_pending = false
+		return
+	var b := run.hull
+	if fired_on_face:
+		_palm_jump_pending = true
+		_palm_jump_dry = false
+	if not _palm_jump_pending: return
+	if b.position.x>PALM_LANDING_X or not run.braced or run.crew.aboard()!=run.crew.total():
+		_palm_jump_pending = false
+		return
+	if b.air_time>=0.15: _palm_jump_dry = true
+	if _palm_jump_dry and b.stern_supported and absf(b.rotation)<0.40:
+		_palm_jump_pending = false
+		_palm_jump_landed = true
+		run.say("BELL JUMP LANDED / GET BOTH HOME",1.6)
+
 func _palm_boost_label() -> String:
 	if not pad_prompt: return "SHIFT"
 	return "RB" if _pad_shoulder(true)==JOY_BUTTON_RIGHT_SHOULDER else "LB"
@@ -654,6 +682,9 @@ func _build(dock: bool) -> void:
 	_pad_astern_live = false
 	result_inspect = false
 	_soft_deck_split = ""
+	_palm_jump_pending = false
+	_palm_jump_dry = false
+	_palm_jump_landed = false
 	moor_dwell = 0
 	moor_bank_tick = -1
 	moor_bank_speed = -1.0
@@ -1335,8 +1366,12 @@ func _physics_process(delta: float) -> void:
 	var threw := boost_allowed and not intercept_run and _take_throw_input()
 	if not menu and run.launched: salvage.harvest_contacts(run.hazards, true)
 	var reserve_x := run.hull.position.x
+	var palm_takeoff := (boost and brace and not Input.is_key_pressed(KEY_G) and palm_bell_active()
+		and absf(reserve_x-PALM_BELL_X)<=25.0 and _palm_face_ready())
+	var old_boosts := run.hull.stern_boost_count
 	var pad_dive := dive_survey_run and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
+	_step_palm_jump(palm_takeoff and run.hull.stern_boost_count>old_boosts)
 	_step_soft_deck()
 	_step_still_mooring()
 	if cape_reserve_run:

@@ -124,7 +124,7 @@ func _course_card(tint: Color) -> void:
 		var contact: String = Hazard.TITLE[mark[1]]
 		if not threats.has(contact): threats.append(contact)
 	var brief := "NO HOSTILE CONTACTS" if lane.is_empty() else " / ".join(threats)
-	if route==0: brief = "BRACE / OPTIONAL JET WHEN AMBER LIGHTS"
+	if route==0: brief = "BELL JUMP / JET ON AMBER / LAND BRACED"
 	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
 	if route==Hazard.CINDER_FERRY: brief = "ACID PASS / KEEP MOVING OR BRACE"
 	if route==Sea.MOORING_ROUTE: brief = "AMBER REEF / EASE OFF AND BRACE"
@@ -687,7 +687,9 @@ func _card() -> void:
 		_button(x+204,y+79,92,_next_dock_label(),KEY_N,CYAN,true)
 	elif not practice:
 		_text(x+212,y+85,"NO CLEAR",ICE)
-	_text(x+10,y+97,_short_title(_debrief(r,n),47),LEMON if not home or n<2 else ICE)
+	var bell_jump: bool = ui.palm_jump_cleared()
+	_text(x+10,y+97,"BELL JUMP CLEARED / BOTH HOME" if bell_jump else _short_title(_debrief(r,n),47),
+		CYAN if bell_jump else (LEMON if not home or n<2 else ICE))
 	if practice:
 		var key_label: String = ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "B"
 		var leg: String = str(ui.rescue_practice_leg()+1)
