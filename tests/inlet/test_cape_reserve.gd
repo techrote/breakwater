@@ -85,6 +85,21 @@ func arm(kind: String) -> Dictionary:
 	print("CAPE RESERVE ", JSON.stringify(receipt))
 	return receipt
 
+func launch_from_dock() -> void:
+	if "--pad-entry" not in OS.get_cmdline_user_args():
+		tap(KEY_Z)
+		return
+	for value: float in [0.3,1.0,0.9,0.0]:
+		var event := InputEventJoypadMotion.new()
+		event.device = 7
+		event.axis = JOY_AXIS_TRIGGER_LEFT
+		event.axis_value = value
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		if value==1.0 or value==0.9:
+			check(g._pad_motion.z==0.0,"Launch trigger never becomes live reverse")
+	check(g.cape_reserve_run and g.pad_prompt,"Controller launched advertised unranked stunt")
+
 func go() -> void:
 	visual = not OS.get_environment("BREAKWATER_PROOF").is_empty()
 	if "--isolated-cape-reserve" not in OS.get_cmdline_user_args() or FileAccess.file_exists(SLOT):
@@ -102,7 +117,7 @@ func go() -> void:
 	for i in 4: tap(KEY_LEFT)
 	check(g.route==14 and g.boat==0,"Select existing Black Cape from dock")
 	if visual: await capture("reserve-dock")
-	tap(KEY_Z)
+	launch_from_dock()
 	check(g.cape_reserve_run and g.boat==2 and g.run.tick==0 and not g.sandbox_run and g.cape_reserve_ignition_x<0.0,
 		"Stunt uses a fresh, stock Rescue Runner")
 	await arm("window")

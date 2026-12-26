@@ -84,6 +84,21 @@ func arm(careful: bool, rush_dock := false) -> void:
 	else:
 		check(g.moor_bank_tick<0 and outcome=="SLOW ZONE MISSED","Fast crew-safe finish does not earn the berth")
 
+func launch_from_dock() -> void:
+	if "--pad-entry" not in OS.get_cmdline_user_args():
+		tap(KEY_X)
+		return
+	for value: float in [0.3,1.0,0.9,0.0]:
+		var event := InputEventJoypadMotion.new()
+		event.device = 7
+		event.axis = JOY_AXIS_TRIGGER_LEFT
+		event.axis_value = value
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		if value==1.0 or value==0.9:
+			check(g._pad_motion.z==0.0,"Launch trigger never becomes live reverse")
+	check(g.still_mooring_run and g.pad_prompt,"Controller launched advertised unranked stunt")
+
 func go() -> void:
 	visual = not OS.get_environment("BREAKWATER_PROOF").is_empty()
 	if "--isolated-still-mooring" not in OS.get_cmdline_user_args() or FileAccess.file_exists(SLOT):
@@ -101,7 +116,7 @@ func go() -> void:
 	tap(KEY_6)
 	check(g.route==5 and g.boat==0,"Select Still Reach")
 	if visual: await capture("mooring-dock")
-	tap(KEY_X)
+	launch_from_dock()
 	check(g.still_mooring_run and g.boat==2 and g.run.tick==0 and not g.sandbox_run,"Mooring uses a fresh stock Rescue Runner")
 	await arm(true)
 	if visual:

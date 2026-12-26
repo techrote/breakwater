@@ -158,6 +158,7 @@ var _pad_motion := Vector3.ZERO # left stick X, forward trigger, reverse trigger
 var _pad_buttons := {}
 var _pad_precision_live := false
 var _pad_astern_live := false
+var _pad_stunt_reverse_guard := false
 
 const AUDIO_QUIT_DRAIN_SECONDS := 0.35
 var _quitting := false
@@ -896,6 +897,7 @@ func _pad_connection(device: int, connected: bool) -> void:
 	pad_device = -1
 	pad_prompt = false
 	_pad_motion = Vector3.ZERO
+	_pad_stunt_reverse_guard = false
 	_pad_buttons.clear()
 	_pad_survey_dive = false
 	_pad_precision_live = false
@@ -938,7 +940,18 @@ func _pad_event(event: InputEvent) -> void:
 		match event.axis:
 			JOY_AXIS_LEFT_X: _pad_motion.x = value
 			JOY_AXIS_TRIGGER_RIGHT: _pad_motion.y = maxf(value,0.)
-			JOY_AXIS_TRIGGER_LEFT: _pad_motion.z = maxf(value,0.)
+			JOY_AXIS_TRIGGER_LEFT:
+				_pad_motion.z = maxf(value,0.)
+				if _pad_stunt_reverse_guard:
+					_pad_motion.z = 0.
+					if value<=.01: _pad_stunt_reverse_guard = false
+					return
+				if menu and not show_help and before.z<.65 and value>=.65 and route in [STILL_MOOR_ROUTE,CAPE_RESERVE_ROUTE]:
+					_pad_motion.z = 0.
+					_pad_stunt_reverse_guard = true
+					pad_prompt = true
+					_key(KEY_X if route==STILL_MOOR_ROUTE else KEY_Z)
+					return
 		# Pairing and prompt choice are separate: the same pad can take over again.
 		# Ignore neutral drift, mere releases and unchanged reports from a held axis.
 		if absf(value)>.01 and before.distance_squared_to(_pad_motion)>.0001:

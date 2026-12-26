@@ -143,10 +143,10 @@ func _dock() -> void:
 	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
 	_course_card(tint)
 	if ui.route==ui.STILL_MOOR_ROUTE:
-		_button(321,150,303,"X STILL MOORING / UNRANKED",KEY_X,CYAN)
+		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" STILL MOORING / UNRANKED",KEY_X,CYAN)
 		_text(332,173,"STEADY AT BUOYS / EASE BOTH HOME",ICE)
 	if ui.route==ui.CAPE_RESERVE_ROUTE:
-		_button(321,150,303,"Z CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
+		_button(321,150,303,("LT" if ui.pad_prompt else "Z")+" CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
 		_text(332,173,"BOTH HOME / MINT TO AMBER / "+_time(ui.CAPE_RESERVE_TICKS)+"S",ICE)
 	_button(16,102,182,"HEROIC / FIELD GUIDE" if ui.pad_prompt else "F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
 	_button(204,102,104,"START SLUICE" if ui.pad_prompt else "F9 BLACK SLUICE",KEY_F9,CYAN)
