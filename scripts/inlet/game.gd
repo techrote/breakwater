@@ -554,6 +554,11 @@ func fume_bow_clear() -> bool:
 		and run.done=="HOME" and run.crew.aboard()==run.crew.total()
 		and not run.hazards.last_bow_swat.is_empty())
 
+func cinder_clean_pass() -> bool:
+	return route==Hazard.CINDER_FERRY and not menu and _ranked_origin() \
+		and is_instance_valid(run) and run.hazards!=null and _eligible_for_best() \
+		and run.hazards.acid_drops_released>0 and run.hazards.last_acid_contact.is_empty()
+
 func null_thread_available() -> bool:
 	return route==Hazard.NULL_CHANNEL and not menu and _ranked_origin() \
 		and is_instance_valid(run) and run.hazards!=null

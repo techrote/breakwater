@@ -143,6 +143,7 @@ var last_bow_swat: Dictionary = {}
 # A bounded receipt of actual accepted salvage contact, never a click or near miss.
 var last_dock_salvage: Dictionary = {}
 var last_acid_contact: Dictionary = {}
+var acid_drops_released := 0
 
 func disable_by_salvage(body: RigidBody2D) -> bool:
 	if not body is Actor: return false
@@ -178,6 +179,7 @@ func _spawn_drop(unit: Actor, tick: int) -> void:
 	drop.configure(unit.position+Vector2(0,8),unit.linear_velocity.x*0.50,tick,unit.entity_id)
 	add_child(drop)
 	_drops.append(drop)
+	acid_drops_released += 1
 
 func _sight(unit: Actor, b: RigidBody2D, socket: Vector2) -> bool:
 	var space:=get_world_2d().direct_space_state

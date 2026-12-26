@@ -128,7 +128,7 @@ func _course_card(tint: Color) -> void:
 	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
 	if route==Hazard.FUME_BANK: brief = "BOW SWAT / GET BOTH CREW HOME"
 	if route==Hazard.NULL_CHANNEL: brief = "ONE LOCK MAX / BOTH CREW HOME"
-	if route==Hazard.CINDER_FERRY: brief = "ACID PASS / KEEP MOVING OR BRACE"
+	if route==Hazard.CINDER_FERRY: brief = "CLEAN PASS / DODGE THE DROP"
 	if route==Sea.MOORING_ROUTE: brief = "AMBER REEF / EASE OFF AND BRACE"
 	_text(333,86,brief,ICE)
 	_text(333,103,"PAR %dS   LIMIT %dS"%[int(Sea.PAR[route]),Sea.LIMITS[route]],PAPER)
@@ -563,6 +563,7 @@ func _stunt_debrief() -> String:
 	if ui.palm_jump_cleared(): return "BELL JUMP CLEARED / BOTH HOME"
 	if ui.fume_bow_clear(): return "BOW SWAT CLEARED / BOTH HOME"
 	if ui.null_thread_cleared(): return "BEAMS THREADED / BOTH HOME"
+	if ui.cinder_clean_pass(): return "CLEAN ACID PASS / BOTH HOME"
 	return ""
 
 func _debrief(r: Node,n: int) -> String:

@@ -46,6 +46,7 @@ func arm(a: String) -> Dictionary:
 	approach.start(HashingContext.HASH_SHA256)
 	expect(g.route==Haz.CINDER_FERRY and g.boat==0 and g._ranked_origin() and r.tick==0 and r.crew.aboard()==2 and h.last_acid_contact.is_empty(),
 		"Ordinary Cinder Ferry start, stock hull, live opponent only, clean retry")
+	expect(h.acid_drops_released==0 and not g.cinder_clean_pass(),"Retry has neither release credit nor a stunt result")
 	var windup:=-1
 	var release:=-1
 	var hit_tick:=-1
@@ -102,9 +103,11 @@ func arm(a: String) -> Dictionary:
 		"first_loss":r.first_loss_tick,"gull":str(gull_rid),"drop":str(drop_rid),"hull":str(hull_rid),"fired":h.fired.size(),
 		"windup":windup,"release":release,"actual_contact":actual_contact,"hit_tick":hit_tick,"notice":notice,"drop_sample":drop_sample,
 		"last_drop":str(last_drop),"at_drop_held":at_drop_held,"prefix":prefix.finish().hex_encode(),"approach":approach.finish().hex_encode(),"booster":b.get("stern_boost_count"),
-		"throws":g.salvage.throw_count,"ticks":r.tick}
+		"throws":g.salvage.throw_count,"ticks":r.tick,"released":h.acid_drops_released,"clean_pass":g.cinder_clean_pass()}
 	expect(row.end=="HOME" and row.fired==1 and windup>0 and release>windup and at_drop_held==2 and warning=="GULL DIVING / KEEP MOVING" and row.booster==0 and row.throws==0,
 		"Full normal crossing, one animated rival, real warning and drop, no untracked attack or boost")
+	expect(row.released==1,"Exactly one real acid release")
+	expect(row.clean_pass==(a=="evade"),"Only a homeward no-contact crossing qualifies for Clean Pass")
 	print("CINDER ACID RAW ",JSON.stringify(row))
 	if visual:
 		for frame in 95:
