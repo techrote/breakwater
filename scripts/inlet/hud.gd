@@ -590,8 +590,10 @@ func _card() -> void:
 		var survey_line := "HELD %d/2  TIME %sS"%[n,_time(r.tick)]
 		if not survey_hint.is_empty(): survey_line = "%s / HELD %d/2"%[survey_hint,n]
 		_text(x+10,y+58,survey_line,ICE)
+		if ui.next_survey_available(): _text(x+10,y+68,"NEXT: TWO DIVES, ONE RUN",CYAN)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		if ui.next_survey_available(): _button(x+204,y+79,92,"N DEEP SURVEY",KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.outer_bar_run:

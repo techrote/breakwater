@@ -6,7 +6,7 @@ From the dock press **O**, or select **O Survey**. This starts an independent, u
 2. Release the approach keys. Hold **Space** and press **G+Shift** for roughly 0.4 seconds. Let go of G and Shift but keep bracing to surface.
 3. Cross both survey markers while the entire hull stays under. Then surface, stay upright and keep moving forward to complete the survey. If it doesn't come together, **R** retries; **Esc** returns to your previous dock selection.
 
-The underwater marks are at world x232 and x256. The hull must cross forward on distinct ticks without emerging between them. The live wave is sampled across the real hull outline, not a wetness flag. On exit, the same supported, upright, forward run must last 15 physics ticks and cover 20 game pixels. The survey does not score rescues or share campaign records. It enables downward and long burns only in this mode, with normal cooldown and torque limits. No bridge, water solver, physics tune, or campaign route changed.
+After a successful survey, select **N Deep Survey** to try two consecutive dives with a fresh boat and crew. **Tab Dock** still returns to the berth selected before Underkeel. The follow-up stays unranked. The underwater marks are at world x232 and x256. The hull must cross forward on distinct ticks without emerging between them. The live wave is sampled across the real hull outline, not a wetness flag. On exit, the same supported, upright, forward run must last 15 physics ticks and cover 20 game pixels. The survey does not score rescues or share campaign records. It enables downward and long burns only in this mode, with normal cooldown and torque limits. No bridge, water solver, physics tune, or campaign route changed.
 
 ## Native receipts
 
