@@ -6,6 +6,7 @@ const SHARK := 0
 const GULL := 1
 const CINDER_FERRY := 7
 const FUME_BANK := 15
+const NULL_CHANNEL := 16
 const BEAM := 2
 const TITLE := ["RAM SHARK", "ACID GULL", "TRACTOR CARRIER"]
 const TINT := [Color("ff776f"), Color("d9ff65"), Color("d89eff")]

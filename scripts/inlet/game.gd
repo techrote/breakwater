@@ -554,6 +554,22 @@ func fume_bow_clear() -> bool:
 		and run.done=="HOME" and run.crew.aboard()==run.crew.total()
 		and not run.hazards.last_bow_swat.is_empty())
 
+func null_thread_available() -> bool:
+	return route==Hazard.NULL_CHANNEL and not menu and _ranked_origin() \
+		and is_instance_valid(run) and run.hazards!=null
+
+func null_thread_status() -> String:
+	if not null_thread_available(): return ""
+	var locks: int = run.hazards.captures
+	return "THREAD BEAMS / LOCKS %d/1"%locks if locks<=1 else "BONUS MISSED / RESCUE ON"
+
+func null_thread_cleared() -> bool:
+	if not null_thread_available() or not _eligible_for_best() or run.hazards.captures>1: return false
+	# Both scheduled tractor carriers must have entered the run. The live
+	# lock counter counts engagement edges, not contact frames or warnings.
+	return run.hazards.fired.any(func(mark: Vector2i) -> bool: return mark.x==0) \
+		and run.hazards.fired.any(func(mark: Vector2i) -> bool: return mark.x==3)
+
 func _step_palm_jump(fired_on_face: bool) -> void:
 	if not palm_bell_active():
 		_palm_jump_pending = false

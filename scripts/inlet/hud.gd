@@ -127,6 +127,7 @@ func _course_card(tint: Color) -> void:
 	if route==0: brief = "BELL JUMP / JET ON AMBER / LAND BRACED"
 	if route==4: brief = "BRACE THROUGH OR AIM AT THE CARRIER"
 	if route==Hazard.FUME_BANK: brief = "BOW SWAT / GET BOTH CREW HOME"
+	if route==Hazard.NULL_CHANNEL: brief = "ONE LOCK MAX / BOTH CREW HOME"
 	if route==Hazard.CINDER_FERRY: brief = "ACID PASS / KEEP MOVING OR BRACE"
 	if route==Sea.MOORING_ROUTE: brief = "AMBER REEF / EASE OFF AND BRACE"
 	_text(333,86,brief,ICE)
@@ -353,6 +354,11 @@ func _draw() -> void:
 		if ui.practice_run:
 			_ribbon(9,53,174,15,INK)
 			_text(18,57,practice_goal_text(),LEMON)
+	if not show_results:
+		var thread: String = ui.null_thread_status()
+		if not thread.is_empty():
+			_ribbon(9,36,174,15,INK)
+			_text(18,40,thread,ICE if thread.begins_with("THREAD") else LEMON)
 	if not show_results and ui.still_mooring_run:
 		_ribbon(9,36,182,15,INK)
 		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
@@ -556,6 +562,7 @@ func practice_goal_text() -> String:
 func _stunt_debrief() -> String:
 	if ui.palm_jump_cleared(): return "BELL JUMP CLEARED / BOTH HOME"
 	if ui.fume_bow_clear(): return "BOW SWAT CLEARED / BOTH HOME"
+	if ui.null_thread_cleared(): return "BEAMS THREADED / BOTH HOME"
 	return ""
 
 func _debrief(r: Node,n: int) -> String:
