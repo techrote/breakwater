@@ -80,6 +80,10 @@ const STILL_MOOR_ROUTE := 5
 const MOOR_SPEED := 48.0
 const MOOR_ARRIVAL_SPEED := 60.0
 const MOOR_HOLD := 24
+const CrewSling := preload("res://scripts/inlet/crew_sling.gd")
+var sling_run := false
+var sling: CrewSling
+var _sling_return_boat := 0
 var still_mooring_run := false
 var moor_dwell := 0
 var moor_bank_tick := -1
@@ -267,6 +271,14 @@ func _begin_outer_bar(heavy := false) -> void:
 	practice_run = false
 	outer_bar_run = true
 	heavy_crew_run = heavy
+	_build(false)
+
+func _begin_sling() -> void:
+	_sling_return_boat = boat
+	boat = 2
+	pilot = ""
+	practice_run = false
+	sling_run = true
 	_build(false)
 
 func _begin_cape_reserve() -> void:
@@ -800,6 +812,10 @@ func _build(dock: bool) -> void:
 	moor_bank_tick = -1
 	moor_bank_speed = -1.0
 	moor_arrival_speed = -1.0
+	sling = null
+	if dock and sling_run:
+		boat = _sling_return_boat
+		sling_run = false
 	if dock and still_mooring_run:
 		boat = _moor_return_boat
 		still_mooring_run = false
@@ -848,7 +864,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not still_mooring_run and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
+	sandbox_run = not dock and not sling_run and not still_mooring_run and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -866,6 +882,11 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
+	if sling_run:
+		sling = CrewSling.new()
+		sling.z_index = 7
+		run.add_child(sling)
+		sling.setup(run)
 	if cape_reserve_run:
 		cape_beacon=CapeBeacon.new()
 		run.add_child(cape_beacon)
@@ -879,7 +900,7 @@ func _build(dock: bool) -> void:
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea,lee_tow)
 	run.hull.sync_stern_boost_input(_raw_boost())
-	_reference_splits = [] if still_mooring_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if sling_run or still_mooring_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
@@ -992,7 +1013,7 @@ func _ranked_origin() -> bool:
 	return _campaign_course_run() and not demo_run
 
 func _campaign_course_run() -> bool:
-	return not still_mooring_run and not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
+	return not sling_run and not still_mooring_run and not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -1266,6 +1287,9 @@ func _key(key: int) -> void:
 		if key==KEY_F8 and route==Hazard.FUME_BANK:
 			_begin_fume_wing()
 			return
+		if key==KEY_V and route==STILL_MOOR_ROUTE:
+			_begin_sling()
+			return
 		if key==KEY_X and route==STILL_MOOR_ROUTE:
 			_begin_still_mooring()
 			return
@@ -1447,6 +1471,7 @@ func _physics_process(delta: float) -> void:
 			# Keep the hull and any ejected riders moving through the splash.
 			run.hull.sail(run.sea,delta,0,0,false)
 			run.crew.tick(delta,false)
+			if sling_run: sling.hold_line()
 			if cargo_run: cargo_job.step(run.sea,run.tick,false)
 			run.splash = run.crew.splash_positions()
 			spray.tick(delta)
@@ -1498,6 +1523,11 @@ func _physics_process(delta: float) -> void:
 	_step_palm_jump(palm_takeoff and run.hull.stern_boost_count>old_boosts)
 	_step_soft_deck()
 	_step_still_mooring()
+	if sling_run:
+		if run.done.is_empty(): sling.step()
+		else:
+			sling.finish()
+			run.stars = 0
 	if cape_reserve_run:
 		if cape_reserve_ignition_x<0.0 and run.hull.stern_boost_count>0: cape_reserve_ignition_x = reserve_x
 		if is_instance_valid(cape_beacon): cape_beacon.step(run,cape_reserve_ignition_x,CAPE_RESERVE_OPEN,CAPE_RESERVE_CLOSE)

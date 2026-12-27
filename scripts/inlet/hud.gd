@@ -148,6 +148,8 @@ func _dock() -> void:
 	if ui.route==ui.STILL_MOOR_ROUTE:
 		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" STILL MOORING / UNRANKED",KEY_X,CYAN)
 		_text(332,173,"STEADY AT BUOYS / EASE BOTH HOME",ICE)
+		_button(321,186,303,"V CREW SLING / UNRANKED",KEY_V,LEMON)
+		_text(332,209,"EASE IN BRACED / SLING RIDER HOME",ICE)
 	if ui.route==ui.CAPE_RESERVE_ROUTE:
 		_button(321,150,303,("LT" if ui.pad_prompt else "Z")+" CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
 		_text(332,173,"AIR BEACON OR SURFACE FLOAT",ICE)
@@ -343,12 +345,12 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"WING" if ui.fume_wing_run else "RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"WING" if ui.fume_wing_run else "RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run or ui.sling_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_draw_route_progress(r,b)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
 	_text(510,13,"U/S",ICE)
-	_text(555,6,"%d/%d"%[crew,capacity],PAPER if crew==capacity else RED,2)
-	_text(597,12,"HELD",PAPER)
+	_text(555,6,"%d/%d"%[crew,capacity],PAPER if crew==capacity else (ICE if ui.sling_run else RED),2)
+	_text(597,12,"SEAT" if ui.sling_run else "HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
 	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run or ui.cargo_run or ui.intercept_run) and not show_results and not ui.sluice_run:
 		_ribbon(9,36,174,15,INK)
@@ -371,6 +373,14 @@ func _draw() -> void:
 		if not thread.is_empty():
 			_ribbon(9,36,174,15,INK)
 			_text(18,40,thread,ICE if thread.begins_with("THREAD") else LEMON)
+	if not show_results and ui.sling_run:
+		_ribbon(9,36,190,15,INK)
+		_text(18,40,"CREW SLING / UNRANKED",LEMON)
+		_ribbon(9,53,190,15,INK)
+		_text(18,57,ui.sling.cue(),CYAN)
+		if ui.sling.dwell>0 and not ui.sling.secured:
+			_bar(18,67,164,2,NAVY)
+			_bar(18,67,roundi(164.0*ui.sling.dwell/ui.sling.HOLD_TICKS),2,CYAN)
 	if not show_results and ui.still_mooring_run:
 		_ribbon(9,36,182,15,INK)
 		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
@@ -746,6 +756,17 @@ func _card() -> void:
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
+		return
+	if ui.sling_run:
+		_panel(x,y,308,105,CYAN if ui.sling.outcome=="RIDER BROUGHT HOME" else RED)
+		_text(x+12,y+13,ui.sling.outcome,PAPER,2)
+		_text(x+12,y+38,"CREW SLING  /  NO RECORD",LEMON)
+		if ui.sling.outcome=="RIDER BROUGHT HOME":
+			_text(x+12,y+51,"1 SEATED + 1 IN SLING / "+_time(r.tick)+"S",ICE)
+		else:
+			_text(x+12,y+51,"EASE OFF EARLIER AND HOLD BRACE",ICE)
+		_button(x+12,y+63,126,"ENTER RETRY",KEY_ENTER,CYAN,true)
+		_button(x+153,y+63,140,"TAB DOCK",KEY_TAB,ICE,true)
 		return
 	var next_dock: bool = ui.next_dock_available()
 	var practice: bool = ui.rescue_practice_offer()
