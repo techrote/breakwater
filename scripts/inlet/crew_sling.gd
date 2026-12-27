@@ -16,10 +16,12 @@ var secured := false
 var parted := false
 var rushed_contact := false
 var body_id := 0
+var overboard_tick := -1
 var outcome := ""
 
-func setup(course: Course) -> void:
+func setup(course: Course, staged := true) -> void:
 	run = course
+	if not staged: return
 	rider = run.crew._riders[1]
 	run.crew._release(rider)
 	# Author the initial floating pose before the first physics frame only.
@@ -33,6 +35,15 @@ func setup(course: Course) -> void:
 func cleat() -> Vector2:
 	return run.hull.to_global(Vector2(34.0,-2.0))
 
+func watch_overboard() -> void:
+	if rider!=null: return
+	for candidate in run.crew._riders:
+		if candidate.seat!=null: continue
+		rider = candidate
+		body_id = rider.vest.get_instance_id()
+		overboard_tick = run.tick
+		return
+
 func _delta() -> Vector2:
 	return Vector2(rider.vest.global_position)-cleat()
 
@@ -41,7 +52,7 @@ func _relative_velocity() -> Vector2:
 	return Vector2(rider.vest.linear_velocity)-(Vector2(run.hull.linear_velocity)+arm.orthogonal()*float(run.hull.angular_velocity))
 
 func step() -> void:
-	if not run.launched: return
+	if not run.launched or rider==null: return
 	if rider.root_broken:
 		secured = false
 		dwell = 0
@@ -70,7 +81,7 @@ func step() -> void:
 	queue_redraw()
 
 func hold_line() -> void:
-	if not secured or rider.root_broken: return
+	if not secured or rider==null or rider.root_broken: return
 	var span := _delta()
 	var length := span.length()
 	if length > LINE_REST:
@@ -83,12 +94,13 @@ func hold_line() -> void:
 func finish() -> void:
 	if run.done!="HOME":
 		outcome = run.done
-	elif secured and not rider.root_broken and _delta().length()<=LINE_LIMIT and run.crew.aboard()==1:
+	elif rider!=null and secured and not rider.root_broken and _delta().length()<=LINE_LIMIT and run.crew.aboard()==1:
 		outcome = "RIDER BROUGHT HOME"
 	else:
 		outcome = "RECOVERY MISSED"
 
 func cue() -> String:
+	if rider==null: return ""
 	if rider.root_broken: return "RIDER LOST / RETRY"
 	if secured: return "IN SLING / EASE HOME"
 	if _delta().length()<PICKUP_RADIUS and _relative_velocity().length()>CLOSE_SPEED: return "TOO FAST / EASE OFF"
@@ -98,7 +110,7 @@ func cue() -> String:
 	return "EASE TO MINT STROBE / BRACE"
 
 func _draw() -> void:
-	if not is_instance_valid(run) or not is_instance_valid(rider.vest) or rider.root_broken: return
+	if not is_instance_valid(run) or rider==null or not is_instance_valid(rider.vest) or rider.root_broken: return
 	var body: Vector2 = to_local(rider.vest.global_position)
 	var mint := Color("97ffd1")
 	if secured:

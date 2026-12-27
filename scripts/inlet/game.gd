@@ -292,7 +292,8 @@ func _begin_cape_reserve() -> void:
 func cape_reserve_result() -> String:
 	if not cape_reserve_run or run.done.is_empty(): return ""
 	if run.done!="HOME": return run.done
-	if run.crew.aboard()!=run.crew.total(): return "CREW SHORT"
+	if run.crew.aboard()!=run.crew.total():
+		return "CREW TOWED HOME" if is_instance_valid(sling) and sling.outcome=="RIDER BROUGHT HOME" else "CREW SHORT"
 	if run.hull.stern_boost_count==0: return "JET NOT USED"
 	if run.hull.stern_boost_count>1: return "EXTRA BURN"
 	if cape_reserve_ignition_x<CAPE_RESERVE_OPEN: return "JET FIRED TOO EARLY"
@@ -302,6 +303,8 @@ func cape_reserve_result() -> String:
 
 func cape_beacon_summary() -> String:
 	if not is_instance_valid(cape_beacon): return ""
+	if is_instance_valid(sling) and sling.outcome=="RIDER BROUGHT HOME":
+		return "AIR BEACON + RIDER TOWED" if cape_beacon.bank_tick>=0 else "1 SEATED / 1 TOWED"
 	if cape_beacon.recovery_tick>=0:
 		return "RESCUE FLOAT DELIVERED" if run.done=="HOME" and run.crew.aboard()==2 else "FLOAT / RESCUE NOT BANKED"
 	if run.done=="HOME" and run.crew.aboard()==2 and cape_beacon.bank_tick>=0: return "AIR BEACON DELIVERED"
@@ -309,6 +312,7 @@ func cape_beacon_summary() -> String:
 	return "AIR BEACON MISSED"
 
 func cape_reserve_cue() -> String:
+	if is_instance_valid(sling) and sling.rider!=null: return sling.cue()
 	var count: int = run.hull.stern_boost_count
 	var x: float = run.hull.position.x
 	if is_instance_valid(cape_beacon) and run.crew.aboard()==2:
@@ -882,11 +886,11 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
-	if sling_run:
+	if sling_run or cape_reserve_run:
 		sling = CrewSling.new()
 		sling.z_index = 7
 		run.add_child(sling)
-		sling.setup(run)
+		sling.setup(run,sling_run)
 	if cape_reserve_run:
 		cape_beacon=CapeBeacon.new()
 		run.add_child(cape_beacon)
@@ -1471,7 +1475,7 @@ func _physics_process(delta: float) -> void:
 			# Keep the hull and any ejected riders moving through the splash.
 			run.hull.sail(run.sea,delta,0,0,false)
 			run.crew.tick(delta,false)
-			if sling_run: sling.hold_line()
+			if is_instance_valid(sling): sling.hold_line()
 			if cargo_run: cargo_job.step(run.sea,run.tick,false)
 			run.splash = run.crew.splash_positions()
 			spray.tick(delta)
@@ -1529,6 +1533,9 @@ func _physics_process(delta: float) -> void:
 			sling.finish()
 			run.stars = 0
 	if cape_reserve_run:
+		sling.watch_overboard()
+		if run.done.is_empty(): sling.step()
+		elif sling.rider!=null: sling.finish()
 		if cape_reserve_ignition_x<0.0 and run.hull.stern_boost_count>0: cape_reserve_ignition_x = reserve_x
 		if is_instance_valid(cape_beacon): cape_beacon.step(run,cape_reserve_ignition_x,CAPE_RESERVE_OPEN,CAPE_RESERVE_CLOSE)
 		if not run.done.is_empty(): run.stars = 0

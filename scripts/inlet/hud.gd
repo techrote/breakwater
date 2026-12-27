@@ -153,6 +153,7 @@ func _dock() -> void:
 	if ui.route==ui.CAPE_RESERVE_ROUTE:
 		_button(321,150,303,("LT" if ui.pad_prompt else "Z")+" CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
 		_text(332,173,"AIR BEACON OR SURFACE FLOAT",ICE)
+		_text(332,187,"CREW OVERBOARD? EASE BACK / BRACE",ICE)
 	_button(16,102,182,"HEROIC / FIELD GUIDE" if ui.pad_prompt else "F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
 	_button(204,102,104,"START SLUICE" if ui.pad_prompt else "F9 BLACK SLUICE",KEY_F9,CYAN)
 	var brace_mode := "TOGGLE" if ui.toggle_brace else "HOLD"
@@ -531,6 +532,8 @@ func _draw() -> void:
 func live_first_loss_notice() -> String:
 	var r = ui.run
 	if r.first_loss_tick < 0 or r.tick-r.first_loss_tick >= 108 or r.loss_cause.is_empty(): return ""
+	if ui.cape_reserve_run and is_instance_valid(ui.sling) and ui.sling.rider!=null and not ui.sling.rider.root_broken and r.crew.aboard()==1:
+		return "CREW IN SLING" if ui.sling.secured else _short_title("OVERBOARD / "+r.loss_cause,43)
 	return _short_title("CREW LOST / "+r.loss_cause,43)
 
 # Player-facing coaching only. This uses the hull's native wet/air state,
@@ -747,11 +750,11 @@ func _card() -> void:
 		return
 	if ui.cape_reserve_run:
 		var reserve: String = ui.cape_reserve_result()
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if reserve=="RESERVE CLEARED" else RED)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if reserve=="RESERVE CLEARED" else (LEMON if reserve=="CREW TOWED HOME" else RED))
 		_text(x+10,y+9,"BLACK CAPE / ONE BURN / UNRANKED",ICE)
 		_text(x+10,y+22,reserve,PAPER,2)
 		_text(x+10,y+43,"CREW %d/2 / BURNS %d/1"%[n,r.hull.stern_boost_count],ICE)
-		_text(x+10,y+58,"TIME %sS / %sS TARGET"%[_time(r.tick),_time(ui.CAPE_RESERVE_TICKS)],LEMON)
+		_text(x+10,y+58,("TOW RETURN / %sS"%_time(r.tick) if reserve=="CREW TOWED HOME" else "TIME %sS / %sS TARGET"%[_time(r.tick),_time(ui.CAPE_RESERVE_TICKS)]),LEMON)
 		_text(x+10,y+68,ui.cape_beacon_summary(),CYAN)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
