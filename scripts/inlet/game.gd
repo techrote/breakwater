@@ -9,6 +9,7 @@ const HUD := preload("res://scripts/inlet/hud.gd")
 const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
 const Hazard := preload("res://scripts/inlet/hazards.gd")
 const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
+const FumeWing := preload("res://scripts/inlet/fume_wing.gd")
 const HeroicLedger := preload("res://scripts/heroic_ledger.gd")
 const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
 const Sluice := preload("res://scripts/inlet/black_sluice.gd")
@@ -95,6 +96,8 @@ var _cape_return_boat := 0
 var heavy_crew_run := false
 var _bar_return_route := 0
 var _bar_return_boat := 0
+var fume_wing_run := false
+var fume_wing: FumeWing
 var heroic_run := false
 var heroic_ledger: HeroicLedger
 var _heroic_boost_count := 0
@@ -358,12 +361,17 @@ func _leave_outer_bar() -> void:
 	outer_bar_run = false
 	heavy_crew_run = false
 
-func _begin_intercept(heroic := false) -> void:
+func _begin_fume_wing() -> void:
+	if not menu or route!=Hazard.FUME_BANK: return
+	_begin_intercept(false,true)
+
+func _begin_intercept(heroic := false, wing := false) -> void:
 	heroic_run = heroic
+	fume_wing_run = wing
 	_intercept_return = Vector2i(route,boat)
 	intercept_run = true
-	route = 3
-	boat = 2
+	route = Hazard.FUME_BANK if wing else 3
+	boat = 0 if wing else 2
 	pilot = ""
 	practice_run = false
 	_build(false)
@@ -373,6 +381,8 @@ func _leave_intercept() -> void:
 	route = _intercept_return.x
 	boat = _intercept_return.y
 	intercept_run = false
+	fume_wing_run = false
+	fume_wing = null
 	heroic_run = false
 	heroic_ledger = null
 	intercept_job = null
@@ -643,7 +653,10 @@ func _draw() -> void:
 		for x: float in [CAPE_RESERVE_OPEN,CAPE_RESERVE_CLOSE]:
 			if absf(run.hull.position.x-x)<=440.0:
 				_draw_intercept_gate(x,Color("7ce6c5") if x==CAPE_RESERVE_OPEN else Color("ffbd7e"),1 if x==CAPE_RESERVE_OPEN else 2)
-	if intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
+	if fume_wing_run and is_instance_valid(run) and run.done.is_empty():
+		_draw_intercept_gate(FumeWing.LIFT,Color("e1f3ff"),0)
+		_draw_intercept_gate(FumeWing.SETTLE,Color("8ad1ff"),2)
+	elif intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
 		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
 		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)
 		_draw_intercept_gate(InterceptJob.RELEASE_X,Color("8ad1ff"),2)
@@ -736,7 +749,8 @@ func _build(dock: bool) -> void:
 		_leave_dive_survey()
 		_leave_cargo()
 		_leave_outer_bar()
-	intercept_job = InterceptJob.new() if intercept_run and not heroic_run else null
+	intercept_job = InterceptJob.new() if intercept_run and not heroic_run and not fume_wing_run else null
+	fume_wing = FumeWing.new() if fume_wing_run else null
 	heroic_ledger = HeroicLedger.new() if heroic_run else null
 	_heroic_boost_count = 0
 	_heroic_ignition = -1
@@ -914,7 +928,7 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"lee_tow":lee_tow,"fowl_intercept":intercept_run and not heroic_run,"heroic":heroic_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"lee_tow":lee_tow,"fowl_intercept":intercept_run and not heroic_run and not fume_wing_run,"fume_wing":fume_wing_run,"heroic":heroic_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
@@ -1041,7 +1055,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_BRACKETRIGHT)
 				JOY_BUTTON_DPAD_UP: _key(KEY_UP if show_help else KEY_B)
 				JOY_BUTTON_DPAD_DOWN: _key(KEY_DOWN if show_help else KEY_F3)
-				JOY_BUTTON_BACK: _key(KEY_F4)
+				JOY_BUTTON_BACK: _key(KEY_F8 if route==Hazard.FUME_BANK and not show_help else KEY_F4)
 				JOY_BUTTON_START: _key(KEY_F9)
 				JOY_BUTTON_Y: _key(KEY_I)
 				JOY_BUTTON_B:
@@ -1174,6 +1188,9 @@ func _key(key: int) -> void:
 		return
 	if frozen: return
 	if menu:
+		if key==KEY_F8 and route==Hazard.FUME_BANK:
+			_begin_fume_wing()
+			return
 		if key==KEY_X and route==STILL_MOOR_ROUTE:
 			_begin_still_mooring()
 			return
@@ -1416,7 +1433,10 @@ func _physics_process(delta: float) -> void:
 			if run.crew.aboard()!=2: run.done="CREW SHORT"
 			elif sluice.through.is_empty() or (sluice.prior_wet and not sluice.recovered): run.done="PASSAGE INCOMPLETE"
 	if not menu and dive_survey_run: _step_dive_survey()
-	if not menu and heroic_run: _step_heroic()
+	if not menu and fume_wing_run:
+		fume_wing.step(run)
+		if not run.done.is_empty(): run.stars=0
+	elif not menu and heroic_run: _step_heroic()
 	elif not menu and intercept_run: _step_intercept()
 	if not menu and cargo_run:
 		if cargo_job.step(run.sea,run.tick,_want_cargo): sound.cue("gate",0.75)

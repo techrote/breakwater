@@ -1,0 +1,105 @@
+extends SceneTree
+const Game := preload("res://breakwater.tscn")
+const SLOT := "user://inlet-times.cfg"
+var down := {}
+var checks := 0
+var errors := 0
+func _initialize() -> void: go.call_deferred()
+func verify(ok: bool, msg: String) -> void:
+	checks+=1
+	if not ok:
+		errors+=1
+		push_error(msg)
+func key(k: Key) -> void:
+	for pressed in [true,false]:
+		var e:=InputEventKey.new()
+		e.keycode=k
+		e.physical_keycode=k
+		e.pressed=pressed
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+func pad(k: JoyButton, pressed: bool) -> void:
+	if down.get(k,false)==pressed: return
+	down[k]=pressed
+	var e:=InputEventJoypadButton.new()
+	e.device=7
+	e.button_index=k
+	e.pressed=pressed
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+func gas(value: float) -> void:
+	var e:=InputEventJoypadMotion.new()
+	e.device=7
+	e.axis=JOY_AXIS_TRIGGER_RIGHT
+	e.axis_value=value
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+func run_arm(line: String, pad_entry: bool) -> Dictionary:
+	var g:=Game.instantiate()
+	root.add_child(g)
+	g.sound.set_muted(true)
+	await physics_frame
+	for i in 3: key(KEY_LEFT)
+	verify(g.menu and g.route==15,"Fume Bank selected in the normal dock")
+	key(KEY_TAB)
+	verify(g.boat==1,"Dock selection retained separately")
+	if pad_entry:
+		pad(JOY_BUTTON_BACK,true)
+		pad(JOY_BUTTON_BACK,false)
+	else:
+		key(KEY_F8)
+	var r:Node=g.run
+	var b:Node=r.hull
+	verify(g.fume_wing_run and not g.menu and g.boat==0 and r.tick==0 and r.crew.aboard()==2 and not g._ranked_origin(),"Fume Wing launches at the actual dock on a fresh stock hull")
+	var snap := {}
+	var capture := ""
+	gas(1)
+	for i in range(5000):
+		if r.done!="": break
+		var braced: bool = line=="safe" or (line=="stunt" and g.fume_wing.swat_tick>=0) or (line=="late" and (b.position.x<1950.0 or g.fume_wing.swat_tick>=0))
+		pad(JOY_BUTTON_LEFT_SHOULDER,braced)
+		await physics_frame
+		if snap.is_empty() and g.fume_wing.swat_tick>=0:
+			snap={"x":b.position.x,"air":b.air_time,"wet":b.wet,"swat":g.fume_wing.swat_tick}
+		if line=="stunt" and g.fume_wing.swat_tick==r.tick:
+			var dir := OS.get_environment("FUME_WING_FRAMES")
+			if not dir.is_empty():
+				await process_frame
+				await RenderingServer.frame_post_draw
+				capture=dir.path_join("wing-contact.png")
+				verify(root.get_texture().get_image().save_png(capture)==OK,"Native contact screenshot")
+	gas(0)
+	pad(JOY_BUTTON_LEFT_SHOULDER,false)
+	var row := {"line":line,"outcome":g.fume_wing.result(r),"tick":r.tick,"swat":g.fume_wing.swat_tick,
+		"bank":g.fume_wing.bank_tick,"crew":r.crew.aboard(),"contact":snap,"loss":r.loss_cause}
+	print("FUME WING ",JSON.stringify(row))
+	verify(r.done=="HOME" and r.crew.aboard()==(1 if line=="late" else 2) and not g._eligible_for_best() and r.stars==0,"Actual rescue arrival, no campaign credit")
+	if line=="safe": verify(row.outcome=="SAFE RESCUE" and row.swat<0,"Safe braced line without a swat")
+	if line=="stunt": verify(row.outcome=="STUNT AND RESCUE" and row.bank>row.swat and row.swat>0,"Native contact, stable supported landing, then both riders home")
+	if line=="loose": verify(row.outcome=="SAFE RESCUE" and row.swat>0 and row.bank<0,"A hit without a controlled landing is not a stunt clear")
+	if line=="late": verify(row.outcome=="RESCUE MISSED" and row.loss=="HARD LANDING","Late unbracing exposes the real hard-landing failure")
+	var d:=OS.get_environment("FUME_WING_FRAMES")
+	if not d.is_empty():
+		for i in 95:
+			if g._finish_wait==0.0: break
+			await physics_frame
+		await RenderingServer.frame_post_draw
+		verify(root.get_texture().get_image().save_png(d.path_join("wing-"+line+".png"))==OK,"Visible results at the dock")
+	key(KEY_R)
+	verify(g.fume_wing_run and g.run!=r and g.fume_wing.swat_tick<0 and g.run.tick==0,"Retry starts the same job, fully reset")
+	key(KEY_ESCAPE)
+	verify(g.menu and g.route==15 and g.boat==1 and not g.fume_wing_run,"Back restores the original dock and selected boat")
+	g.queue_free()
+	await process_frame
+	await physics_frame
+	return row
+func go() -> void:
+	if "--isolated-fume-wing" not in OS.get_cmdline_user_args() or FileAccess.file_exists(SLOT):
+		quit(2)
+		return
+	for line: String in ["safe","stunt","loose","late"]:
+		if OS.get_environment("FUME_WING_CASE").is_empty() or line==OS.get_environment("FUME_WING_CASE"):
+			await run_arm(line,line!="safe")
+	verify(not FileAccess.file_exists(SLOT),"Neither line writes campaign records")
+	print("FUME WING CHECKS ",checks," failures ",errors)
+	quit(int(errors>0))

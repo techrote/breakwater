@@ -184,7 +184,10 @@ func _dock() -> void:
 	_text(65,302,"LEG %d/4"%(ui.practice_slot+1),ICE)
 	_button(123,296,42,("R1" if ui.pad_prompt else ">"),KEY_BRACKETRIGHT,ICE)
 	_button(174,296,116,("UP  PRACTICE" if ui.pad_prompt else "B  PRACTICE"),KEY_B,LEMON)
-	_button(296,296,76,("VIEW FOWL" if ui.pad_prompt else "F4 FOWL"),KEY_F4,CYAN)
+	if ui.route==Hazard.FUME_BANK:
+		_button(296,296,76,("VIEW WING" if ui.pad_prompt else "F8 WING"),KEY_F8,CYAN)
+	else:
+		_button(296,296,76,("VIEW FOWL" if ui.pad_prompt else "F4 FOWL"),KEY_F4,CYAN)
 	_button(293,274,82,"F12 LEE TOW",KEY_F12,CYAN)
 	_button(377,296,93,"DOWN CARGO" if ui.pad_prompt else "F3 CARGO",KEY_F3,LEMON)
 	_button(477,296,72,"Y BAR 2",KEY_Y,LEMON)
@@ -306,9 +309,9 @@ func jet_status_text() -> String:
 func _draw_route_progress(r: Node, b: Node) -> void:
 	_bar(239,14,215,3,NAVY)
 	var progress: float = r.distance
-	var course_progress: bool = not (ui.cargo_run or (ui.intercept_run and not ui.heroic_run) or ui.dive_survey_run)
+	var course_progress: bool = not (ui.cargo_run or (ui.intercept_run and not ui.heroic_run and not ui.fume_wing_run) or ui.dive_survey_run)
 	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-TRACK_START)/(ui.cargo_job.berth_right-158.0),0,1)
-	elif ui.intercept_run and not ui.heroic_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
+	elif ui.intercept_run and not ui.heroic_run and not ui.fume_wing_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
 	elif ui.dive_survey_run: progress = ui.dive_survey_progress()
 	var tip := roundi(215*progress)
 	_bar(239,14,int(215*progress) if course_progress else tip,3,CYAN)
@@ -339,7 +342,7 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"WING" if ui.fume_wing_run else "RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_draw_route_progress(r,b)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
 	_text(510,13,"U/S",ICE)
@@ -356,7 +359,8 @@ func _draw() -> void:
 		if ui.dive_survey_run: badge = "DEEP SURVEY / UNRANKED" if ui.deep_survey_run else "SURVEY / UNRANKED"
 		if ui.outer_bar_run: badge = "BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED"
 		if ui.cargo_run: badge = "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
-		if ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
+		if ui.fume_wing_run: badge = "FUME WING / UNRANKED"
+		elif ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
 		_text(18,40,badge,LEMON)
 		if ui.practice_run:
 			_ribbon(9,53,174,15,INK)
@@ -378,7 +382,10 @@ func _draw() -> void:
 		_text(18,57,ui.cape_reserve_cue(),CYAN)
 	if not show_results and ui.intercept_run:
 		_ribbon(190,35,216,16,INK)
-		if ui.heroic_run:
+		if ui.fume_wing_run:
+			var brace := ("RB" if ui.pad_swap_shoulders else "LB") if ui.pad_prompt else "SPACE"
+			_text(198,39,ui.fume_wing.status(r,brace),CYAN)
+		elif ui.heroic_run:
 			var score: Dictionary = ui.heroic_ledger.snapshot()
 			var line := heroic_approach_line(b.position.x,b.stern_boost_ready)
 			if b.position.x >= Intercept.LIMIT_X: line = "KEEP BOTH CREW / DRIVE HOME"
@@ -610,6 +617,21 @@ func _card() -> void:
 	var rect := _score_rect(hull_screen.x)
 	var x := rect.position.x
 	var y := rect.position.y
+	if ui.fume_wing_run:
+		var outcome: String = ui.fume_wing.result(r)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if outcome=="STUNT AND RESCUE" else LEMON if outcome=="SAFE RESCUE" else RED)
+		_text(x+10,y+9,"FUME BANK / WING RUN",ICE)
+		_text(x+10,y+22,outcome,PAPER,2)
+		var detail := "NO BOW HIT / SAFE LINE COUNTS"
+		if not r.loss_cause.is_empty(): detail = "FIRST LOSS / "+r.loss_cause
+		elif ui.fume_wing.bank_tick>=0: detail = "BOW HIT / LANDING BANKED"
+		elif ui.fume_wing.swat_tick>=0: detail = "BOW HIT / LANDING NOT BANKED"
+		_text(x+10,y+43,detail,ICE)
+		_text(x+10,y+57,"HELD %d/%d / %s S ACTIVE"%[n,capacity,_time(r.tick)],ICE)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
+		return
 	if ui.heroic_run:
 		var score: Dictionary = ui.heroic_ledger.snapshot()
 		var doubled := int(score.multiplier) == 2

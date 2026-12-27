@@ -14,6 +14,7 @@ class Job extends Node:
 	var cargo_run := false
 	var intercept_run := false
 	var heroic_run := false
+	var fume_wing_run := false
 	var dive_survey_run := false
 	var cargo_job := {"berth_right": 950.0}
 	var route := 0
