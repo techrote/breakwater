@@ -290,6 +290,8 @@ func cape_reserve_result() -> String:
 
 func cape_beacon_summary() -> String:
 	if not is_instance_valid(cape_beacon): return ""
+	if cape_beacon.recovery_tick>=0:
+		return "RESCUE FLOAT DELIVERED" if run.done=="HOME" and run.crew.aboard()==2 else "FLOAT / RESCUE NOT BANKED"
 	if run.done=="HOME" and run.crew.aboard()==2 and cape_beacon.bank_tick>=0: return "AIR BEACON DELIVERED"
 	if cape_beacon.pickup_tick>=0: return "BEACON / RESCUE NOT BANKED"
 	return "AIR BEACON MISSED"
@@ -297,6 +299,9 @@ func cape_beacon_summary() -> String:
 func cape_reserve_cue() -> String:
 	var count: int = run.hull.stern_boost_count
 	var x: float = run.hull.position.x
+	if is_instance_valid(cape_beacon) and run.crew.aboard()==2:
+		var recovery_cue:=cape_beacon.recovery_cue(run)
+		if not recovery_cue.is_empty(): return recovery_cue
 	if count>1: return "EXTRA BURN / STILL GET HOME"
 	if count==1:
 		if cape_reserve_ignition_x<CAPE_RESERVE_OPEN: return "EARLY BURN / STILL GET HOME"

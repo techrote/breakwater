@@ -29,7 +29,9 @@ func shot(name: String) -> void:
 	if capture_root.is_empty(): return
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(capture_root.path_join(name+".png"))==OK,name+" frame")
-func drive(launch_x: float) -> Dictionary:
+func burn_visual(launch_x: float) -> bool:
+	return launch_x==1470.0
+func drive(launch_x: float, recover: bool = false) -> Dictionary:
 	var r: Node=g.run
 	var hull: RigidBody2D=r.hull
 	var id:=hull.get_rid()
@@ -40,11 +42,17 @@ func drive(launch_x: float) -> Dictionary:
 	var first_wet:=1.0
 	var first_supported:=true
 	var first_touch:=false
+	var recovery_seen:=false
+	var recovery_approach:=false
+	var rushed_contact:=false
+	var recovery_guide:=false
 	pad(JOY_BUTTON_LEFT_SHOULDER,true)
 	power(1.0)
 	for i in 2300:
 		if not r.done.is_empty():break
 		var x:float=hull.position.x
+		if recover:
+			power(0.20 if x>=2000.0 and beacon.recovery_tick<0 and x<2410.0 else 1.0)
 		pad(JOY_BUTTON_RIGHT_SHOULDER,launch_x>0.0 and x>=launch_x and hull.get("stern_boost_count")==0)
 		seen_guide=seen_guide or g.cape_reserve_cue()=="REACH THE AIR BEACON"
 		if launch_x==1300.0 and not seen_air and x>=1379.0 and x<1386.0: await shot("cape-air-approach")
@@ -57,13 +65,21 @@ func drive(launch_x: float) -> Dictionary:
 		if not seen_bank and beacon.bank_tick>=0:
 			seen_bank=true
 			if launch_x==1300.0: await shot("cape-supported-landing")
+		recovery_guide=recovery_guide or g.cape_reserve_cue()=="AMBER FLOAT / EASE + BRACE"
+		rushed_contact=rushed_contact or beacon.recovery_contact
+		if burn_visual(launch_x) and not recovery_approach and x>=2260.0 and beacon.recovery_tick<0:
+			recovery_approach=true
+			await shot("cape-surface-approach")
+		if recover and not recovery_seen and beacon.recovery_tick>=0:
+			recovery_seen=true
+			if burn_visual(launch_x): await shot("cape-surface-recovery")
 		await physics_frame
 	power(0.0)
 	pad(JOY_BUTTON_LEFT_SHOULDER,false)
 	pad(JOY_BUTTON_RIGHT_SHOULDER,false)
 	var row: Dictionary={"command":launch_x,"ignition":g.cape_reserve_ignition_x,"pickup":beacon.pickup_tick,"bank":beacon.bank_tick,
 		"overlap":first_touch,"dry_pickup":first_wet<.12 and not first_supported,"outcome":r.done,"result":g.cape_reserve_result(),
-		"beacon":g.cape_beacon_summary(),"crew":r.crew.aboard(),"ticks":r.tick,"same_hull":id==hull.get_rid(),"ranked":g._ranked_origin(),"seen_guide":seen_guide}
+		"recover":recover,"rushed_contact":rushed_contact,"recovery_tick":beacon.recovery_tick,"recovery_speed":beacon.recovery_speed,"recovery_guide":recovery_guide,"beacon":g.cape_beacon_summary(),"crew":r.crew.aboard(),"ticks":r.tick,"same_hull":id==hull.get_rid(),"ranked":g._ranked_origin(),"seen_guide":seen_guide}
 	print("CAPE BEACON ",JSON.stringify(row))
 	return row
 func go() -> void:
@@ -77,14 +93,18 @@ func go() -> void:
 	for i in 4:tap(KEY_LEFT)
 	check(g.route==14 and g.menu,"real Black Cape dock")
 	tap(KEY_Z)
-	for burn: float in [1300.0,1280.0,-1.0]:
-		check(g.cape_reserve_run and g.cape_beacon.pickup_tick<0 and g.cape_beacon.bank_tick<0,"fresh job starts with an unclaimed beacon")
-		var s:=await drive(burn)
+	for burn: float in [1300.0,1280.0,-1.0,-2.0,1470.0]:
+		check(g.cape_reserve_run and g.cape_beacon.pickup_tick<0 and g.cape_beacon.bank_tick<0 and g.cape_beacon.recovery_tick<0,"fresh job starts with an unclaimed beacon")
+		var s:=await drive(burn,burn==-2.0 or burn==1470.0)
 		check(s.outcome=="HOME" and s.crew==2 and s.same_hull and not s.ranked,"real same-hull two-rider return")
-		if burn>0:
+		if burn==1300.0 or burn==1280.0:
 			check(s.pickup>=0 and s.bank>s.pickup and s.dry_pickup and s.overlap and s.seen_guide,"real dry overlap followed by a supported landing")
 			check(s.beacon=="AIR BEACON DELIVERED" and s.result=="RESERVE CLEARED","stunt and existing Reserve checked independently")
+		elif burn==-2.0 or burn==1470.0:
+			if burn>0: check(s.ignition>=burn and s.ignition<=g.CAPE_RESERVE_CLOSE,"late jet actually fired within the one-burn corridor")
+			check(s.pickup<0 and s.recovery_tick>=0 and s.recovery_guide and s.recovery_speed<=185.0 and s.beacon=="RESCUE FLOAT DELIVERED","surface line uses real low-speed contact, and returns two riders")
 		else:
+			check(s.rushed_contact and s.recovery_tick<0,"a real fast overlap cannot bank the float")
 			check(s.pickup<0 and s.bank<0 and s.result=="JET NOT USED","safe rescue cannot collect the airborne pickup or clear Reserve")
 		tap(KEY_R)
 	tap(KEY_ESCAPE)
