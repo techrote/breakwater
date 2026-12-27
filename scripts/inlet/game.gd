@@ -92,6 +92,8 @@ const CAPE_RESERVE_CLOSE := 1500.0
 const CAPE_RESERVE_TICKS := 1170
 var cape_reserve_run := false
 var cape_reserve_ignition_x := -1.0
+const CapeBeacon := preload("res://scripts/inlet/cape_beacon.gd")
+var cape_beacon: CapeBeacon
 var _cape_return_boat := 0
 var heavy_crew_run := false
 var _bar_return_route := 0
@@ -286,6 +288,12 @@ func cape_reserve_result() -> String:
 	if run.tick>CAPE_RESERVE_TICKS: return "OUTSIDE TIME"
 	return "RESERVE CLEARED"
 
+func cape_beacon_summary() -> String:
+	if not is_instance_valid(cape_beacon): return ""
+	if run.done=="HOME" and run.crew.aboard()==2 and cape_beacon.bank_tick>=0: return "AIR BEACON DELIVERED"
+	if cape_beacon.pickup_tick>=0: return "BEACON / RESCUE NOT BANKED"
+	return "AIR BEACON MISSED"
+
 func cape_reserve_cue() -> String:
 	var count: int = run.hull.stern_boost_count
 	var x: float = run.hull.position.x
@@ -293,6 +301,10 @@ func cape_reserve_cue() -> String:
 	if count==1:
 		if cape_reserve_ignition_x<CAPE_RESERVE_OPEN: return "EARLY BURN / STILL GET HOME"
 		if cape_reserve_ignition_x>CAPE_RESERVE_CLOSE: return "LATE BURN / STILL GET HOME"
+		if is_instance_valid(cape_beacon):
+			if cape_beacon.bank_tick>=0: return "BEACON BANKED / BOTH HOME"
+			if cape_beacon.pickup_tick>=0: return "BEACON CAUGHT / LAND BRACED"
+			if x<CapeBeacon.POSITION.x+65.0: return "REACH THE AIR BEACON"
 		return "BURN USED / BRACE HOME"
 	if x<CAPE_RESERVE_OPEN: return "SAVE JET / WAIT FOR MINT BUOY"
 	if x>CAPE_RESERVE_CLOSE: return "MISSED WINDOW / GET HOME"
@@ -787,6 +799,7 @@ func _build(dock: bool) -> void:
 		boat = _moor_return_boat
 		still_mooring_run = false
 	cape_reserve_ignition_x = -1.0
+	cape_beacon = null
 	if dock and cape_reserve_run:
 		boat = _cape_return_boat
 		cape_reserve_run = false
@@ -848,6 +861,9 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
+	if cape_reserve_run:
+		cape_beacon=CapeBeacon.new()
+		run.add_child(cape_beacon)
 	if sluice_run:
 		sluice=Sluice.new()
 		sluice.z_index=3
@@ -1479,6 +1495,7 @@ func _physics_process(delta: float) -> void:
 	_step_still_mooring()
 	if cape_reserve_run:
 		if cape_reserve_ignition_x<0.0 and run.hull.stern_boost_count>0: cape_reserve_ignition_x = reserve_x
+		if is_instance_valid(cape_beacon): cape_beacon.step(run,cape_reserve_ignition_x,CAPE_RESERVE_OPEN,CAPE_RESERVE_CLOSE)
 		if not run.done.is_empty(): run.stars = 0
 	if sluice_run:
 		sluice.step(run.sea,run.tick,run.braced)

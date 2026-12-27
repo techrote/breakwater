@@ -150,7 +150,7 @@ func _dock() -> void:
 		_text(332,173,"STEADY AT BUOYS / EASE BOTH HOME",ICE)
 	if ui.route==ui.CAPE_RESERVE_ROUTE:
 		_button(321,150,303,("LT" if ui.pad_prompt else "Z")+" CAPE RESERVE / ONE BURN / UNRANKED",KEY_Z,CYAN)
-		_text(332,173,"BOTH HOME / MINT TO AMBER / "+_time(ui.CAPE_RESERVE_TICKS)+"S",ICE)
+		_text(332,173,"BOTH HOME / AIR BEACON OPTIONAL",ICE)
 	_button(16,102,182,"HEROIC / FIELD GUIDE" if ui.pad_prompt else "F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
 	_button(204,102,104,"START SLUICE" if ui.pad_prompt else "F9 BLACK SLUICE",KEY_F9,CYAN)
 	var brace_mode := "TOGGLE" if ui.toggle_brace else "HOLD"
@@ -742,6 +742,7 @@ func _card() -> void:
 		_text(x+10,y+22,reserve,PAPER,2)
 		_text(x+10,y+43,"CREW %d/2 / BURNS %d/1"%[n,r.hull.stern_boost_count],ICE)
 		_text(x+10,y+58,"TIME %sS / %sS TARGET"%[_time(r.tick),_time(ui.CAPE_RESERVE_TICKS)],LEMON)
+		_text(x+10,y+68,ui.cape_beacon_summary(),CYAN)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
