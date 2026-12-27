@@ -2,6 +2,8 @@ extends RefCounted
 ## Actual Fume Bank rescue, with a bonus for a native bow contact and settled landing.
 const LIFT := 1950.0
 const SETTLE := 2170.0
+const EXIT_OPEN := 2540.0
+const EXIT_CLOSE := 2810.0
 const TARGET := 2
 const HOLD_TICKS := 12
 const HOLD_TRAVEL := 12.0
@@ -13,11 +15,18 @@ var stable_origin := 0.0
 var bank_tick := -1
 var crossed_approach := false
 var last_tick := -1
+var jet_count := 0
+var exit_tick := -1
+var exit_airborne := false
+var exit_bank_tick := -1
+var exit_stable := 0
+var exit_origin := 0.0
 
 func step(run: Node) -> void:
 	if not run.launched or run.tick<=last_tick: return
 	last_tick = run.tick
 	var hull: RigidBody2D = run.hull
+	_step_jet_exit(run,hull)
 	crossed_approach = crossed_approach or hull.position.x>=LIFT
 	if not target.is_valid():
 		for row: Dictionary in run.hazards.targets():
@@ -39,8 +48,34 @@ func step(run: Node) -> void:
 	if stable_ticks>=HOLD_TICKS and hull.position.x-stable_origin>=HOLD_TRAVEL:
 		bank_tick=run.tick
 
-func status(run: Node, brace: String) -> String:
-	if bank_tick>=0: return "STUNT BANKED / BRING BOTH HOME"
+func _step_jet_exit(run: Node, hull: RigidBody2D) -> void:
+	var fired: bool = int(hull.get("stern_boost_count"))>jet_count
+	jet_count = int(hull.get("stern_boost_count"))
+	if bank_tick<0 or exit_bank_tick>=0 or run.crew.aboard()!=run.crew.total(): return
+	if fired and exit_tick<0 and run.braced and hull.position.x>=EXIT_OPEN and hull.position.x<=EXIT_CLOSE:
+		exit_tick = run.tick
+	if exit_tick<0: return
+	if not hull.get("stern_supported") and float(hull.get("air_time"))>=0.08 and float(hull.get("wet"))<0.12:
+		exit_airborne = true
+	if not exit_airborne: return
+	var stable: bool = run.braced and hull.get("stern_supported") and float(hull.get("wet"))>=0.12 \
+		and absf(wrapf(hull.rotation,-PI,PI))<0.45 and hull.linear_velocity.x>=15.0
+	if not stable:
+		exit_stable=0
+		return
+	if exit_stable==0: exit_origin=hull.position.x
+	exit_stable+=1
+	if exit_stable>=HOLD_TICKS and hull.position.x-exit_origin>=HOLD_TRAVEL:
+		exit_bank_tick=run.tick
+
+func status(run: Node, brace: String, jet := "SHIFT") -> String:
+	if exit_bank_tick>=0: return "JET EXIT BANKED / BOTH HOME"
+	if exit_tick>=0 and run.crew.aboard()==run.crew.total(): return "JET EXIT / LAND BRACED "+brace
+	if bank_tick>=0:
+		var x: float = run.hull.position.x
+		if x>=EXIT_OPEN and x<=EXIT_CLOSE and run.hull.stern_boost_ready: return "MINT BUOY / BRACE + JET "+jet
+		if x<EXIT_OPEN: return "STUNT BANKED / JET AT MINT BUOY"
+		return "STUNT BANKED / BRING BOTH HOME"
 	if swat_tick>=0 and run.tick-swat_tick<=180 and run.crew.aboard()==run.crew.total():
 		return "BOW HIT / LAND BRACED "+brace
 	if run.hull.position.x>=SETTLE: return "SAFE LINE / BRACE "+brace

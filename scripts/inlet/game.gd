@@ -656,6 +656,8 @@ func _draw() -> void:
 	if fume_wing_run and is_instance_valid(run) and run.done.is_empty():
 		_draw_intercept_gate(FumeWing.LIFT,Color("e1f3ff"),0)
 		_draw_intercept_gate(FumeWing.SETTLE,Color("8ad1ff"),2)
+		if fume_wing.bank_tick>=0 and fume_wing.exit_tick<0 and run.hull.position.x<FumeWing.EXIT_CLOSE:
+			_draw_intercept_gate(FumeWing.EXIT_OPEN,Color("7ce6c5"),1)
 	elif intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
 		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
 		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)

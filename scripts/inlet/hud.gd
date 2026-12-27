@@ -384,7 +384,8 @@ func _draw() -> void:
 		_ribbon(190,35,216,16,INK)
 		if ui.fume_wing_run:
 			var brace := ("RB" if ui.pad_swap_shoulders else "LB") if ui.pad_prompt else "SPACE"
-			_text(198,39,ui.fume_wing.status(r,brace),CYAN)
+			var jet := ("LB" if ui.pad_swap_shoulders else "RB") if ui.pad_prompt else "SHIFT"
+			_text(198,39,ui.fume_wing.status(r,brace,jet),CYAN)
 		elif ui.heroic_run:
 			var score: Dictionary = ui.heroic_ledger.snapshot()
 			var line := heroic_approach_line(b.position.x,b.stern_boost_ready)
@@ -624,6 +625,7 @@ func _card() -> void:
 		_text(x+10,y+22,outcome,PAPER,2)
 		var detail := "NO BOW HIT / SAFE LINE COUNTS"
 		if not r.loss_cause.is_empty(): detail = "FIRST LOSS / "+r.loss_cause
+		elif ui.fume_wing.exit_bank_tick>=0: detail = "JET EXIT / SECOND LANDING BANKED"
 		elif ui.fume_wing.bank_tick>=0: detail = "BOW HIT / LANDING BANKED"
 		elif ui.fume_wing.swat_tick>=0: detail = "BOW HIT / LANDING NOT BANKED"
 		_text(x+10,y+43,detail,ICE)
