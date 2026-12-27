@@ -863,7 +863,7 @@ func _build(dock: bool) -> void:
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
 	run.hull.sandbox_duration = (sandbox_run and sandbox_duration) or dive_survey_run
-	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run
+	run.hull.sandbox_dive = (sandbox_run and sandbox_dive) or dive_survey_run or sluice_run
 	for near: bool in [false,true]:
 		var art := BoatArt.new()
 		art.boat = run.hull
@@ -1127,7 +1127,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif frozen and event.button_index==JOY_BUTTON_X: _key(KEY_R)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
-			if event.button_index==JOY_BUTTON_Y and dive_survey_run and not survey_tap_helm:
+			if event.button_index==JOY_BUTTON_Y and (dive_survey_run or sluice_run) and not survey_tap_helm:
 				_pad_survey_dive = true
 				_take_helm()
 			if event.button_index==JOY_BUTTON_LEFT_STICK: _pad_precision_live = true
@@ -1472,7 +1472,7 @@ func _physics_process(delta: float) -> void:
 	var palm_takeoff := (boost and brace and not Input.is_key_pressed(KEY_G) and palm_bell_active()
 		and absf(reserve_x-PALM_BELL_X)<=25.0 and _palm_face_ready())
 	var old_boosts := run.hull.stern_boost_count
-	var pad_dive := dive_survey_run and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
+	var pad_dive := (dive_survey_run or sluice_run) and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
 	_step_palm_jump(palm_takeoff and run.hull.stern_boost_count>old_boosts)
 	_step_soft_deck()
@@ -1481,7 +1481,7 @@ func _physics_process(delta: float) -> void:
 		if cape_reserve_ignition_x<0.0 and run.hull.stern_boost_count>0: cape_reserve_ignition_x = reserve_x
 		if not run.done.is_empty(): run.stars = 0
 	if sluice_run:
-		sluice.step(run.sea,run.tick)
+		sluice.step(run.sea,run.tick,run.braced)
 		if run.done=="HOME":
 			run.stars=0
 			if run.crew.aboard()!=2: run.done="CREW SHORT"

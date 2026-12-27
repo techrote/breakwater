@@ -30,6 +30,12 @@ var below_for_pass := true
 var above_for_pass := true
 var clearance := 0.0
 var least_cross_depth := 1000.0
+var launch_tick := -1
+var air_tick := -1
+var reentry_tick := -1
+var plunge_tick := -1
+var last_jet := 0
+var jet_line_banked := false
 
 func setup(h: Hull, riders: Node) -> void:
 	ship=h
@@ -80,7 +86,22 @@ func vessel_envelope() -> Rect2:
 	for q: Vector2 in pts: box=box.expand(q)
 	return box
 
-func step(sea: RefCounted,tick: int) -> void:
+func _observe_jet(tick: int, braced: bool) -> void:
+	var fired := ship.stern_boost_count>last_jet
+	last_jet=ship.stern_boost_count
+	if called_tick>=0 or door_hits>0 or bed_hits>0 or crew.aboard()!=2: return
+	if fired and not ship.stern_boost_diving and launch_tick<0 and ship.position.x<X-720 and braced:
+		launch_tick=tick
+	if launch_tick>=0 and air_tick<0 and tick>launch_tick and ship.air_time>=0.08 and ship.wet<0.12 and not ship.stern_supported:
+		air_tick=tick
+	if air_tick>=0 and reentry_tick<0 and tick>air_tick and ship.wet>=0.12 and braced:
+		reentry_tick=tick
+	if fired and ship.stern_boost_diving and reentry_tick>=0 and tick>reentry_tick and not started_pass and braced:
+		plunge_tick=tick
+	if plunge_tick>=0 and through=="SUBMERGED" and recovered:
+		jet_line_banked=true
+
+func step(sea: RefCounted,tick: int, braced := false) -> void:
 	current_tick=tick
 	if called_tick>=0:
 		drop=clampf(float(tick-called_tick-LIFT_DELAY)/LIFT_TICKS,0.0,1.0)*-TRAVEL
@@ -110,12 +131,14 @@ func step(sea: RefCounted,tick: int) -> void:
 		above_for_pass=true
 		wet_cross_ticks=0
 	if not through.is_empty() and prior_wet and clearance<0.0 and ship.wet>0.10 and absf(ship.rotation)<0.40: recovered=true
+	_observe_jet(tick,braced)
 	queue_redraw()
 
-func instruction(call_button := "E", trim := "W+D") -> String:
+func instruction(call_button := "E", trim := "W+D", jet := "SHIFT", dive_jet := "G+SHIFT") -> String:
 	if not through.is_empty():
 		if prior_wet and not recovered:
 			return "STERN CLEAR / EASE POWER OR LIFT BOW"
+		if jet_line_banked: return "JET DIVE BANKED / TAKE BOTH HOME"
 		return "WATERLINE REACHED / KEEP BOTH HOME" if recovered else through+" / KEEP BOTH HOME"
 	if drop < OPEN_DROP: return "GATE OPEN / SURFACE ROUTE"
 	if called_tick >= 0:
@@ -123,6 +146,12 @@ func instruction(call_button := "E", trim := "W+D") -> String:
 		return "%s %.1fS / HOLD OFF"%["LOCK LIFTING" if drop < 0.0 else "LOCK CALLED",ceilf(remaining/6.0)/10.0]
 	if started_pass and clearance > 0.0: return "UNDER GATE / HOLD YOUR LINE"
 	var x := ship.position.x
+	if launch_tick>=0 and plunge_tick<0 and x<X-500.0:
+		if reentry_tick<0: return "JET HOP / LAND BRACED" if air_tick>=0 else "LIFT / HOLD BRACE"
+		if not ship.stern_boost_ready: return "TRIM DOWN / WAIT FOR JET"
+		return "BOW DOWN / "+dive_jet+" AT AMBER"
+	if launch_tick<0 and last_jet==0 and x<X-820.0:
+		return "OPTIONAL JET LINE / PRECISION + BRACE" if x<X-965.0 else jet+" AT MINT / KEEP BRACED"
 	if absf(x-X) < CALL_RANGE: return call_button+" CALL LOCK / OR HOLD DIVE LINE" if clearance < 12.0 else "STAY DEEP / KEEP YOUR LINE"
 	if x >= X-780.0 and x <= X-700.0: return "DIVE HERE / "+trim+" AND BRACE"
 	return "DIVE AT TRIANGLE / LOCK CALL AHEAD"
@@ -141,6 +170,12 @@ func _draw() -> void:
 	var edge:=Color("576871")
 	var deep:=Color("17282c")
 	var approach:=X-735.0
+	for cue in [[X-940.0,Color("91e2c6")],[X-640.0,Color("f6c174")]]:
+		var mark: float=cue[0]
+		var tint: Color=cue[1]
+		draw_line(Vector2(mark,192),Vector2(mark,232),edge,4)
+		draw_colored_polygon(PackedVector2Array([Vector2(mark-7,192),Vector2(mark+7,192),Vector2(mark,204)]),tint)
+		draw_rect(Rect2(mark-4,212,8,3),tint)
 	draw_line(Vector2(approach,226),Vector2(approach,252),Color("254452"),4)
 	draw_rect(Rect2(approach-7,242,14,5),Color("2f6979"))
 	draw_colored_polygon(PackedVector2Array([Vector2(approach-8,220),Vector2(approach+8,220),Vector2(approach,232)]),Color("a6dedf"))
