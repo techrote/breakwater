@@ -10,6 +10,8 @@ const LIFT_DELAY := 225
 const LIFT_TICKS := 90
 const TRAVEL := 151.0
 const OPEN_DROP := -125.0
+const LATE_PLUNGE_X := X-525.0
+const STAND_OFF_X := X-275.0
 var door: AnimatableBody2D
 var floor_body: StaticBody2D
 var ship: Hull
@@ -36,6 +38,9 @@ var reentry_tick := -1
 var plunge_tick := -1
 var last_jet := 0
 var jet_line_banked := false
+var late_plunge := false
+var surface_recovery_armed := false
+var stand_off_ticks := 0
 
 func setup(h: Hull, riders: Node) -> void:
 	ship=h
@@ -69,7 +74,9 @@ func _touch(body: Node) -> void:
 	if body==floor_body: bed_hits+=1
 
 func request() -> void:
-	if called_tick<0 and absf(ship.position.x-X)<CALL_RANGE: called_tick=current_tick
+	if called_tick<0 and absf(ship.position.x-X)<CALL_RANGE:
+		called_tick=current_tick
+		surface_recovery_armed=late_plunge and ship.position.x<X and not started_pass and door_hits==0 and bed_hits==0
 
 func vessel_envelope() -> Rect2:
 	var pts:=PackedVector2Array()
@@ -96,6 +103,8 @@ func _observe_jet(tick: int, braced: bool) -> void:
 		air_tick=tick
 	if air_tick>=0 and reentry_tick<0 and tick>air_tick and ship.wet>=0.12 and braced:
 		reentry_tick=tick
+	if fired and ship.stern_boost_diving and not started_pass and braced and ship.position.x>=LATE_PLUNGE_X:
+		late_plunge=true
 	if fired and ship.stern_boost_diving and reentry_tick>=0 and tick>reentry_tick and not started_pass and braced:
 		plunge_tick=tick
 	if plunge_tick>=0 and through=="SUBMERGED" and recovered:
@@ -107,6 +116,8 @@ func step(sea: RefCounted,tick: int, braced := false) -> void:
 		drop=clampf(float(tick-called_tick-LIFT_DELAY)/LIFT_TICKS,0.0,1.0)*-TRAVEL
 		door.position.y=drop
 	var box:=vessel_envelope()
+	if surface_recovery_armed and drop>=OPEN_DROP and ship.position.x>=STAND_OFF_X-185.0 and box.end.x<=X-WIDTH/2.0-60.0 and absf(ship.linear_velocity.x)<=22.0 and crew.aboard()==2:
+		stand_off_ticks+=1
 	var water: float=sea.height(ship.position.x)
 	# Sea changes across the length of the boat: use the deepest surface in the full envelope.
 	for i in range(0,8):
@@ -134,15 +145,20 @@ func step(sea: RefCounted,tick: int, braced := false) -> void:
 	_observe_jet(tick,braced)
 	queue_redraw()
 
-func instruction(call_button := "E", trim := "W+D", jet := "SHIFT", dive_jet := "G+SHIFT") -> String:
+func surface_recovery() -> bool:
+	return surface_recovery_armed and stand_off_ticks>=18 and through=="SURFACE LOCK" and door_hits==0 and bed_hits==0
+
+func instruction(call_button := "E", trim := "W+D", jet := "SHIFT", dive_jet := "G+SHIFT", brake := "S") -> String:
 	if not through.is_empty():
 		if prior_wet and not recovered:
 			return "STERN CLEAR / EASE POWER OR LIFT BOW"
 		if jet_line_banked: return "JET DIVE BANKED / TAKE BOTH HOME"
+		if surface_recovery(): return "SURFACE RECOVERY / TAKE BOTH HOME"
 		return "WATERLINE REACHED / KEEP BOTH HOME" if recovered else through+" / KEEP BOTH HOME"
 	if drop < OPEN_DROP: return "GATE OPEN / SURFACE ROUTE"
 	if called_tick >= 0:
 		var remaining: int = maxi(0,LIFT_DELAY+floori(-OPEN_DROP/TRAVEL*LIFT_TICKS)+1-(current_tick-called_tick))
+		if surface_recovery_armed and ship.linear_velocity.x>32.0: return "%s BRAKE AT RED / BRACE"%brake
 		return "%s %.1fS / HOLD OFF"%["LOCK LIFTING" if drop < 0.0 else "LOCK CALLED",ceilf(remaining/6.0)/10.0]
 	if started_pass and clearance > 0.0: return "UNDER GATE / HOLD YOUR LINE"
 	var x := ship.position.x
@@ -152,6 +168,7 @@ func instruction(call_button := "E", trim := "W+D", jet := "SHIFT", dive_jet := 
 		return "BOW DOWN / "+dive_jet+" AT AMBER"
 	if launch_tick<0 and last_jet==0 and x<X-820.0:
 		return "OPTIONAL JET LINE / PRECISION + BRACE" if x<X-965.0 else jet+" AT MINT / KEEP BRACED"
+	if late_plunge and x>=LATE_PLUNGE_X and x<X-120.0: return "LATE DIVE? / "+call_button+" LOCK + BRAKE" if absf(x-X)<CALL_RANGE else "LATE DIVE? / EASE POWER"
 	if absf(x-X) < CALL_RANGE: return call_button+" CALL LOCK / OR HOLD DIVE LINE" if clearance < 12.0 else "STAY DEEP / KEEP YOUR LINE"
 	if x >= X-780.0 and x <= X-700.0: return "DIVE HERE / "+trim+" AND BRACE"
 	return "DIVE AT TRIANGLE / LOCK CALL AHEAD"
@@ -191,7 +208,7 @@ func _draw() -> void:
 	draw_rect(Rect2(radio_x-9,190,18,12),deep)
 	draw_rect(Rect2(radio_x-9,190,18,12),signal_tint,false,2.0)
 	draw_arc(Vector2(radio_x,192),12.0,PI*1.24,PI*1.76,8,signal_tint,2.0)
-	var hold_x := X-275.0
+	var hold_x := STAND_OFF_X
 	draw_line(Vector2(hold_x,202),Vector2(hold_x,242),edge,5.0)
 	draw_rect(Rect2(hold_x-10,200,20,7),Color("8bdccc") if drop<OPEN_DROP else Color("dd6d4a"))
 	# Background winch trellis and a readable fixed guide rail; only door and bed collide.

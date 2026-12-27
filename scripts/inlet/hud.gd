@@ -474,7 +474,7 @@ func _draw() -> void:
 			_text(10,331,survey_control_text() if ui.dive_survey_run else cargo_controls() if ui.cargo_run else fowl_controls() if ui.intercept_run else sluice_controls() if ui.sluice_run else ("TRIGGERS DRIVE  STICK TRIM  L3 PRECISION  SHOULDERS BRACE/JET  X THROW" if ui.pad_prompt else "W/S POWER  A/D TRIM  SHIFT BOOST  SPACE BRACE  CTRL PRECISION  X/CLICK THROW"),ICE)
 	if ui.sluice_run and not show_results:
 		_ribbon(9,35,394,16,INK)
-		_text(18,39,ui.sluice.instruction(ui.face_caption(JOY_BUTTON_X),"STICK RIGHT","LB" if ui.pad_swap_shoulders else "RB",ui.face_caption(JOY_BUTTON_Y)+(" + LB" if ui.pad_swap_shoulders else " + RB")) if ui.pad_prompt else ui.sluice.instruction(),LEMON)
+		_text(18,39,ui.sluice.instruction(ui.face_caption(JOY_BUTTON_X),"STICK RIGHT","LB" if ui.pad_swap_shoulders else "RB",ui.face_caption(JOY_BUTTON_Y)+(" + LB" if ui.pad_swap_shoulders else " + RB"),"LT") if ui.pad_prompt else ui.sluice.instruction(),LEMON)
 		_ribbon(412,35,216,16,INK)
 		_text(423,39,("SUBMERGED / TOP %d"%int(ui.sluice.clearance) if ui.sluice.clearance>=12.0 else (("WASH / RISING" if b.linear_velocity.y<-8.0 else "WATERLINE") if ui.sluice.clearance>=-10.0 else "SURFACE")),CYAN)
 	if ui.deep_survey_run and not show_results:
@@ -684,7 +684,10 @@ func _card() -> void:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if home else RED)
 		_text(x+10,y+9,"BLACK SLUICE / CREW DELIVERY",ICE)
 		_text(x+10,y+22,r.done,PAPER,2)
-		_text(x+10,y+43,"JET DIVE + RECOVERY" if ui.sluice.jet_line_banked and home else (ui.sluice.through if not ui.sluice.through.is_empty() else "LOCK NOT CLEARED"),LEMON)
+		var line: String=ui.sluice.through if not ui.sluice.through.is_empty() else "LOCK NOT CLEARED"
+		if home and ui.sluice.jet_line_banked: line="JET DIVE + RECOVERY"
+		elif home and ui.sluice.surface_recovery(): line="LATE DIVE / SURFACE RECOVERY"
+		_text(x+10,y+43,line,LEMON)
 		_text(x+10,y+58,"HELD %d/2 / TIME %sS"%[n,_time(r.tick)],ICE)
 		var sluice_tip: String = ui.sluice.result_hint(r.done,n)
 		if not sluice_tip.is_empty(): _text(x+10,y+67,sluice_tip,LEMON)
