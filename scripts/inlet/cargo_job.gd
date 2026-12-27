@@ -31,6 +31,9 @@ var ship: RigidBody2D
 var cargo_id: RID
 var picked := false
 var loose := false
+var adrift := false
+var tow_breaks := 0
+var spare_used := false
 var secured_x := 0.0
 var settle_ticks := 0
 var ready_to_pick := false
@@ -164,7 +167,7 @@ func step(sea, tick: int, request: bool) -> bool:
 	var arm := tow - ship.position
 	var at_tow := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
 	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
-	ready_to_pick = original and not picked and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
+	ready_to_pick = original and (not picked or adrift) and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
 	_unload_wait = _settle_blocker(sea) if picked else "POSITION"
 	unload_ready = is_instance_valid(link) and _unload_wait.is_empty()
 	if lee_tow and is_instance_valid(link):
@@ -177,7 +180,13 @@ func step(sea, tick: int, request: bool) -> bool:
 			peak_immersion_speed = maxf(peak_immersion_speed, immersion)
 			if immersion > LEE_TOW_LIMIT:
 				_release()
-				outcome = "TOW LINE PARTED"
+				tow_breaks += 1
+				if spare_used:
+					outcome = "SPARE LINE PARTED"
+				else:
+					# The original crate keeps moving. A parted line is not an unload.
+					adrift = true
+					loose = false
 				queue_redraw()
 				return true
 		_was_out = depth < 0.0
@@ -192,8 +201,13 @@ func step(sea, tick: int, request: bool) -> bool:
 		add_child(link)
 		link.node_a = link.get_path_to(ship)
 		link.node_b = link.get_path_to(crate)
+		if adrift:
+			spare_used = true
+			adrift = false
+			_was_out = crate.position.y + 5.0 < sea.height(crate.position.x)
+		else:
+			secured_x = crate.position.x
 		picked = true
-		secured_x = crate.position.x
 		changed = true
 	if loose and not changed:
 		# Off-berth or high-speed dumps do not magically gain custody. The
@@ -207,12 +221,16 @@ func step(sea, tick: int, request: bool) -> bool:
 			settle_ticks = 0
 			if crate.position.x < berth_left-18.0 or crate.position.x > berth_right+24.0 or crate.position.y > 360:
 				outcome = "CARGO LOST"
+	if outcome.is_empty() and adrift and (crate.position.y>360.0 or crate.position.x>berth_right+24.0):
+		outcome = "TOW LINE PARTED"
 	if outcome.is_empty() and (ship.position.x>breakwater or tick>=LIMIT):
-		outcome = "BERTH MISSED" if picked else "CRATE NOT RECOVERED"
+		outcome = "TOW LINE PARTED" if adrift else ("BERTH MISSED" if picked else "CRATE NOT RECOVERED")
 	queue_redraw()
 	return changed
 
 func status_text(action := "E", precision := "CTRL") -> String:
+	if adrift:
+		return "LINE PARTED / %s USE SPARE"%action if ready_to_pick else "LINE PARTED / MATCH CRATE SPEED"
 	if is_instance_valid(link):
 		if _unload_wait == "TOW": return "TOW FARTHER INTO BERTH"
 		if _unload_wait == "ANGLE": return "LET THE CRATE LEVEL OUT"
@@ -236,7 +254,10 @@ func _draw() -> void:
 	# Crate is marked at its actual position; berth posts are fixed in x.
 	var cp := crate.position
 	var p := cp+Vector2(0,-21)
-	draw_polyline(PackedVector2Array([p+Vector2(-5,0),p+Vector2(0,5),p+Vector2(5,0),p+Vector2(0,-5),p+Vector2(-5,0)]),AMBER,1.0)
+	draw_polyline(PackedVector2Array([p+Vector2(-5,0),p+Vector2(0,5),p+Vector2(5,0),p+Vector2(0,-5),p+Vector2(-5,0)]),MINT if adrift and ready_to_pick else (Color("ed8b70") if adrift else AMBER),1.0)
+	if adrift:
+		draw_line(p+Vector2(-9,0),p+Vector2(-16,0),Color("ed8b70"),2.0)
+		draw_line(p+Vector2(9,0),p+Vector2(16,0),Color("ed8b70"),2.0)
 	if is_instance_valid(berth_latch):
 		draw_line(cp,Vector2(cp.x,_sea.height(cp.x)-7.0),MINT,1.0)
 	if is_instance_valid(link):

@@ -7,6 +7,7 @@ func cargo_result_hint(outcome: String) -> String:
 		"BERTH MISSED": return "RELEASE THE CRATE BEFORE THE FAR POST"
 		"CARGO LOST": return "RELEASE SLOW AND LEVEL BETWEEN POSTS"
 		"TOW LINE PARTED": return "EASE OFF BEFORE THE AMBER FLAGS"
+		"SPARE LINE PARTED": return "SPARE GONE / KEEP THE CRATE LOW"
 		_: return ""
 const Type := preload("res://scripts/inlet/letters.gd")
 const Hazard := preload("res://scripts/inlet/hazards.gd")
@@ -669,7 +670,7 @@ func _card() -> void:
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if delivered else RED)
 		_text(x+10,y+9,"STILL REACH / LEE TOW" if ui.lee_tow else "STILL REACH / CARGO RECOVERY",ICE)
 		_text(x+10,y+22,r.done,PAPER,2)
-		_text(x+10,y+43,cargo_result_hint(r.done),LEMON)
+		_text(x+10,y+43,"RECOVERED WITH THE SPARE LINE" if delivered and ui.cargo_job.spare_used else cargo_result_hint(r.done),LEMON)
 		_text(x+10,y+58,"TIME %sS ACTIVE"%_time(r.tick),ICE)
 		_button(x+10,y+79,92,ui.face_caption(JOY_BUTTON_A)+" RETRY" if ui.pad_prompt else "ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,ui.face_caption(JOY_BUTTON_B)+" DOCK" if ui.pad_prompt else "TAB DOCK",KEY_TAB,ICE,true)

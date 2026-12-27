@@ -75,6 +75,9 @@ func arm(kind: String, offset: int = 0) -> void:
 	var rough := false
 	var warned := false
 	var lea := false
+	var broke := false
+	var reseated := false
+	var first_haul := 0.0
 	check(g.lee_tow and c.lee_tow and g.cargo_run and not g._ranked_origin() and crew_before==2,"Lee Tow is a separate two-crew unranked dock path")
 	check(g.run.sea.energy(500)>g.run.sea.energy(780)*8 and c.berth_left>700,"Exposed group gives way to a genuinely lower-energy receiver")
 	for j in offset: await physics_frame
@@ -84,6 +87,30 @@ func arm(kind: String, offset: int = 0) -> void:
 	for i in 1280:
 		await physics_frame
 		if g.run.done!="": break
+		if c.adrift and not broke:
+			broke = true
+			first_haul = c.secured_x
+			check(g.run.done=="" and not c.loose and not is_instance_valid(c.link) and c.crate.get_rid()==id,"First real break leaves the same recoverable crate, not an unloaded scoring crate")
+			queue_capture(kind+"-04-parted")
+		if c.adrift and kind=="recover":
+			key(KEY_CTRL,true)
+			var hull: Node = g.run.hull
+			var error: float = c.crate.position.x-c._tow_point().x
+			var desired: float = clampf(c.crate.linear_velocity.x+error*1.9,-34.0,48.0)
+			key(KEY_W,hull.linear_velocity.x<desired-3.0)
+			key(KEY_S,hull.linear_velocity.x>desired+3.0)
+			if c.ready_to_pick:
+				check(c.status_text()=="LINE PARTED / E USE SPARE","Spare prompt requires the real pickup envelope")
+				tap(KEY_E)
+				await physics_frame
+				await physics_frame
+				reseated = c.spare_used and is_instance_valid(c.link) and c.link.get_node_or_null(c.link.node_b)==c.crate and c.secured_x==first_haul
+				check(reseated,"Reattached the same body without resetting haul distance")
+				key(KEY_S,false)
+				key(KEY_W,true)
+				queue_capture(kind+"-05-relinked")
+			continue
+		if c.adrift and kind=="rush": continue
 		if not c.picked and c.ready_to_pick:
 			pickup_x = c.crate.position.x
 			tap(KEY_E)
@@ -99,7 +126,7 @@ func arm(kind: String, offset: int = 0) -> void:
 				queue_capture(kind+"-00-before-amber")
 			if cx>=370.0 and not rough:
 				rough = true
-				if kind=="rush": key(KEY_CTRL,false)
+				if kind in ["rush","recover"]: key(KEY_CTRL,false)
 				queue_capture(kind+"-01-rough-entry")
 			if rough:
 				var surface: float = g.run.sea.height(cx)
@@ -124,17 +151,18 @@ func arm(kind: String, offset: int = 0) -> void:
 			elif kind=="rush" and cx>=c.berth_right-20.0:
 				tap(KEY_E)
 				dropped = true
-	if kind=="safe":
+	if kind in ["safe","recover"]:
+		if kind=="recover": check(broke and reseated and c.tow_breaks==1,"Precisely one native break and one recovered tow")
 		check(g.run.done=="CARGO DELIVERED" and c.settle_ticks==c.SETTLE and c._receiver_has_cargo(c.crate) and c.berth_latch.get_node_or_null(c.berth_latch.node_b)==c.crate,"Safe tow delivered the same freely settled native crate")
 		check(g.run.crew.aboard()==crew_before and warned and rough and lea and biggest_swell>8.0,"Safe tow crossed the live swell with both crew")
 	elif kind=="rush":
-		check(g.run.done=="TOW LINE PARTED" and c.loose and c.peak_immersion_speed>c.LEE_TOW_LIMIT and not is_instance_valid(c.berth_latch) and c.crate.position.x<c.berth_left,"Rush causes real harsh re-entry and loses custody before the berth")
+		check(g.run.done=="TOW LINE PARTED" and c.adrift and broke and c.peak_immersion_speed>c.LEE_TOW_LIMIT and not is_instance_valid(c.berth_latch) and not c.spare_used,"Ignoring the free same crate loses custody beyond the approach")
 	else:
 		check(g.run.done=="CARGO LOST" and dropped and c.settle_ticks==0,"Premature release cannot earn credit")
-	var expected := "CRATE HELD IN THE BERTH" if kind=="safe" else ("EASE OFF BEFORE THE AMBER FLAGS" if kind=="rush" else "RELEASE SLOW AND LEVEL BETWEEN POSTS")
+	var expected := "CRATE HELD IN THE BERTH" if kind in ["safe","recover"] else ("EASE OFF BEFORE THE AMBER FLAGS" if kind=="rush" else "RELEASE SLOW AND LEVEL BETWEEN POSTS")
 	check(g.hud.cargo_result_hint(g.run.done)==expected,"Debrief matches actual cargo outcome: "+kind)
 	check(c.crate.get_rid()==id,"Result still refers to original crate")
-	print("LEE TOW ",kind," offset=",offset," tick=",g.run.tick," result=",g.run.done," crew=",g.run.crew.aboard()," x=",c.crate.position.x," pickup=",pickup_x," swell=",biggest_swell," reentry=",c.peak_immersion_speed)
+	print("LEE TOW ",kind," breaks=",c.tow_breaks," spare=",c.spare_used," offset=",offset," tick=",g.run.tick," result=",g.run.done," crew=",g.run.crew.aboard()," x=",c.crate.position.x," pickup=",pickup_x," swell=",biggest_swell," reentry=",c.peak_immersion_speed)
 	dump(kind+"-end")
 	for k in [KEY_W,KEY_S,KEY_CTRL,KEY_SPACE]: key(k,false)
 	if visual:
@@ -167,7 +195,7 @@ func main() -> void:
 	var before := Vector2i(g.route,g.boat)
 	await capture("00-dock")
 	tap(KEY_F12)
-	for spec in ([["safe",0],["rush",0]] if visual else [["safe",0],["rush",0],["early",0],["safe",40]]):
+	for spec in ([["recover",0]] if visual else [["safe",0],["recover",0],["rush",0],["early",0]]):
 		var old: RID = g.cargo_job.crate.get_rid()
 		await arm(spec[0],spec[1])
 		check(FileAccess.get_file_as_bytes(SLOT)==seeded,"No ranked file writes")

@@ -44,3 +44,24 @@ The raw-input test approaches normally from the dock, compares precision and
 full-throttle over the same exposed group, and checks an early dump plus a
 second precision start. This demonstrates game behavior, not a human
 playthrough or a claim that every timing is safe.
+
+## Recover a parted Lee Tow
+
+A hard crate re-entry can break the original native pin while the same crate
+keeps floating. Ease off, match the crate's speed, and bring the bow back
+within pickup range. When the crate marker turns mint and **USE SPARE** appears,
+press **E** (or the left face button). You get one spare. A second hard re-entry,
+leaving the floating crate behind at the breakwater, or running out of time
+ends the attempt. Deliberately unloading early is not a line break and does
+not give you a spare-line pickup. Recovering the crate doesn't reset the
+distance already towed or waive the receiver's settle requirement.
+
+On DevRig with ordinary keyboard inputs from the dock, the precision tow
+delivered at tick 447. Full power through the exposed group caused the same
+crate's real water re-entry to part the line, around 128 units/s into the
+surface. Matching speed and attaching the spare saved that crate: both crew
+aboard, 18-tick receiver settle, tick 390 headless and 389 in rendered Godot
+Compatibility. Driving on without retrieving it failed at the breakwater;
+early manual release still failed. That makes the faster, riskier recovery
+possible without making it the only way to deliver. These are scripted
+native inputs, not human controller or performance results.
