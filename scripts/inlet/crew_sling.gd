@@ -51,6 +51,22 @@ func _relative_velocity() -> Vector2:
 	var arm: Vector2 = cleat()-run.hull.global_position
 	return Vector2(rider.vest.linear_velocity)-(Vector2(run.hull.linear_velocity)+arm.orthogonal()*float(run.hull.angular_velocity))
 
+# Read the same physical quantities used by pickup, not a separate success
+# trigger. The overlay is advisory and never steers or changes power.
+func helm() -> Dictionary:
+	if rider==null or rider.root_broken or not is_instance_valid(run): return {}
+	var span := _delta()
+	var length := span.length()
+	if secured:
+		return {"phase":"TOW","direction":"","meter":clampf((length-LINE_REST)/(LINE_LIMIT-LINE_REST),0.0,1.0)}
+	var wet: bool = run.hull.wet >= 0.18 and run.hull.air_time < 0.08
+	var direction := "RIDER ASTERN" if span.x < -6.0 else ("RIDER AHEAD" if span.x > 6.0 else "RIDER LEVEL")
+	var closing := _relative_velocity().length()<=CLOSE_SPEED
+	if not rider.splashed or not wet: return {"phase":"WAIT FOR WATER","direction":direction,"meter":-1.0}
+	if length>PICKUP_RADIUS: return {"phase":"LINE PARTED" if parted else "EASE IN","direction":direction,"meter":-1.0}
+	if not closing: return {"phase":"TOO FAST","direction":direction,"meter":-1.0}
+	return {"phase":"PICKUP","direction":direction,"meter":float(dwell)/HOLD_TICKS}
+
 func step() -> void:
 	if not run.launched or rider==null: return
 	if rider.root_broken:
@@ -126,3 +142,6 @@ func _draw() -> void:
 		draw_line(marker+Vector2(-7,-5),marker,mint,2.0)
 		draw_line(marker,marker+Vector2(7,-5),mint,2.0)
 		draw_arc(body,11+4*glow,0,TAU,24,Color(mint,0.45+0.45*glow),1.0)
+		var guide := helm()
+		if guide.get("phase","")=="PICKUP":
+			draw_arc(body,17,-PI/2,-PI/2+TAU*maxf(.08,float(guide.meter)),24,mint,2.2)

@@ -378,10 +378,7 @@ func _draw() -> void:
 		_ribbon(9,36,190,15,INK)
 		_text(18,40,"CREW SLING / UNRANKED",LEMON)
 		_ribbon(9,53,190,15,INK)
-		_text(18,57,ui.sling.cue(),CYAN)
-		if ui.sling.dwell>0 and not ui.sling.secured:
-			_bar(18,67,164,2,NAVY)
-			_bar(18,67,roundi(164.0*ui.sling.dwell/ui.sling.HOLD_TICKS),2,CYAN)
+		_draw_sling_helm(ui.sling,ui.sling.cue())
 	if not show_results and ui.still_mooring_run:
 		_ribbon(9,36,182,15,INK)
 		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
@@ -391,7 +388,7 @@ func _draw() -> void:
 		_ribbon(9,36,174,15,INK)
 		_text(18,40,"CAPE RESERVE / UNRANKED",LEMON)
 		_ribbon(9,53,174,15,INK)
-		_text(18,57,ui.cape_reserve_cue(),CYAN)
+		_draw_sling_helm(ui.sling,ui.cape_reserve_cue())
 	if not show_results and ui.intercept_run:
 		_ribbon(190,35,216,16,INK)
 		if ui.fume_wing_run:
@@ -528,6 +525,30 @@ func _draw() -> void:
 		_button(324,200,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
 		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
 		_button(324,223,124,(ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "R")+"  RETRY",KEY_R,LEMON)
+
+func _draw_sling_helm(sling: Node, fallback: String) -> void:
+	var guide: Dictionary = sling.helm() if is_instance_valid(sling) else {}
+	if guide.is_empty():
+		_text(18,57,fallback,CYAN)
+		return
+	match str(guide.phase):
+		"PICKUP":
+			var brace := ("RB" if ui.pad_swap_shoulders else "LB") if ui.pad_prompt else "SPACE"
+			if ui.brace_toggle_active(): brace = "BRACE ON"
+			_text(18,57,brace+" / SECURE RIDER",CYAN)
+		"TOW":
+			_text(18,57,"LINE LOAD / EASE HOME",LEMON if guide.meter>.72 else CYAN)
+		"TOO FAST":
+			_text(18,57,"TOO FAST / RELEASE THROTTLE",LEMON)
+		"LINE PARTED":
+			_text(18,57,"LINE PARTED / "+str(guide.direction),LEMON)
+		"WAIT FOR WATER":
+			_text(18,57,"WAIT FOR WATER / "+str(guide.direction),CYAN)
+		_:
+			_text(18,57,str(guide.direction)+" / EASE IN",CYAN)
+	if guide.meter>=0.0:
+		_bar(18,67,154,2,NAVY)
+		_bar(18,67,roundi(154.0*guide.meter),2,LEMON if guide.phase=="TOW" and guide.meter>.72 else CYAN)
 
 func live_first_loss_notice() -> String:
 	var r = ui.run

@@ -43,10 +43,11 @@ func drive(recover: bool) -> Dictionary:
 	var sling: Node=g.sling
 	var initial: Array[int]=[]
 	for rider in r.crew._riders: initial.append(rider.vest.get_instance_id())
-	check(r.crew.aboard()==2 and sling.rider==null,"two seated at dock, no staged rider")
+	check(r.crew.aboard()==2 and sling.rider==null and sling.helm().is_empty(),"two seated at dock, no recovery overlay")
 	var saw_air:=false
 	var saw_loss:=false
 	var took_frame:=false
+	var saw_pickup:=false
 	var distance:=9999.0
 	var loss_angle:=0.0
 	for i in 2600:
@@ -62,6 +63,11 @@ func drive(recover: bool) -> Dictionary:
 				loss_angle=h.rotation
 				await shot("actual-overboard" if recover else "miss-overboard")
 			if recover:
+				var guide: Dictionary=sling.helm()
+				if guide.get("phase","")=="PICKUP" and not saw_pickup and sling.dwell>0:
+					saw_pickup=true
+					check(is_equal_approx(float(guide.meter),float(sling.dwell)/sling.HOLD_TICKS),"pickup meter uses actual dwell")
+					await shot("pickup-window")
 				pad(JOY_BUTTON_LEFT_SHOULDER,true)
 				if sling.secure_tick<0:
 					var target: float=clampf(sling._delta().x*1.6,-65.0,42.0)
@@ -75,12 +81,14 @@ func drive(recover: bool) -> Dictionary:
 					trim=0.0
 					if not took_frame and r.tick>=sling.secure_tick+22:
 						took_frame=true
+						check(guide.get("phase","")=="TOW" and float(guide.meter)>=0.0 and float(guide.meter)<=1.0,"slung rider reports bounded live line load")
 						check(g.hud.live_first_loss_notice()=="CREW IN SLING","tow prompt does not call recovered crew lost")
 						await shot("same-vest-tow")
 		axis(JOY_AXIS_LEFT_X,trim)
 		axis(JOY_AXIS_TRIGGER_RIGHT,maxf(throttle,0.0))
 		axis(JOY_AXIS_TRIGGER_LEFT,maxf(-throttle,0.0))
 		await physics_frame
+	if recover: check(saw_pickup and took_frame,"pickup and tow meters during real rescue")
 	power(0.0)
 	axis(JOY_AXIS_TRIGGER_LEFT,0.0)
 	axis(JOY_AXIS_LEFT_X,0.0)
