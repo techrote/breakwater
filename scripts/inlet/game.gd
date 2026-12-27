@@ -306,7 +306,9 @@ func cape_beacon_summary() -> String:
 	if is_instance_valid(sling) and sling.outcome=="RIDER BROUGHT HOME":
 		return "AIR BEACON + RIDER TOWED" if cape_beacon.bank_tick>=0 else "1 SEATED / 1 TOWED"
 	if cape_beacon.recovery_tick>=0:
-		return "RESCUE FLOAT DELIVERED" if run.done=="HOME" and run.crew.aboard()==2 else "FLOAT / RESCUE NOT BANKED"
+		if run.done=="HOME" and run.crew.aboard()==2:
+			return "SPARE FLOAT DELIVERED" if cape_beacon.spare_recovered else "RESCUE FLOAT DELIVERED"
+		return "FLOAT / RESCUE NOT BANKED"
 	if run.done=="HOME" and run.crew.aboard()==2 and cape_beacon.bank_tick>=0: return "AIR BEACON DELIVERED"
 	if cape_beacon.pickup_tick>=0: return "BEACON / RESCUE NOT BANKED"
 	return "AIR BEACON MISSED"

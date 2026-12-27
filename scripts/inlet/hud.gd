@@ -771,12 +771,14 @@ func _card() -> void:
 		return
 	if ui.cape_reserve_run:
 		var reserve: String = ui.cape_reserve_result()
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if reserve=="RESERVE CLEARED" else (LEMON if reserve=="CREW TOWED HOME" else RED))
-		_text(x+10,y+9,"BLACK CAPE / ONE BURN / UNRANKED",ICE)
-		_text(x+10,y+22,reserve,PAPER,2)
+		var beacon: String = ui.cape_beacon_summary()
+		var surface := beacon in ["RESCUE FLOAT DELIVERED","SPARE FLOAT DELIVERED"]
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if reserve=="RESERVE CLEARED" else (LEMON if reserve=="CREW TOWED HOME" or surface else RED))
+		_text(x+10,y+9,"BLACK CAPE / SURFACE / UNRANKED" if surface else "BLACK CAPE / ONE BURN / UNRANKED",ICE)
+		_text(x+10,y+22,"SURFACE RESCUE" if surface else reserve,PAPER,2)
 		_text(x+10,y+43,"CREW %d/2 / BURNS %d/1"%[n,r.hull.stern_boost_count],ICE)
 		_text(x+10,y+58,("TOW RETURN / %sS"%_time(r.tick) if reserve=="CREW TOWED HOME" else "TIME %sS / %sS TARGET"%[_time(r.tick),_time(ui.CAPE_RESERVE_TICKS)]),LEMON)
-		_text(x+10,y+68,ui.cape_beacon_summary(),CYAN)
+		_text(x+10,y+68,beacon,CYAN)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)

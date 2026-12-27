@@ -6,8 +6,15 @@ const RECOVERY_X := 2360.0
 const RECOVERY_LEAD := 2050.0
 const RECOVERY_RADIUS := 13.0
 const RECOVERY_SPEED := 185.0
+const SPARE_X := 2780.0
+const SPARE_LEAD := 2390.0
+const SPARE_SPEED := 155.0
 var sensor: Area2D
 var recovery: Area2D
+var spare: Area2D
+var using_spare := false
+var spare_recovered := false
+var spare_contact := false
 var recovery_tick := -1
 var recovery_speed := 0.0
 var recovery_contact := false
@@ -22,6 +29,8 @@ func _ready() -> void:
 	sensor=_pickup_area(RADIUS)
 	recovery=_pickup_area(RECOVERY_RADIUS)
 	recovery.position=Vector2(RECOVERY_X-POSITION.x,48.0)
+	spare=_pickup_area(13.0)
+	spare.position=Vector2(SPARE_X-POSITION.x,48.0)
 
 func _pickup_area(radius: float) -> Area2D:
 	var area:=Area2D.new()
@@ -37,21 +46,30 @@ func _pickup_area(radius: float) -> Area2D:
 	return area
 
 func recovery_cue(run: Node) -> String:
-	if recovery_tick>=0: return "FLOAT ABOARD / BOTH HOME"
+	if recovery_tick>=0: return "SPARE ABOARD / BOTH HOME" if spare_recovered else "FLOAT ABOARD / BOTH HOME"
 	if pickup_tick>=0 or run.hull.position.x<RECOVERY_LEAD: return ""
-	if run.hull.position.x>RECOVERY_X+55.0: return "FLOAT MISSED / HEAD HOME"
+	if using_spare:
+		if run.hull.position.x>SPARE_X+55.0: return "FLOATS MISSED / HEAD HOME"
+		if spare_contact: return "SPARE PASSED FAST / EASE EARLIER"
+		return "SPARE FLOAT AHEAD / EASE + BRACE"
 	if recovery_contact: return "TOO FAST / EASE AND BRACE"
 	return "AMBER FLOAT / EASE + BRACE"
 
 func _step_recovery(run: Node, hull: RigidBody2D) -> void:
 	recovery.position.y=run.sea.height(RECOVERY_X)-POSITION.y-2.0
+	spare.position.y=run.sea.height(SPARE_X)-POSITION.y-2.0
 	queue_redraw()
 	if pickup_tick>=0 or recovery_tick>=0: return
+	using_spare=using_spare or hull.position.x>SPARE_LEAD
 	var contact:=recovery.overlaps_body(hull)
+	var spare_touch:=using_spare and spare.overlaps_body(hull)
 	var supported: bool=hull.get("stern_supported") and hull.get("wet")>=0.12
 	var speed:=hull.linear_velocity.length()
 	recovery_contact=contact and speed>RECOVERY_SPEED
-	if contact and supported and run.braced and speed<=RECOVERY_SPEED and absf(hull.rotation)<0.42:
+	spare_contact=spare_touch and speed>SPARE_SPEED
+	if not (supported and run.braced and absf(hull.rotation)<0.42): return
+	if (contact and speed<=RECOVERY_SPEED) or (spare_touch and speed<=SPARE_SPEED):
+		spare_recovered=not contact and spare_touch
 		recovery_speed=speed
 		recovery_tick=run.tick
 
@@ -74,16 +92,20 @@ func step(run: Node, ignition_x: float, launch_begin: float, launch_end: float) 
 	if hold_ticks>=12 and hull.position.x-hold_origin>=12.0:
 		bank_tick=run.tick
 
-func _draw() -> void:
-	var p:=recovery.position
+func _float(p: Vector2, buoy_tint: Color, two_flags: bool) -> void:
 	var wire_tint:=Color("b0c9ca")
-	var buoy_tint:=Color("ffc372")
+	draw_line(p+Vector2(0,-5),p+Vector2(0,-23),wire_tint,1.5)
+	draw_colored_polygon(PackedVector2Array([p+Vector2(0,-24),p+Vector2(12,-21),p+Vector2(0,-15)]),buoy_tint)
+	if two_flags:
+		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-16),p+Vector2(-11,-13),p+Vector2(0,-8)]),buoy_tint)
+	draw_colored_polygon(PackedVector2Array([p+Vector2(-11,-5),p+Vector2(11,-5),p+Vector2(7,5),p+Vector2(-7,5)]),Color("503f32"))
+	draw_line(p+Vector2(-8,0),p+Vector2(8,0),buoy_tint,2.5)
+	draw_circle(p+Vector2(0,-7),3.5,Color("fff1be"))
+
+func _draw() -> void:
 	if pickup_tick<0 and recovery_tick<0:
-		draw_line(p+Vector2(0,-5),p+Vector2(0,-23),wire_tint,1.5)
-		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-24),p+Vector2(12,-21),p+Vector2(0,-15)]),buoy_tint)
-		draw_colored_polygon(PackedVector2Array([p+Vector2(-11,-5),p+Vector2(11,-5),p+Vector2(7,5),p+Vector2(-7,5)]),Color("503f32"))
-		draw_line(p+Vector2(-8,0),p+Vector2(8,0),buoy_tint,2.5)
-		draw_circle(p+Vector2(0,-7),3.5,Color("fff1be"))
+		_float(recovery.position,Color("ffc372"),false)
+		if using_spare: _float(spare.position,Color("8adbe0"),true)
 	var wire:=Color("889fa8")
 	draw_line(Vector2(-18,-34),Vector2(18,-34),wire,2)
 	draw_line(Vector2(-10,-34),Vector2(0,-14),wire,1)
