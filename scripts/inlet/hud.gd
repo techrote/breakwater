@@ -303,6 +303,24 @@ func jet_status_text() -> String:
 		return "G+SHIFT DIVE"
 	return "LAB JET READY" if boat.sandbox_recharge else "JET READY"
 
+func _draw_route_progress(r: Node, b: Node) -> void:
+	_bar(239,14,215,3,NAVY)
+	var progress: float = r.distance
+	var course_progress: bool = not (ui.cargo_run or (ui.intercept_run and not ui.heroic_run) or ui.dive_survey_run)
+	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-TRACK_START)/(ui.cargo_job.berth_right-158.0),0,1)
+	elif ui.intercept_run and not ui.heroic_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
+	elif ui.dive_survey_run: progress = ui.dive_survey_progress()
+	var tip := roundi(215*progress)
+	_bar(239,14,int(215*progress) if course_progress else tip,3,CYAN)
+	if course_progress:
+		for i in 5:
+			_bar(238+roundi(i*53.7),12,3,7,PAPER if r.distance*4>=i else NAVY)
+		_route_ticks(ui.route,239,13,215,1)
+		_bar(237+tip,8,3,13,LEMON)
+	# Job fill and marker must agree. Survey uses validated marks and recovery,
+	# not the boat crossing unrelated campaign checkpoints.
+	_bar(234+tip,8,9,1,LEMON)
+
 func _draw() -> void:
 	if not is_instance_valid(ui) or not is_instance_valid(ui.run):return
 	targets.clear()
@@ -322,18 +340,7 @@ func _draw() -> void:
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
 	_text(191,9,"RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
-	_bar(239,14,215,3,NAVY)
-	var progress: float = r.distance
-	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-138.0)/(ui.cargo_job.berth_right-158.0),0,1)
-	elif ui.intercept_run and not ui.heroic_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
-	elif ui.dive_survey_run: progress = ui.dive_survey_progress()
-	_bar(239,14,int(215*progress),3,CYAN)
-	if not ui.cargo_run and (not ui.intercept_run or ui.heroic_run):
-		for i in 5:
-			_bar(238+roundi(i*53.7),12,3,7,PAPER if r.distance*4>=i else NAVY)
-		_route_ticks(ui.route,239,13,215,1)
-		_bar(237+roundi(215*r.distance),8,3,13,LEMON)
-	_bar(234+roundi(215*r.distance),8,9,1,LEMON)
+	_draw_route_progress(r,b)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
 	_text(510,13,"U/S",ICE)
 	_text(555,6,"%d/%d"%[crew,capacity],PAPER if crew==capacity else RED,2)
