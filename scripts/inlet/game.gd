@@ -654,10 +654,7 @@ func _draw() -> void:
 			if absf(run.hull.position.x-x)<=440.0:
 				_draw_intercept_gate(x,Color("7ce6c5") if x==CAPE_RESERVE_OPEN else Color("ffbd7e"),1 if x==CAPE_RESERVE_OPEN else 2)
 	if fume_wing_run and is_instance_valid(run) and run.done.is_empty():
-		_draw_intercept_gate(FumeWing.LIFT,Color("e1f3ff"),0)
-		_draw_intercept_gate(FumeWing.SETTLE,Color("8ad1ff"),2)
-		if fume_wing.bank_tick>=0 and fume_wing.exit_tick<0 and run.hull.position.x<FumeWing.EXIT_CLOSE:
-			_draw_intercept_gate(FumeWing.EXIT_OPEN,Color("7ce6c5"),1)
+		_draw_fume_wing_course()
 	elif intercept_run and is_instance_valid(run) and run.done.is_empty() and (not heroic_run or run.hull.position.x < InterceptJob.LIMIT_X):
 		_draw_intercept_gate(InterceptJob.TRIM_X,Color("e1f3ff"),0)
 		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)
@@ -694,6 +691,61 @@ func _draw() -> void:
 		draw_line(Vector2(x,y-25),Vector2(x,y+9),tint,1.0)
 		draw_line(Vector2(x,y+13),Vector2(x,y+20),tint,1.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(x,y-25),Vector2(x+7,y-22),Vector2(x,y-18)]),tint)
+
+func _draw_fume_wing_course() -> void:
+	var x: float = run.hull.position.x
+	var intact: bool = run.crew.aboard()==run.crew.total()
+	var pearl := Color("e1f3ff")
+	var lagoon := Color("8ad1ff")
+	var jade := Color("7ce6c5")
+	var amber := Color("ffc672")
+	# These are navigation marks only. The sea, buoyancy and collisions are unchanged.
+	if x<FumeWing.SETTLE:
+		_draw_wing_beacon(FumeWing.APPROACH,pearl,0)
+		_draw_wing_beacon(FumeWing.LIFT,pearl,1)
+	if x<FumeWing.SETTLE+160.0:
+		_draw_wing_beacon(FumeWing.SETTLE,lagoon,2)
+	if not intact or fume_wing.bank_tick<0 or fume_wing.exit_bank_tick>=0: return
+	if fume_wing.exit_tick<0 and x<=FumeWing.EXIT_CLOSE:
+		_draw_wing_beacon(FumeWing.EXIT_OPEN,jade if run.hull.stern_boost_ready else lagoon,3)
+		_draw_wing_beacon(FumeWing.EXIT_CLOSE,amber,4)
+	elif fume_wing.exit_tick>=0:
+		# Keep the visible window tail lit blue as a reference during the second landing.
+		_draw_wing_beacon(FumeWing.EXIT_CLOSE,lagoon,4)
+
+func _draw_wing_beacon(x: float, tint: Color, style: int) -> void:
+	if absf(run.hull.position.x-x)>530.0: return
+	var p := Vector2(x,run.sea.height(x))
+	var dark := Color("142229")
+	if style==0:
+		for i: int in range(3):
+			var stake_x := x+32.0+32.0*i
+			var base := Vector2(stake_x,run.sea.height(stake_x))
+			var top := base-Vector2(0,15+5*i)
+			draw_line(base,top,dark,5.0)
+			draw_line(base,top,tint,2.0)
+			draw_line(top-Vector2(5,0),top+Vector2(5,0),tint,2.0)
+		return
+	var top := p-Vector2(0,35 if style in [1,3] else 23)
+	draw_line(p+Vector2(-8,2),p+Vector2(8,2),dark,5.0)
+	draw_line(p,top,dark,6.0)
+	draw_line(p,top,tint,2.0)
+	match style:
+		1:
+			draw_colored_polygon(PackedVector2Array([top+Vector2(-11,2),top+Vector2(0,-11),top+Vector2(11,2)]),tint)
+			draw_line(top+Vector2(-8,9),top+Vector2(8,9),tint,2.0)
+		2:
+			draw_circle(top,9.0,dark)
+			draw_arc(top,8.0,0.0,TAU,16,tint,3.0,true)
+		3:
+			for h: float in [0.0,13.0]:
+				var c := top+Vector2(0,h)
+				draw_colored_polygon(PackedVector2Array([c+Vector2(0,-8),c+Vector2(9,0),c+Vector2(0,8),c+Vector2(-9,0)]),dark)
+				draw_colored_polygon(PackedVector2Array([c+Vector2(0,-6),c+Vector2(6,0),c+Vector2(0,6),c+Vector2(-6,0)]),tint)
+		4:
+			for h: float in [0.0,7.0]:
+				draw_line(top+Vector2(-7,h),top+Vector2(7,h),dark,5.0)
+				draw_line(top+Vector2(-7,h),top+Vector2(7,h),tint,2.0)
 
 func _draw_intercept_gate(x: float, tint: Color, shape: int) -> void:
 	var y: float = run.sea.height(x)

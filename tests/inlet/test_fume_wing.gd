@@ -55,6 +55,7 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 	var capture := ""
 	var exit_pressed := false
 	var exit_frame := false
+	var checkpoints := {}
 	gas(1)
 	for i in range(5000):
 		if r.done!="": break
@@ -73,6 +74,16 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 				await RenderingServer.frame_post_draw
 				capture=dir.path_join("wing-contact.png")
 				verify(root.get_texture().get_image().save_png(capture)==OK,"Native contact screenshot")
+		if line=="jet_exit":
+			var cue: String = g.fume_wing.status(r,"LB","RB")
+			for pair: Array in [["choice","STUNT / STAY LOOSE"],["settle","BOW HIT"],["lead","JET AT MINT"],["window","MINT WINDOW"],["home","EXIT BANKED"]]:
+				if cue.contains(pair[1]) and not checkpoints.has(pair[0]):
+					checkpoints[pair[0]]=r.tick
+					var output := OS.get_environment("FUME_WING_FRAMES")
+					if not output.is_empty() and pair[0] in ["choice","window"]:
+						await process_frame
+						await RenderingServer.frame_post_draw
+						verify(root.get_texture().get_image().save_png(output.path_join("wing-"+pair[0]+".png"))==OK,"Rendered "+pair[0]+" phase")
 		if line=="jet_exit" and not exit_frame and g.fume_wing.exit_airborne and not OS.get_environment("FUME_WING_FRAMES").is_empty():
 			exit_frame=true
 			await process_frame
@@ -86,6 +97,10 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 	verify(r.done=="HOME" and r.crew.aboard()==(1 if line=="late" else 2) and not g._eligible_for_best() and r.stars==0,"Actual rescue arrival, no campaign credit")
 	if line=="safe": verify(row.outcome=="SAFE RESCUE" and row.swat<0,"Safe braced line without a swat")
 	if line=="stunt": verify(row.outcome=="STUNT AND RESCUE" and row.bank>row.swat and row.swat>0 and row.exit_tick<0,"Native contact, stable supported landing, then both riders home")
+	if line=="jet_exit":
+		var phases := ["choice","settle","lead","window","home"]
+		verify(checkpoints.size()==phases.size() and checkpoints.keys()==phases,"Approach, landing, advance jet warning, window and home cues occur before the relevant actions")
+		print("FUME WING CUES ",JSON.stringify(checkpoints))
 	if line=="jet_exit": verify(row.outcome=="STUNT AND RESCUE" and row.exit_bank>row.exit_tick and row.exit_tick>row.bank and row.jet_count==1 and row.exit_airborne,"Native second jump and supported landing with both crew")
 	if line=="loose": verify(row.outcome=="SAFE RESCUE" and row.swat>0 and row.bank<0,"A hit without a controlled landing is not a stunt clear")
 	if line=="late": verify(row.outcome=="RESCUE MISSED" and row.loss=="HARD LANDING","Late unbracing exposes the real hard-landing failure")

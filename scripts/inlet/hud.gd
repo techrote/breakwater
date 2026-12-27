@@ -426,6 +426,7 @@ func _draw() -> void:
 	if not show_results and ui.soft_deck_enabled() and r.hazards==null:
 		_draw_soft_deck_meter(r.worst)
 	var notice: String = r.toast if r.toast_time>0.0 else ""
+	if ui.fume_wing_run and notice in ["CLEAN LANDING","STRAPS HELD","OUTER BAR","HALFWAY","LAST SET"]: notice=""
 	if ui.route==4 and notice=="TRACTOR CARRIER / WINDUP": notice=""
 	if ui.sluice_run and notice in ["OUTER BAR","HALFWAY","LAST SET"]: notice=""
 	var warning: bool = ui.route!=4 and r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1

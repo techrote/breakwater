@@ -1,5 +1,6 @@
 extends RefCounted
 ## Actual Fume Bank rescue, with a bonus for a native bow contact and settled landing.
+const APPROACH := 1680.0
 const LIFT := 1950.0
 const SETTLE := 2170.0
 const EXIT_OPEN := 2540.0
@@ -69,18 +70,22 @@ func _step_jet_exit(run: Node, hull: RigidBody2D) -> void:
 		exit_bank_tick=run.tick
 
 func status(run: Node, brace: String, jet := "SHIFT") -> String:
-	if exit_bank_tick>=0: return "JET EXIT BANKED / BOTH HOME"
-	if exit_tick>=0 and run.crew.aboard()==run.crew.total(): return "JET EXIT / LAND BRACED "+brace
+	var x: float = run.hull.position.x
+	if run.crew.aboard()<run.crew.total(): return "CREW LOST / RESCUE MISSED"
+	if exit_bank_tick>=0: return "EXIT BANKED / TAKE BOTH HOME"
+	if exit_tick>=0: return "JET EXIT / LAND BRACED "+brace
 	if bank_tick>=0:
-		var x: float = run.hull.position.x
-		if x>=EXIT_OPEN and x<=EXIT_CLOSE and run.hull.stern_boost_ready: return "MINT BUOY / BRACE + JET "+jet
-		if x<EXIT_OPEN: return "STUNT BANKED / JET AT MINT BUOY"
-		return "STUNT BANKED / BRING BOTH HOME"
-	if swat_tick>=0 and run.tick-swat_tick<=180 and run.crew.aboard()==run.crew.total():
+		if x<EXIT_OPEN: return "BRACE "+brace+" / JET AT MINT"
+		if x>EXIT_CLOSE: return "STUNT BANKED / TAKE BOTH HOME"
+		if not run.hull.stern_boost_ready: return "JET NOT READY / TAKE BOTH HOME"
+		return "MINT WINDOW / BRACE + "+jet
+	if swat_tick>=0 and run.tick-swat_tick<=180:
 		return "BOW HIT / LAND BRACED "+brace
-	if run.hull.position.x>=SETTLE: return "SAFE LINE / BRACE "+brace
-	if crossed_approach: return "RIDE THE CREST / BRACE ON HIT"
-	return "SAFE LINE: BRACE / STUNT: RIDE LOOSE"
+	if x>=SETTLE: return "SAFE RESCUE / BRACE "+brace
+	if crossed_approach: return "CREST / BRACE ON CONTACT" if not run.braced else "SAFE LINE / HOLD "+brace
+	if x>=APPROACH:
+		return "STUNT / STAY LOOSE INTO CREST" if not run.braced else "SAFE LINE / HOLD "+brace
+	return "SAFE: HOLD "+brace+" / STUNT: LOOSE"
 
 func result(run: Node) -> String:
 	if run.done!="HOME" or run.crew.aboard()!=run.crew.total(): return "RESCUE MISSED"
