@@ -72,6 +72,8 @@ func run_trials() -> void:
 	check(g.run.done.is_empty() and g.run.split==2 and g.run.crew.aboard()==2 and g.soft_deck_outcome()=="SOFT SPLIT CLEARED","Live trimmed barge earns optional clearance")
 	print("SOFT DECK CAREFUL ",[g.run.done,g.run.crew.aboard(),g.run.tick,careful,g.run.distance,g.soft_deck_outcome()])
 	await capture("soft-deck-earned")
+	var detail_clean: String = g.hud.outer_bar_detail(g.run) if g.hud.has_method("outer_bar_detail") else ""
+	check(detail_clean.begins_with("AIR ") and detail_clean.ends_with("S ACTIVE"),"Clean line keeps flight and active-time detail")
 	check(g.soft_deck_outcome()=="SOFT SPLIT CLEARED","The awarded split latches while the full run continues")
 	tap(KEY_R)
 	check(g.soft_deck_enabled() and g.run.worst==0.0 and g.soft_deck_outcome()=="","Retry clears optional result")
@@ -79,6 +81,11 @@ func run_trials() -> void:
 	check(g.run.split==2 and g.run.first_loss_tick>=0 and g.run.worst>careful and g.soft_deck_outcome()=="CREW SHORT AT HALFWAY","Live untrimmed line loses crew and earns no clearance")
 	print("SOFT DECK UNSAFE ",[g.run.done,g.run.crew.aboard(),g.run.tick,g.run.worst,g.soft_deck_outcome()])
 	await capture("soft-deck-missed")
+	var tick: int = g.run.first_loss_tick
+	var cause: String = g.run.loss_cause
+	var detail: String = g.hud.outer_bar_detail(g.run) if g.hud.has_method("outer_bar_detail") else ""
+	check(tick>=0 and not cause.is_empty() and detail.begins_with("FIRST LOSS ") and detail.ends_with(cause),"Outer Bar two-rider result reads the actual first loss")
+	check(not g._eligible_for_best(),"Failed Outer Bar stays unranked")
 	tap(KEY_ESCAPE)
 	check(g.menu and Vector2i(g.route,g.boat)==dock and not g.soft_deck_enabled(),"Return to original dock")
 	tap(KEY_T)

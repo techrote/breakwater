@@ -567,6 +567,11 @@ func _stunt_debrief() -> String:
 	if ui.cinder_clean_pass(): return "CLEAN ACID PASS / BOTH HOME"
 	return ""
 
+func outer_bar_detail(r: Node) -> String:
+	if r.first_loss_tick>=0 and not r.loss_cause.is_empty():
+		return "FIRST LOSS %sS / %s"%[_time(r.first_loss_tick),r.loss_cause]
+	return "AIR %.2fS  /  %sS ACTIVE"%[r.max_air,_time(r.tick)]
+
 func _debrief(r: Node,n: int) -> String:
 	# Use only the confirmed terminal result, not incidental hazard contacts.
 	if n<2 and r.loss_cause!="":
@@ -674,7 +679,7 @@ func _card() -> void:
 		_text(x+10,y+9,"SQUALL LINE / HEAVY CREW" if ui.heavy_crew_run else "SQUALL LINE / OUTER BAR TRIAL",ICE)
 		_text(x+10,y+22,phrase,PAPER,2)
 		_text(x+10,y+43,"CREW %d/%d  /  PEAK SLAM %.2f"%[n,capacity,r.worst],ICE)
-		var detail := "FIRST LOSS %sS / %s"%[_time(r.first_loss_tick),r.loss_cause] if ui.heavy_crew_run and r.first_loss_tick>=0 else "AIR %.2fS  /  %sS ACTIVE"%[r.max_air,_time(r.tick)]
+		var detail := outer_bar_detail(r)
 		_text(x+10,y+58,_short_title(detail,44),ICE)
 		var bonus: String = ui.soft_deck_outcome()
 		if not bonus.is_empty():
