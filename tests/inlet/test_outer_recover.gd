@@ -46,10 +46,21 @@ func drive(arm: String) -> Dictionary:
 	var splash_tick := -1
 	var first_body := 0
 	var tow_seen := false
+	var shown := {}
+	var phases: Array[String] = []
+	var old_hull_x: float = r.hull.position.x
 	axis(JOY_AXIS_TRIGGER_RIGHT,1.0)
 	while r.done.is_empty() and r.tick<4000:
 		var x: float = r.hull.position.x
-		var jet_x := 2570.0 if arm=="clean" else 2610.0
+		var jet_x: float = game.OUTER_LAUNCH_LEAD if arm=="clean" else 2610.0
+		if arm=="recover" and game.outer_guidance_ready():
+			if old_hull_x<game.OUTER_LAUNCH_LEAD-95.0 and x>=game.OUTER_LAUNCH_LEAD-95.0:
+				shown["lead"]=r.tick
+				await capture("outer-lead-live")
+			if old_hull_x<game.OUTER_LANDING_EDGE.x+30.0 and x>=game.OUTER_LANDING_EDGE.x+30.0:
+				shown["landing"]=r.tick
+				await capture("outer-landing-live")
+		old_hull_x=x
 		if jet_tick<0 and x>=jet_x: jet_tick=r.tick
 		shoulder(JOY_BUTTON_RIGHT_SHOULDER,jet_tick>=0 and r.tick<jet_tick+10)
 		var loose := x>=jet_x and x<jet_x+5.0 and sling.rider==null
@@ -62,6 +73,15 @@ func drive(arm: String) -> Dictionary:
 			if first_body==0: first_body=sling.rider.vest.get_instance_id()
 			if splash_tick<0 and sling.rider.splashed: splash_tick=r.tick
 			if arm=="recover":
+				var guide: Dictionary = sling.outer_approach()
+				if not guide.is_empty() and str(guide.phase) not in phases:
+					phases.append(guide.phase)
+					var same_anchor: bool = Vector2(guide.anchor).is_equal_approx(sling.cleat())
+					var same_offset: bool = Vector2(guide.span).is_equal_approx(sling.rider.vest.global_position-sling.cleat())
+					check(same_anchor and same_offset,"World guidance follows the same cleat and live vest")
+				if guide.get("phase","")=="TOO FAST" and absf(Vector2(guide.span).x)>6.0 and not shown.has("ease"):
+					shown["ease"]=r.tick
+					await capture("outer-sling-ease")
 				var thrust := 1.0
 				if not sling.secured and not sling.rider.root_broken:
 					var desired := clampf((sling._delta().x-5.0)*2.0,-62.0,62.0)
@@ -81,7 +101,7 @@ func drive(arm: String) -> Dictionary:
 	var row := {"arm":arm,"done":r.done,"crew":r.crew.aboard(),"tick":r.tick,"half":game.soft_deck_outcome(),
 		"jet":jet_tick,"burns":r.hull.stern_boost_count,"lift":lift_tick,"land":land_tick,"loss":r.first_loss_tick,
 		"cause":r.loss_cause,"splash":splash_tick,"secure":sling.secure_tick,"outcome":sling.outcome,
-		"span":span,"same_vest":first_body!=0 and first_body==sling.body_id and first_body==sling.rider.vest.get_instance_id()}
+		"span":span,"guide_frames":shown,"guide_phases":phases,"same_vest":first_body!=0 and first_body==sling.body_id and first_body==sling.rider.vest.get_instance_id()}
 	print("OUTER SLING ",JSON.stringify(row))
 	if arm=="recover":
 		for i in 95:
@@ -104,6 +124,7 @@ func run_test() -> void:
 	var dock := Vector2i(game.route,game.boat)
 	key(KEY_Y)
 	check(game.soft_deck_enabled() and not game._ranked_origin(),"Ordinary dock Y launches unranked two-crew Outer Bar")
+	check(not game.outer_guidance_ready(),"Lead and landing guide do not activate at launch before halfway")
 	var subset := OS.get_environment("BREAKWATER_PROOF")
 	if subset.is_empty():
 		var intact: Dictionary = await drive("clean")
@@ -115,12 +136,14 @@ func run_test() -> void:
 	check(rescued.burns==1 and rescued.lift>rescued.jet and rescued.land>rescued.lift and rescued.loss>=rescued.land and rescued.cause=="HARD LANDING","Launch, jet, airy encounter and real adverse landing")
 	check(rescued.half=="SOFT SPLIT CLEARED" and rescued.splash>rescued.loss and rescued.secure>rescued.splash,"Both passed halfway; secure only after the original overboard rider splashes")
 	check(rescued.same_vest and rescued.span>=0.0 and rescued.span<84.0 and not game.sling.rider.root_broken,"Same intact vest arrived within actual line reach")
+	check(rescued.guide_frames.lead<rescued.jet and rescued.guide_frames.landing>rescued.jet,"Wave marks enter during the actual lead and after jet commitment")
+	check("PICKUP" in rescued.guide_phases and "TOW" in rescued.guide_phases and rescued.guide_frames.has("ease"),"Observe fast approach, matching-speed pickup and tow from the physical guide")
 	if subset.is_empty():
 		key(KEY_R)
 		var missed: Dictionary = await drive("press-on")
 		check(missed.done=="HOME" and missed.crew<2 and missed.loss>=0 and not game.outer_sling_home() and missed.secure<0,"Pressing on without brace after the same jump does not earn a recovery")
 	key(KEY_ESCAPE)
-	check(game.menu and game.sling==null and Vector2i(game.route,game.boat)==dock,"Back restores the original dock and disposes of the equipment")
+	check(game.menu and game.sling==null and not game.outer_guidance_ready() and Vector2i(game.route,game.boat)==dock,"Back restores the original dock and disposes of the equipment")
 	check(FileAccess.get_file_as_bytes(SLOT)==seed,"Ranked profile bytes unchanged")
 	game.queue_free()
 	await process_frame

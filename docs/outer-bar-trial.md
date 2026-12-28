@@ -49,3 +49,9 @@ If one crew member is thrown from the two-rider barge after halfway, the same fl
 A standard-input native DevRig run from the default dock hit the early return jet at x2570, rode the wave and took both crew home (34.13 s). Delaying that jet to x2610 gave a hard landing with one rider overboard (tick 1556). The second rider splashed at 1564 and the original vest was secured at 1591. It was still only 16.25 units from the cleat at home (44.62 s). These coordinates identify reproducible inputs, not a guaranteed boost window. The matched press-on-without-brace case sees the same early crossing and genuine landing loss but no sling return. Ranked save bytes stay unchanged.
 
 Run `tests/inlet/test_outer_recover.gd -- --isolated-outer-return` with a fresh profile. It uses normal pad events, not a staged missing passenger, injected forces, or mocked results.
+
+## Reading the return from the water
+
+The tall ice-blue flag rises above the lee on the approach to the amber return buoy. It marks a launch reference, not an automatic jump or a guarantee. Downstream, short striped floats and amber water dashes show the landing stretch; they follow the same travelling wave surface as the hull, and do not act as ramps or collisions. Use the lower line to watch the water coming up to meet the bow.
+
+If a rider falls, chevrons at the cleat point toward the actual vest, including when it goes astern beyond the camera. Amber means the closing speed is too high. The arc appears as the wet pickup comes into reach, and the undivided rope replaces the approach marks once the rider is secured. A more amber rope indicates rising load; ease down if it tightens. The marks do not change contact forces, brace, thrust, pickup distances or finish rules.

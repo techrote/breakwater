@@ -125,6 +125,48 @@ func cue() -> String:
 	if _delta().x < -35.0: return "OVERSHOT / BACK UP"
 	return "EASE TO MINT STROBE / BRACE"
 
+# Project the live approach onto the craft/vest pair. Nothing here adds
+# forces or changes the existing physical window for pickup.
+func outer_approach() -> Dictionary:
+	if not is_instance_valid(run) or not run.sea.outer_return: return {}
+	var guide := helm()
+	if guide.is_empty(): return {}
+	var offset := _delta()
+	var phase: String = guide.phase
+	var fast := phase=="TOO FAST" or (not secured and _relative_velocity().length()>CLOSE_SPEED)
+	return {"anchor":cleat(),"span":offset,"phase":phase,"load":float(guide.meter),"fast":fast}
+
+func _draw_outer_approach(guide: Dictionary) -> void:
+	var anchor := to_local(guide.anchor)
+	var span: Vector2 = guide.span
+	var phase: String = guide.phase
+	var ink := Color("172631")
+	var mint := Color("97ffd1")
+	var amber := Color("ffc672")
+	if phase=="TOW":
+		var load: float = guide.load
+		var color := mint.lerp(amber, smoothstep(.40,.90,load))
+		draw_line(anchor,anchor+span,ink,5.0)
+		draw_line(anchor,anchor+span,color,2.5)
+		draw_circle(anchor,4.0,color)
+		return
+	if absf(span.x)>6.0:
+		# The cue stays on-screen at the cleat even if the rider is astern
+		# outside the camera. Three chevrons point to the actual vest side.
+		var side := signf(span.x)
+		var color := amber if guide.fast else mint
+		var cursor := anchor+Vector2(side*11.0,-18.0)
+		for i: int in range(3):
+			var tip := cursor+Vector2(side*9.0*float(i),0)
+			var a := tip+Vector2(-side*4.0,-4.0)
+			var b := tip+Vector2(-side*4.0,4.0)
+			draw_polyline(PackedVector2Array([a,tip,b]),ink,5.0)
+			draw_polyline(PackedVector2Array([a,tip,b]),color,2.0)
+	if phase in ["TOO FAST","PICKUP"]:
+		var color := mint if phase=="PICKUP" else amber
+		draw_arc(anchor,PICKUP_RADIUS,PI,TAU,36,ink,4.0)
+		draw_arc(anchor,PICKUP_RADIUS,PI,TAU,36,color,1.5)
+
 func _draw() -> void:
 	if not is_instance_valid(run) or rider==null or not is_instance_valid(rider.vest) or rider.root_broken: return
 	var body: Vector2 = to_local(rider.vest.global_position)
@@ -145,3 +187,5 @@ func _draw() -> void:
 		var guide := helm()
 		if guide.get("phase","")=="PICKUP":
 			draw_arc(body,17,-PI/2,-PI/2+TAU*maxf(.08,float(guide.meter)),24,mint,2.2)
+	var approach := outer_approach()
+	if not approach.is_empty(): _draw_outer_approach(approach)

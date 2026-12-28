@@ -691,7 +691,46 @@ func outer_return_hint() -> String:
 	if x<Sea.RETURN_CLEAR: return "RETURN SET / BRACE + TRIM"
 	return "MINT / BRING BOTH HOME"
 
+const OUTER_LAUNCH_LEAD := 2570.0
+const OUTER_LANDING_EDGE := Vector2(2740.0, 3030.0)
+
+func outer_guidance_ready() -> bool:
+	return soft_deck_enabled() and is_instance_valid(run) and run.sea.outer_return and run.split>=2 and run.done.is_empty()
+
+# Tide-following survey marks, not a collision ramp or a landing adjudicator.
+func _draw_outer_approach() -> void:
+	var hx: float = run.hull.position.x
+	var ice := Color("bcecff")
+	var amber := Color("ffc672")
+	var ink := Color("142229")
+	if absf(hx-OUTER_LAUNCH_LEAD)<370.0:
+		var p := Vector2(OUTER_LAUNCH_LEAD,run.sea.height(OUTER_LAUNCH_LEAD))
+		var mast := p+Vector2(0,-57)
+		draw_line(p+Vector2(-8,2), p+Vector2(8,2),ink,9.0)
+		draw_line(p,mast,ink,7.0)
+		draw_line(p,mast,ice,2.0)
+		var flag := PackedVector2Array([mast+Vector2(-14,9),mast+Vector2(-4,9),mast+Vector2(0,3),mast+Vector2(10,3),mast+Vector2(14,-1),mast+Vector2(10,-5),mast+Vector2(-4,-5)])
+		draw_colored_polygon(flag,ice)
+		draw_polyline(flag+PackedVector2Array([flag[0]]),ink,1.0)
+	# Paired striped floats and dotted edge indicate water that the hull will
+	# actually meet. The line follows the moving crest sample-by-sample.
+	if hx>OUTER_LANDING_EDGE.x-380.0 and hx<OUTER_LANDING_EDGE.y+300.0:
+		for i: int in range(12):
+			var x := lerpf(OUTER_LANDING_EDGE.x,OUTER_LANDING_EDGE.y,float(i)/11.0)
+			var p := Vector2(x,run.sea.height(x))
+			var q := Vector2(x+8.0,run.sea.height(x+8.0))
+			draw_line(p-Vector2(0,3),q-Vector2(0,3),ink,4.0)
+			draw_line(p-Vector2(0,4),q-Vector2(0,4),amber,1.5)
+		for x: float in [OUTER_LANDING_EDGE.x, OUTER_LANDING_EDGE.y]:
+			var p := Vector2(x,run.sea.height(x))
+			draw_line(p,p-Vector2(0,20),ink,6.0)
+			draw_line(p,p-Vector2(0,20),amber,2.0)
+			for h: int in [12,20]:
+				draw_line(p+Vector2(-5,-h),p+Vector2(5,-h),amber,2.0)
+
 func _draw() -> void:
+	if outer_guidance_ready():
+		_draw_outer_approach()
 	if soft_deck_enabled() and is_instance_valid(run) and run.sea.outer_return and run.done.is_empty():
 		for i in range(3):
 			var x: float = [Sea.RETURN_LEE, Sea.RETURN_SET, Sea.RETURN_CLEAR][i]
@@ -1673,7 +1712,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
-	if still_mooring_run or cape_reserve_run or dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
+	if soft_deck_enabled() or still_mooring_run or cape_reserve_run or dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick
