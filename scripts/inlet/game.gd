@@ -676,8 +676,16 @@ func _draw_mooring_marks() -> void:
 		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-29),p+Vector2(10,-27),p+Vector2(0,-22)]),tint)
 		draw_line(p+Vector2(-5,0),p+Vector2(5,0),tint,1.5)
 
+func outer_sling_active() -> bool:
+	return soft_deck_enabled() and is_instance_valid(sling) and sling.rider!=null and run.crew.aboard()==1
+
+func outer_sling_home() -> bool:
+	return outer_sling_active() and sling.outcome=="RIDER BROUGHT HOME"
+
 func outer_return_hint() -> String:
 	if not soft_deck_enabled() or not is_instance_valid(run) or not run.sea.outer_return or run.split<2 or not run.done.is_empty() or frozen: return ""
+	if outer_sling_active():
+		return "LIVE RECOVERY / BRACE AND TOW"
 	var x: float = run.hull.position.x
 	if x<Sea.RETURN_SET: return "LEE / SETTLE BEFORE AMBER"
 	if x<Sea.RETURN_CLEAR: return "RETURN SET / BRACE + TRIM"
@@ -900,7 +908,7 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
-	if sling_run or cape_reserve_run or fume_wing_run:
+	if sling_run or cape_reserve_run or fume_wing_run or run.sea.outer_return:
 		sling = CrewSling.new()
 		sling.z_index = 7
 		run.add_child(sling)
@@ -1547,6 +1555,11 @@ func _physics_process(delta: float) -> void:
 		else:
 			sling.finish()
 			run.stars = 0
+	if run.sea.outer_return:
+		if run.split>=2 and run.crew.aboard()==1: sling.watch_overboard()
+		if outer_sling_active():
+			if run.done.is_empty(): sling.step()
+			else: sling.finish()
 	if cape_reserve_run:
 		sling.watch_overboard()
 		if run.done.is_empty(): sling.step()

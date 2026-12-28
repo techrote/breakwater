@@ -42,3 +42,10 @@ Use the lee to settle the hull. Keep brace through the return set and correct th
 | Full brace, one jet near the harbor (x3600) | 38.92 s | 2/2 | 1.444 |
 
 These are isolated DevRig Godot 4.7 / Rapier 0.35.2 runs from the ordinary dock via injected gamepad events, not hands-on drives. All had the same halfway clearance and both crew intact entering the return set. The uncontrolled arm's first loss was a hard landing at tick 1473; the finish clock by itself does not imply success. Retry and Back restored the challenge or original dock; ranked save bytes were unchanged. The portable witness is `tests/inlet/test_outer_return.gd -- --isolated-outer-return` with a fresh Godot profile.
+## Live rescue after the return set
+
+If one crew member is thrown from the two-rider barge after halfway, the same floating rider gets a mint strobe. Ease off, back up if the rider is astern, and let the hull settle into the water. Hold brace in reach while matching the rider's speed. The little meter fills as the sling secures; the meter then shows line strain. The rope pulls on both the rider and the hull. Cross home with the rider still in tow and one remaining on deck for **Sling Rescue**. Finishing crew-short without the rider in tow does not earn it. Four-crew, ranked Squall Line and other sling runs keep their existing rules.
+
+A standard-input native DevRig run from the default dock hit the early return jet at x2570, rode the wave and took both crew home (34.13 s). Delaying that jet to x2610 gave a hard landing with one rider overboard (tick 1556). The second rider splashed at 1564 and the original vest was secured at 1591. It was still only 16.25 units from the cleat at home (44.62 s). These coordinates identify reproducible inputs, not a guaranteed boost window. The matched press-on-without-brace case sees the same early crossing and genuine landing loss but no sling return. Ranked save bytes stay unchanged.
+
+Run `tests/inlet/test_outer_recover.gd -- --isolated-outer-return` with a fresh profile. It uses normal pad events, not a staged missing passenger, injected forces, or mocked results.

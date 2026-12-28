@@ -379,6 +379,11 @@ func _draw() -> void:
 		_text(18,40,"CREW SLING / UNRANKED",LEMON)
 		_ribbon(9,53,190,15,INK)
 		_draw_sling_helm(ui.sling,ui.sling.cue())
+	if not show_results and ui.outer_sling_active():
+		_ribbon(9,36,190,15,INK)
+		_text(18,40,"OUTER RETURN / LIVE RIDER",LEMON)
+		_ribbon(9,53,190,18,INK)
+		_draw_sling_helm(ui.sling,ui.sling.cue())
 	if not show_results and ui.still_mooring_run:
 		_ribbon(9,36,182,15,INK)
 		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
@@ -445,8 +450,9 @@ func _draw() -> void:
 	var warning: bool = ui.route!=4 and r.hazards != null and r.hazards.active >= 0 and r.hazards.active_phase == 1
 	if warning:
 		notice = Hazard.TITLE[r.hazards.active]+" / WINDUP"
-	var loss_notice := live_first_loss_notice()
+	var loss_notice := live_first_loss_notice() if not ui.outer_sling_active() else ""
 	if not loss_notice.is_empty(): notice = loss_notice
+	if ui.outer_sling_active() and notice in ["CREW OVERBOARD","NO CREW HELD"]: notice=""
 	var strike_notice: bool = not r.outboard_contacts.is_empty() and r.tick - int(r.outboard_contacts.back().tick) < 72
 	if strike_notice:
 		notice = "OUTBOARD STRIKE"
@@ -475,7 +481,7 @@ func _draw() -> void:
 	_bar(0,324,640,1,NAVY)
 	if show_results:
 		var detail := "%s / %d/%d HELD / %sS"%[r.done,crew,capacity,_time(r.tick)]
-		if ui.fume_wing_run and ui.fume_wing.result(r)=="SLING RESCUE":
+		if ui.outer_sling_home() or (ui.fume_wing_run and ui.fume_wing.result(r)=="SLING RESCUE"):
 			detail = "HOME / 1 SEATED + 1 IN TOW / %sS"%_time(r.tick)
 		elif not r.loss_cause.is_empty(): detail += " / "+r.loss_cause
 		_text(10,332,_short_title(detail,75),PAPER)
@@ -753,10 +759,11 @@ func _card() -> void:
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.outer_bar_run:
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if home and n==capacity else RED)
+		var towed: bool = ui.outer_sling_home()
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if home and (n==capacity or towed) else RED)
 		_text(x+10,y+9,"SQUALL LINE / HEAVY CREW" if ui.heavy_crew_run else "SQUALL LINE / OUTER BAR TRIAL",ICE)
-		_text(x+10,y+22,phrase,PAPER,2)
-		_text(x+10,y+43,"CREW %d/%d  /  PEAK SLAM %.2f"%[n,capacity,r.worst],ICE)
+		_text(x+10,y+22,"SLING RESCUE" if towed else phrase,PAPER,2)
+		_text(x+10,y+43,"1 ON DECK + 1 IN TOW  /  SLAM %.2f"%r.worst if towed else "CREW %d/%d  /  PEAK SLAM %.2f"%[n,capacity,r.worst],ICE)
 		var detail := outer_bar_detail(r)
 		_text(x+10,y+58,_short_title(detail,44),ICE)
 		var bonus: String = ui.soft_deck_outcome()
