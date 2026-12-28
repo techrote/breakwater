@@ -28,6 +28,12 @@ const SURVEY_EXIT_LIMIT := 485.0
 const DEEP_MARKS := [532.0,552.0]
 const DEEP_EXIT_LIMIT := 770.0
 const DEEP_DIVE_BUOY := 365.0
+const DEEP_RETAKE_BERTH := 205.0
+const DEEP_RETAKE_DIVE := 400.0
+const DEEP_RETAKE_ESCAPE := 1100.0
+var deep_retake_used := false
+var deep_retake_armed := false
+var deep_retake_burns := 0
 const SURVEY_DIVE_BUOY := 155.0
 const Sea := preload("res://scripts/inlet/swell.gd")
 const Hull := preload("res://scripts/inlet/hull.gd")
@@ -606,13 +612,31 @@ func dive_survey_progress() -> float:
 	var leg_progress: float = (dive_survey.mark_count+clampf(recovering,0.0,1.0))/3.0
 	return (float(dive_survey_leg)+leg_progress)/2.0 if deep_survey_run else leg_progress
 
+func deep_retake_available() -> bool:
+	return not menu and deep_survey_run and dive_survey_leg==1 and not deep_retake_used and run.done=="SURVEY MISSED" and _survey_failure_cause.is_empty() and run.crew.aboard()==run.crew.total() and not result_inspect and _finish_wait<=0.0
+
+func _resume_deep_retake() -> void:
+	if not deep_retake_available(): return
+	deep_retake_used = true
+	deep_retake_armed = false
+	deep_retake_burns = run.hull.stern_boost_count
+	dive_survey.setup(DEEP_MARKS[0],DEEP_MARKS[1])
+	run.done = ""
+	run.stars = 0
+	run.hull.sync_stern_boost_input(_raw_boost())
+	_finish_wait = 0.0
+	get_tree().paused = false
+	hud.queue_redraw()
+
 func dive_survey_status_text() -> String:
 	if dive_survey == null: return ""
 	if deep_survey_run and not dive_survey.completed:
-		if dive_survey_leg==1 and run.hull.stern_boost_count<2:
+		if deep_retake_used and not deep_retake_armed: return "ASTERN TO WHITE RESET BUOY"
+		if dive_survey_leg==1 and run.hull.stern_boost_count<(deep_retake_burns+1 if deep_retake_used else 2):
 			if not run.hull.stern_boost_ready: return "2/2 / BRACE, WAIT FOR JET"
-			if run.hull.position.x >= DEEP_DIVE_BUOY-12.0 and run.hull.position.x <= DEEP_DIVE_BUOY+16.0: return "2/2 / DIVE NOW"
-			return "2/2 / BEACON BEHIND" if run.hull.position.x>DEEP_DIVE_BUOY+16.0 else "2/2 / DIVE AT DIAMOND"
+			var marker := DEEP_RETAKE_DIVE if deep_retake_used else DEEP_DIVE_BUOY
+			if run.hull.position.x >= marker-12.0 and run.hull.position.x <= marker+16.0: return "2/2 / DIVE NOW"
+			return "2/2 / BEACON BEHIND" if run.hull.position.x>marker+16.0 else "2/2 / DIVE AT DIAMOND"
 		return ("1/2 / " if dive_survey_leg==0 else "2/2 / ")+dive_survey.phase_text()
 	return dive_survey.phase_text()
 
@@ -637,6 +661,15 @@ func _step_dive_survey() -> void:
 		_survey_failure_cause = run.done
 		run.done = "SURVEY MISSED"
 		run.stars = 0
+		return
+	if deep_retake_used and not deep_retake_armed:
+		if run.hull.position.x>DEEP_RETAKE_ESCAPE:
+			run.done = "SURVEY MISSED"
+			run.stars = 0
+		elif run.hull.position.x<=DEEP_RETAKE_BERTH and run.hull.stern_supported and run.hull.stern_boost_ready:
+			deep_retake_armed = true
+			deep_retake_burns = run.hull.stern_boost_count
+			sound.cue("gate",0.75)
 		return
 	var before: int = dive_survey.mark_count
 	dive_survey.step(run.hull,run.sea)
@@ -846,7 +879,11 @@ func _draw() -> void:
 		_draw_wing_beacon(HEROIC_RESERVE_JET,Color("ffc672"),1)
 		_draw_wing_beacon(HEROIC_RESERVE_RELEASE,Color("8ad1ff"),2)
 	if not dive_survey_run or dive_survey==null or not is_instance_valid(run): return
-	var lead: float = DEEP_DIVE_BUOY if dive_survey_leg==1 else SURVEY_DIVE_BUOY
+	var lead: float = (DEEP_RETAKE_DIVE if deep_retake_used else DEEP_DIVE_BUOY) if dive_survey_leg==1 else SURVEY_DIVE_BUOY
+	if deep_retake_used and not deep_retake_armed and run.done.is_empty():
+		_draw_wing_beacon(DEEP_RETAKE_BERTH,Color("e7f5ff"),3)
+		_draw_wing_beacon(DEEP_RETAKE_ESCAPE,Color("ff9d7e"),4)
+	var launch_burns: int = deep_retake_burns if deep_retake_used else dive_survey_leg
 	var lead_y: float = run.sea.height(lead)
 	var amber := Color("ffc672")
 	draw_line(Vector2(lead,lead_y-21),Vector2(lead,lead_y-2),amber,1.0)
@@ -855,8 +892,8 @@ func _draw() -> void:
 	if deep_survey_run:
 		# The elevated diamond is the launch point, not either underwater mark or the orange finish buoy.
 		var top := Vector2(lead,lead_y-48)
-		var ready: bool = run.hull.stern_boost_ready and run.hull.stern_boost_count <= dive_survey_leg and run.done.is_empty()
-		if run.hull.stern_boost_count <= dive_survey_leg and run.done.is_empty():
+		var ready: bool = run.hull.stern_boost_ready and run.hull.stern_boost_count <= launch_burns and run.done.is_empty()
+		if run.hull.stern_boost_count <= launch_burns and run.done.is_empty() and (not deep_retake_used or deep_retake_armed):
 			var rim := Color("fff2ab") if ready else Color("9e8b62")
 			var dark := Color("101923")
 			var shell := PackedVector2Array([top+Vector2(0,-11),top+Vector2(11,0),top+Vector2(0,11),top+Vector2(-11,0),top+Vector2(0,-11)])
@@ -1023,6 +1060,9 @@ func _build(dock: bool) -> void:
 	_heroic_gull_rids.clear()
 	dive_survey_leg = 0
 	_survey_failure_cause = ""
+	deep_retake_used = false
+	deep_retake_armed = false
+	deep_retake_burns = 0
 	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null
 	if dive_survey != null: dive_survey.setup(SURVEY_MARKS[0],SURVEY_MARKS[1])
 	queue_redraw()
@@ -1586,6 +1626,8 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
+		elif key == KEY_N and deep_retake_available():
+			_resume_deep_retake()
 		elif key == KEY_N and next_survey_available():
 			# Keep the original dock return point.
 			deep_survey_run = true

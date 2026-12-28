@@ -22,3 +22,11 @@ Godot 4.7 / Rapier2D 0.35.2, real game input events, isolated profiles. The old 
 | O: original 24-tick one-dive input | One pair, SURVEY COMPLETE at tick 131 with 2/2. |
 
 Regression totals: raw 18/18, Tap Helm 10/10, result/retry feedback 23/23. The feedback test supplies terminal statuses directly; it is not a driven capsize or tow. These are native headless controller-path and game-state checks, not human or graphical playtests.
+
+## Same-hull retake after a late second dive
+
+A late second dive with both crew safe still reports **Survey missed**. From that result, choose **N Retake** or D-pad Right. One attempt is available on the same hull and same water. The first leg stays banked. Capsize, tow-out or loss of a rider does not qualify.
+
+Keep braced and reverse into the white reset buoy. Once the panel switches from reset to approach, use forward power and lower the nose with right trim. At the **retake** launch diamond (farther along than on the original approach), release forward/trim and dive while braced. The successful keyboard replay held **G+Shift for 44 physics ticks**, roughly 0.73 s. No clock reset, instant charge, replacement hull, or partial credit. Both original submerged windows and the normal upright surface recovery still have to happen. Another miss ends the attempt; the normal full retry stays available.
+
+Native DevRig Compatibility witness from the normal dock: the first leg cleared, then the late second burn missed at tick 190. Both retake arms reversed to x202.04 with the same bodies, reaching −150.69 units/s astern. The marked approach ignited at tick 838, hit the windows at ticks 864 and 867 (minimum hull depths 1.69 and 1.52 px), and completed 15 upright recovery ticks with both riders at tick 896. The early retake crossed neither window and stayed missed at tick 898, without a second retake offer. Ranked records byte-identical. Reproduce in a fresh profile with `tests/inlet/test_deep_retake.gd -- --isolated-deep-survey-profile`.

@@ -313,6 +313,12 @@ func _time(tick: int) -> String:
 func survey_control_text() -> String:
 	var leg: int = ui.dive_survey_leg
 	var hull: Node = ui.run.hull
+	if ui.deep_retake_used and not ui.deep_retake_armed:
+		return "LT REVERSE / BRACE / WHITE RESET BUOY" if ui.pad_prompt else "S REVERSE / SPACE BRACE / WHITE RESET BUOY"
+	if ui.deep_retake_used and hull.stern_boost_count<=ui.deep_retake_burns:
+		if ui.survey_tap_helm: return "RETAKE DIAMOND / RELEASE DRIVE + BRACE / F8"
+		if ui.pad_prompt: return "RT + RIGHT TRIM / RELEASE DRIVE / BRACED DIVE AT DIAMOND"
+		return "W + D / RELEASE AT RETAKE DIAMOND / SPACE + G+SHIFT 0.73S"
 	if ui.dive_survey.mark_count >= 2:
 		return "STAY BRACED / SURFACE UPRIGHT"
 	if hull.stern_boost_count > leg:
@@ -788,10 +794,12 @@ func _card() -> void:
 		var survey_line := "HELD %d/2  TIME %sS"%[n,_time(r.tick)]
 		if not survey_hint.is_empty(): survey_line = "%s / HELD %d/2"%[survey_hint,n]
 		_text(x+10,y+58,survey_line,ICE)
-		if ui.next_survey_available(): _text(x+10,y+68,"NEXT: TWO DIVES, ONE RUN",CYAN)
+		if ui.deep_retake_available(): _text(x+10,y+68,"BOTH CREW SAFE / SAME HULL RETAKE",CYAN)
+		elif ui.next_survey_available(): _text(x+10,y+68,"NEXT: TWO DIVES, ONE RUN",CYAN)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
-		if ui.next_survey_available(): _button(x+204,y+79,92,"D> DEEP SURVEY" if ui.pad_prompt else "N DEEP SURVEY",KEY_N,CYAN,true)
+		if ui.deep_retake_available(): _button(x+204,y+79,92,"D> RETAKE" if ui.pad_prompt else "N RETAKE",KEY_N,CYAN,true)
+		elif ui.next_survey_available(): _button(x+204,y+79,92,"D> DEEP SURVEY" if ui.pad_prompt else "N DEEP SURVEY",KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.outer_bar_run:
