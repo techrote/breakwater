@@ -888,11 +888,12 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
-	if sling_run or cape_reserve_run:
+	if sling_run or cape_reserve_run or fume_wing_run:
 		sling = CrewSling.new()
 		sling.z_index = 7
 		run.add_child(sling)
 		sling.setup(run,sling_run)
+		if fume_wing_run: fume_wing.recovery = sling
 	if cape_reserve_run:
 		cape_beacon=CapeBeacon.new()
 		run.add_child(cape_beacon)

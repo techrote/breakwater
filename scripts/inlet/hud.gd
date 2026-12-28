@@ -395,6 +395,10 @@ func _draw() -> void:
 			var brace := ("RB" if ui.pad_swap_shoulders else "LB") if ui.pad_prompt else "SPACE"
 			var jet := ("LB" if ui.pad_swap_shoulders else "RB") if ui.pad_prompt else "SHIFT"
 			_text(198,39,ui.fume_wing.status(r,brace,jet),CYAN)
+			var recovery = ui.fume_wing.recovery
+			if is_instance_valid(recovery) and recovery.dwell>0 and not recovery.secured:
+				_bar(198,47,96,2,NAVY)
+				_bar(198,47,roundi(96.0*float(recovery.dwell)/recovery.HOLD_TICKS),2,CYAN)
 		elif ui.heroic_run:
 			var score: Dictionary = ui.heroic_ledger.snapshot()
 			var line := heroic_approach_line(b.position.x,b.stern_boost_ready)
@@ -471,7 +475,9 @@ func _draw() -> void:
 	_bar(0,324,640,1,NAVY)
 	if show_results:
 		var detail := "%s / %d/%d HELD / %sS"%[r.done,crew,capacity,_time(r.tick)]
-		if not r.loss_cause.is_empty(): detail += " / "+r.loss_cause
+		if ui.fume_wing_run and ui.fume_wing.result(r)=="SLING RESCUE":
+			detail = "HOME / 1 SEATED + 1 IN TOW / %sS"%_time(r.tick)
+		elif not r.loss_cause.is_empty(): detail += " / "+r.loss_cause
 		_text(10,332,_short_title(detail,75),PAPER)
 		_button(520,325,112,"I  RESULTS" if ui.result_inspect else "I  INSPECT",KEY_I,LEMON,true)
 	else:
@@ -553,7 +559,7 @@ func _draw_sling_helm(sling: Node, fallback: String) -> void:
 func live_first_loss_notice() -> String:
 	var r = ui.run
 	if r.first_loss_tick < 0 or r.tick-r.first_loss_tick >= 108 or r.loss_cause.is_empty(): return ""
-	if ui.cape_reserve_run and is_instance_valid(ui.sling) and ui.sling.rider!=null and not ui.sling.rider.root_broken and r.crew.aboard()==1:
+	if (ui.cape_reserve_run or ui.fume_wing_run) and is_instance_valid(ui.sling) and ui.sling.rider!=null and not ui.sling.rider.root_broken and r.crew.aboard()==1:
 		return "CREW IN SLING" if ui.sling.secured else _short_title("OVERBOARD / "+r.loss_cause,43)
 	return _short_title("CREW LOST / "+r.loss_cause,43)
 
@@ -656,16 +662,18 @@ func _card() -> void:
 	var y := rect.position.y
 	if ui.fume_wing_run:
 		var outcome: String = ui.fume_wing.result(r)
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if outcome=="STUNT AND RESCUE" else LEMON if outcome=="SAFE RESCUE" else RED)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if outcome in ["STUNT AND RESCUE","SLING RESCUE"] else LEMON if outcome=="SAFE RESCUE" else RED)
 		_text(x+10,y+9,"FUME BANK / WING RUN",ICE)
 		_text(x+10,y+22,outcome,PAPER,2)
 		var detail := "NO BOW HIT / SAFE LINE COUNTS"
-		if not r.loss_cause.is_empty(): detail = "FIRST LOSS / "+r.loss_cause
+		if outcome=="SLING RESCUE": detail = "1 SEATED + 1 IN TOW / BOTH HOME"
+		elif not r.loss_cause.is_empty(): detail = "FIRST LOSS / "+r.loss_cause
 		elif ui.fume_wing.exit_bank_tick>=0: detail = "JET EXIT / SECOND LANDING BANKED"
 		elif ui.fume_wing.bank_tick>=0: detail = "BOW HIT / LANDING BANKED"
 		elif ui.fume_wing.swat_tick>=0: detail = "BOW HIT / LANDING NOT BANKED"
 		_text(x+10,y+43,detail,ICE)
-		_text(x+10,y+57,"HELD %d/%d / %s S ACTIVE"%[n,capacity,_time(r.tick)],ICE)
+		var wing_count := "HOME 2/2" if outcome=="SLING RESCUE" else "HELD %d/%d"%[n,capacity]
+		_text(x+10,y+57,"%s / %s S ACTIVE"%[wing_count,_time(r.tick)],ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)

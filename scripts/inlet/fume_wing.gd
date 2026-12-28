@@ -1,5 +1,6 @@
 extends RefCounted
 ## Actual Fume Bank rescue, with a bonus for a native bow contact and settled landing.
+const CrewSling := preload("res://scripts/inlet/crew_sling.gd")
 const APPROACH := 1680.0
 const LIFT := 1950.0
 const SETTLE := 2170.0
@@ -9,6 +10,7 @@ const TARGET := 2
 const HOLD_TICKS := 12
 const HOLD_TRAVEL := 12.0
 
+var recovery: CrewSling
 var target := RID()
 var swat_tick := -1
 var stable_ticks := 0
@@ -26,6 +28,10 @@ var exit_origin := 0.0
 func step(run: Node) -> void:
 	if not run.launched or run.tick<=last_tick: return
 	last_tick = run.tick
+	if recovery!=null:
+		recovery.watch_overboard()
+		if run.done.is_empty(): recovery.step()
+		elif recovery.rider!=null: recovery.finish()
 	var hull: RigidBody2D = run.hull
 	_step_jet_exit(run,hull)
 	crossed_approach = crossed_approach or hull.position.x>=LIFT
@@ -71,7 +77,13 @@ func _step_jet_exit(run: Node, hull: RigidBody2D) -> void:
 
 func status(run: Node, brace: String, jet := "SHIFT") -> String:
 	var x: float = run.hull.position.x
-	if run.crew.aboard()<run.crew.total(): return "CREW LOST / RESCUE MISSED"
+	if run.crew.aboard()<run.crew.total():
+		if recovery==null or recovery.rider==null or recovery.rider.root_broken or run.crew.aboard()!=1:
+			return "CREW LOST / RESCUE MISSED"
+		if recovery.secured: return "IN SLING / EASE HOME"
+		if not recovery.rider.splashed: return "RIDER OVERBOARD / EASE OFF"
+		if recovery.dwell>0: return "HOLD "+brace+" / SECURING"
+		return recovery.cue()
 	if exit_bank_tick>=0: return "EXIT BANKED / TAKE BOTH HOME"
 	if exit_tick>=0: return "JET EXIT / LAND BRACED "+brace
 	if bank_tick>=0:
@@ -88,6 +100,8 @@ func status(run: Node, brace: String, jet := "SHIFT") -> String:
 	return "SAFE: HOLD "+brace+" / STUNT: LOOSE"
 
 func result(run: Node) -> String:
-	if run.done!="HOME" or run.crew.aboard()!=run.crew.total(): return "RESCUE MISSED"
+	if run.done!="HOME": return "RESCUE MISSED"
+	if recovery!=null and recovery.outcome=="RIDER BROUGHT HOME": return "SLING RESCUE"
+	if run.crew.aboard()!=run.crew.total(): return "RESCUE MISSED"
 	if bank_tick>=0: return "STUNT AND RESCUE"
 	return "SAFE RESCUE"
