@@ -19,6 +19,7 @@ var recovery_tick := -1
 var recovery_speed := 0.0
 var recovery_contact := false
 var pickup_tick := -1
+var air_miss_tick := -1
 var bank_tick := -1
 var hold_ticks := 0
 var hold_origin := 0.0
@@ -45,21 +46,24 @@ func _pickup_area(radius: float) -> Area2D:
 	add_child(area)
 	return area
 
+func float_available() -> bool:
+	return recovery_tick<0 and bank_tick<0 and (pickup_tick<0 or air_miss_tick>=0)
+
 func recovery_cue(run: Node) -> String:
 	if recovery_tick>=0: return "SPARE ABOARD / BOTH HOME" if spare_recovered else "FLOAT ABOARD / BOTH HOME"
-	if pickup_tick>=0 or run.hull.position.x<RECOVERY_LEAD: return ""
+	if not float_available() or run.hull.position.x<RECOVERY_LEAD: return ""
 	if using_spare:
 		if run.hull.position.x>SPARE_X+55.0: return "FLOATS MISSED / HEAD HOME"
 		if spare_contact: return "SPARE PASSED FAST / EASE EARLIER"
 		return "SPARE FLOAT AHEAD / EASE + BRACE"
 	if recovery_contact: return "TOO FAST / EASE AND BRACE"
-	return "AMBER FLOAT / EASE + BRACE"
+	return "LANDING MISSED / AMBER FLOAT" if air_miss_tick>=0 else "AMBER FLOAT / EASE + BRACE"
 
 func _step_recovery(run: Node, hull: RigidBody2D) -> void:
 	recovery.position.y=run.sea.height(RECOVERY_X)-POSITION.y-2.0
 	spare.position.y=run.sea.height(SPARE_X)-POSITION.y-2.0
 	queue_redraw()
-	if pickup_tick>=0 or recovery_tick>=0: return
+	if not float_available(): return
 	using_spare=using_spare or hull.position.x>SPARE_LEAD
 	var contact:=recovery.overlaps_body(hull)
 	var spare_touch:=using_spare and spare.overlaps_body(hull)
@@ -76,8 +80,14 @@ func _step_recovery(run: Node, hull: RigidBody2D) -> void:
 func step(run: Node, ignition_x: float, launch_begin: float, launch_end: float) -> void:
 	if run.crew.aboard()!=2 or not run.done.is_empty(): return
 	var hull: RigidBody2D=run.hull
+	# The surface section is a real fallback even after a catch went wrong.
+	# Keep the original pickup receipt but don't let an aborted air route
+	# bank on a later incidental wet stretch.
+	if pickup_tick>=0 and bank_tick<0 and air_miss_tick<0 and hull.position.x>=RECOVERY_LEAD:
+		air_miss_tick=run.tick
+		hold_ticks=0
 	_step_recovery(run,hull)
-	if bank_tick>=0 or recovery_tick>=0: return
+	if bank_tick>=0 or recovery_tick>=0 or air_miss_tick>=0: return
 	if hull.get("stern_boost_count")!=1 or ignition_x<launch_begin or ignition_x>launch_end: return
 	if pickup_tick<0 and sensor.overlaps_body(hull) and not hull.get("stern_supported") and hull.get("wet")<0.12 and hull.get("air_time")>=0.08:
 		pickup_tick=run.tick
@@ -103,7 +113,7 @@ func _float(p: Vector2, buoy_tint: Color, two_flags: bool) -> void:
 	draw_circle(p+Vector2(0,-7),3.5,Color("fff1be"))
 
 func _draw() -> void:
-	if pickup_tick<0 and recovery_tick<0:
+	if float_available():
 		_float(recovery.position,Color("ffc372"),false)
 		if using_spare: _float(spare.position,Color("8adbe0"),true)
 	var wire:=Color("889fa8")

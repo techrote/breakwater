@@ -367,6 +367,7 @@ func cape_beacon_summary() -> String:
 			return "SPARE FLOAT DELIVERED" if cape_beacon.spare_recovered else "RESCUE FLOAT DELIVERED"
 		return "FLOAT / RESCUE NOT BANKED"
 	if run.done=="HOME" and run.crew.aboard()==2 and cape_beacon.bank_tick>=0: return "AIR BEACON DELIVERED"
+	if cape_beacon.air_miss_tick>=0: return "LANDING AND FLOATS MISSED"
 	if cape_beacon.pickup_tick>=0: return "BEACON / RESCUE NOT BANKED"
 	return "AIR BEACON MISSED"
 
