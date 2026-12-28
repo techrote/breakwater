@@ -28,3 +28,17 @@ The lower 52/60/70% braced Heavy Barge lines timed out in alternate controls. Ra
 On the two-crew Outer Bar Trial, hold both crew and keep the largest measured landing impact at or below 1.50 to the existing halfway marker. Brace and trim early. The live panel shows the worst impact so far, then locks the split's outcome. Keep driving after it: it does not finish a run or award medals. It does not apply to the four-crew trial or campaign.
 
 The DevRig native replay uses the real game input path with synthetic controls and drives from the dock to halfway. Full throttle with brace and active trim reaches halfway with both crew at tick 1123 (peak 1.223); full throttle without brace or trim reaches halfway with neither at tick 1135 (peak 1.429). The result is the halfway split only, not an assertion of a full rescue or human play. Retry resets the split; exiting restores the dock and leaves ranked save bytes untouched.
+
+## Outer Return: the second half
+
+After the halfway split, the two-rider barge gets a sheltered lee followed by a steep travelling return set. Blue stakes mark the lee, amber warns to brace and trim, mint marks the way home. These are cues, not switches: the same sea height and velocity drive the drawing, buoyancy, and landings. The four-rider trial, ranked Squall Line, hull, record rules, and first-half Soft Deck split are unchanged.
+
+Use the lee to settle the hull. Keep brace through the return set and correct the pitch early rather than just pointing straight ahead. The mint mark is not a promise of calm water or permission to boost immediately: one earlier jet near x3305 threw both riders. In the tested alternative, holding brace and waiting until x3600 before a short jet brought both back 0.93 s sooner than the no-jet finish. Treat that as one proven timing, not a universal safe window.
+
+| Same dock and first half | Finish | Crew home | Peak landing severity |
+| --- | --- | --- | --- |
+| Full power, brace and trim, no jet | 39.85 s | 2/2 | 1.444 |
+| Let go of brace and trim for the return set only | 39.53 s | 0/2 | 1.722 |
+| Full brace, one jet near the harbor (x3600) | 38.92 s | 2/2 | 1.444 |
+
+These are isolated DevRig Godot 4.7 / Rapier 0.35.2 runs from the ordinary dock via injected gamepad events, not hands-on drives. All had the same halfway clearance and both crew intact entering the return set. The uncontrolled arm's first loss was a hard landing at tick 1473; the finish clock by itself does not imply success. Retry and Back restored the challenge or original dock; ranked save bytes were unchanged. The portable witness is `tests/inlet/test_outer_return.gd -- --isolated-outer-return` with a fresh Godot profile.

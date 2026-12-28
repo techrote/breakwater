@@ -840,4 +840,6 @@ func _draw_soft_deck_meter(worst: float) -> void:
 	if result.is_empty():
 		_text(423,39,"HALFWAY SLAM %.2f / %.2f"%[worst,target],CYAN if worst<=target else LEMON)
 	else:
-		_text(423,39,result,CYAN if result=="SOFT SPLIT CLEARED" else LEMON)
+		var next: String = ui.outer_return_hint()
+		_text(423,39,next if not next.is_empty() else result,
+			LEMON if next.begins_with("RETURN") or (next.is_empty() and result!="SOFT SPLIT CLEARED") else CYAN)

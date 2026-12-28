@@ -676,7 +676,19 @@ func _draw_mooring_marks() -> void:
 		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-29),p+Vector2(10,-27),p+Vector2(0,-22)]),tint)
 		draw_line(p+Vector2(-5,0),p+Vector2(5,0),tint,1.5)
 
+func outer_return_hint() -> String:
+	if not soft_deck_enabled() or not is_instance_valid(run) or not run.sea.outer_return or run.split<2 or not run.done.is_empty() or frozen: return ""
+	var x: float = run.hull.position.x
+	if x<Sea.RETURN_SET: return "LEE / SETTLE BEFORE AMBER"
+	if x<Sea.RETURN_CLEAR: return "RETURN SET / BRACE + TRIM"
+	return "MINT / BRING BOTH HOME"
+
 func _draw() -> void:
+	if soft_deck_enabled() and is_instance_valid(run) and run.sea.outer_return and run.done.is_empty():
+		for i in range(3):
+			var x: float = [Sea.RETURN_LEE, Sea.RETURN_SET, Sea.RETURN_CLEAR][i]
+			if absf(run.hull.position.x-x)<=440.0:
+				_draw_wing_beacon(x,[Color("8ad1ff"),Color("ffc672"),Color("7ce6c5")][i],i)
 	if route==Sea.MOORING_ROUTE and not menu and is_instance_valid(run): _draw_mooring_marks()
 	if palm_bell_active(): _draw_palm_bell()
 	if still_mooring_run and not menu and is_instance_valid(run):
