@@ -150,6 +150,10 @@ func _dock() -> void:
 	if ui.route==Hazard.CINDER_FERRY:
 		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" CINDER SAMPLE / UNRANKED",KEY_X,CYAN)
 		_text(332,173,"KEEP DROP OFF HULL / TAKE SAMPLE HOME",ICE)
+	if ui.route==Hazard.FUME_BANK:
+		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" FUME NET RELAY / UNRANKED",KEY_X,CYAN)
+		_text(332,173,"TWO HOT FLOATS / KEEP HULL CLEAR",ICE)
+		_text(332,186,"BOW OR STERN NET / BOTH HOME",ICE)
 	if ui.route==ui.STILL_MOOR_ROUTE:
 		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" STILL MOORING / UNRANKED",KEY_X,CYAN)
 		_text(332,173,"STEADY AT BUOYS / EASE BOTH HOME",ICE)
@@ -431,7 +435,7 @@ func _draw() -> void:
 		_draw_sling_helm(ui.sling,ui.sling.cue())
 	if not show_results and ui.cinder_sample_run:
 		_ribbon(9,36,190,15,INK)
-		_text(18,40,"CINDER SAMPLE / UNRANKED",LEMON)
+		_text(18,40,"FUME NET RELAY / UNRANKED" if ui.cinder_sample.relay else "CINDER SAMPLE / UNRANKED",LEMON)
 		_ribbon(9,53,236,15,INK)
 		_text(18,57,ui.cinder_sample.cue(r,ui.face_caption(JOY_BUTTON_Y) if ui.pad_prompt else "E"),CYAN)
 	if not show_results and ui.still_mooring_run:
@@ -827,8 +831,8 @@ func _card() -> void:
 		return
 	if ui.cinder_sample_run:
 		var sample: String = ui.cinder_sample.result(r)
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if sample=="SAMPLE DELIVERED" else RED)
-		_text(x+10,y+9,"CINDER FERRY / SAMPLE / UNRANKED",ICE)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if sample in ["SAMPLE DELIVERED","RELAY DELIVERED"] else RED)
+		_text(x+10,y+9,"FUME BANK / NET RELAY / UNRANKED" if ui.cinder_sample.relay else "CINDER FERRY / SAMPLE / UNRANKED",ICE)
 		_text(x+10,y+22,sample,PAPER,2)
 		_text(x+10,y+43,"CREW %d/2 / TIME %sS"%[n,_time(r.tick)],ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)

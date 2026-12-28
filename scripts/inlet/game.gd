@@ -1120,6 +1120,7 @@ func _build(dock: bool) -> void:
 	if cinder_sample_run:
 		run.hazards.sampler_enabled = true
 		cinder_sample = CinderSample.new()
+		cinder_sample.relay = route == Hazard.FUME_BANK
 		cinder_sample.z_index = 5
 		run.add_child(cinder_sample)
 	if sling_run or cape_reserve_run or fume_wing_run or run.sea.outer_return:
@@ -1356,7 +1357,7 @@ func _pad_event(event: InputEvent) -> void:
 					_pad_motion.z = 0.
 					if value<=.01: _pad_stunt_reverse_guard = false
 					return
-				if menu and not show_help and before.z<.65 and value>=.65 and route in [STILL_MOOR_ROUTE,CAPE_RESERVE_ROUTE,Hazard.CINDER_FERRY]:
+				if menu and not show_help and before.z<.65 and value>=.65 and route in [STILL_MOOR_ROUTE,CAPE_RESERVE_ROUTE,Hazard.CINDER_FERRY,Hazard.FUME_BANK]:
 					_pad_motion.z = 0.
 					_pad_stunt_reverse_guard = true
 					pad_prompt = true
@@ -1561,7 +1562,7 @@ func _key(key: int) -> void:
 		if key==KEY_V and route==STILL_MOOR_ROUTE:
 			_begin_sling()
 			return
-		if key==KEY_X and route==Hazard.CINDER_FERRY:
+		if key==KEY_X and route in [Hazard.CINDER_FERRY,Hazard.FUME_BANK]:
 			_begin_cinder_sample()
 			return
 		if key==KEY_X and route==STILL_MOOR_ROUTE:
