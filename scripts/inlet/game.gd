@@ -112,7 +112,17 @@ var heroic_run := false
 var heroic_ledger: HeroicLedger
 var _heroic_boost_count := 0
 var _heroic_ignition := -1
-var _heroic_gull_rid := RID()
+var _heroic_gull_rids: Dictionary = {}
+const HEROIC_RESERVE_GULL := 3
+const HEROIC_RESERVE_TRIM := 2440.0
+const HEROIC_RESERVE_JET := 2530.0
+const HEROIC_RESERVE_RELEASE := 2610.0
+const HEROIC_RESERVE_END := 2780.0
+
+func heroic_reserve_ready() -> bool:
+	if not heroic_run or not is_instance_valid(run) or not run.done.is_empty(): return false
+	var score := heroic_ledger.snapshot()
+	return int(score.base)==0 and not bool(score.pending) and int(score.failures)==0 and run.crew.aboard()==run.crew.total()
 var intercept_run := false
 var intercept_job: InterceptJob
 var _intercept_return := Vector2i.ZERO
@@ -144,7 +154,7 @@ var stunt_cursor := 0
 var _stunt_return := Vector2i(-1,-1)
 # Names, berths and one genuine decision per existing unranked job.
 const STUNT_BOARD := [
-	["HEROIC", "FOWL PLAY", "Jet at amber and swat the gull.", "Land braced. Both home doubles it."],
+	["HEROIC", "FOWL PLAY", "Jet at amber and swat the gull.", "Miss the first? Try the reserve gull."],
 	["FUME WING", "FUME BANK", "Hold brace for rescue, or go loose.", "Swat, land, then jet or tow a rider."],
 	["CAPE RESERVE", "BLACK CAPE", "One jet toward the air beacon.", "Miss the jump? Recover a float."],
 	["BLACK SLUICE", "LOST MOORING", "Jet to dive beneath the gate.", "Late dive? Stand off and call the lock."],
@@ -499,15 +509,20 @@ func _step_heroic() -> void:
 	if hull.stern_boost_count > _heroic_boost_count:
 		_heroic_boost_count = hull.stern_boost_count
 		_heroic_ignition = run.tick
-	if not _heroic_gull_rid.is_valid():
-		for row: Dictionary in run.hazards.targets():
-			if int(row.id) == InterceptJob.TARGET_ID:
-				_heroic_gull_rid = row.body.get_rid()
-				break
+	# Each opportunity must match the original native actor, not another
+	# gull, proximity, a visual gate, or an already-banked stunt.
+	for row: Dictionary in run.hazards.targets():
+		var id := int(row.id)
+		if id in [InterceptJob.TARGET_ID,HEROIC_RESERVE_GULL] and not _heroic_gull_rids.has(id):
+			_heroic_gull_rids[id] = row.body.get_rid()
 	var contact: Dictionary = run.hazards.last_bow_swat
 	var swat := {}
-	if not contact.is_empty() and int(contact.tick) == run.tick and int(contact.id) == InterceptJob.TARGET_ID and _heroic_gull_rid.is_valid() and contact.rid == _heroic_gull_rid and not hull.stern_supported:
-		swat = {"id":int(contact.id), "tick":run.tick, "ignition_tick":_heroic_ignition, "air_time":hull.air_time, "wet":hull.wet}
+	if not contact.is_empty() and int(contact.tick)==run.tick and not hull.stern_supported:
+		var id := int(contact.id)
+		var counts := id==InterceptJob.TARGET_ID or (id==HEROIC_RESERVE_GULL and heroic_reserve_ready())
+		var expected: RID = _heroic_gull_rids.get(id,RID())
+		if counts and expected.is_valid() and contact.rid==expected:
+			swat = {"id":id, "tick":run.tick, "ignition_tick":_heroic_ignition, "air_time":hull.air_time, "wet":hull.wet}
 	var lost: Array[int] = []
 	for i in run.crew.total():
 		if run.crew._riders[i].seat == null: lost.append(i)
@@ -825,6 +840,10 @@ func _draw() -> void:
 		_draw_intercept_gate(InterceptJob.LEAD_X,Color("ffc672"),1)
 		_draw_intercept_gate(InterceptJob.RELEASE_X,Color("8ad1ff"),2)
 		if not heroic_run: _draw_intercept_gate(InterceptJob.LIMIT_X,Color("7ce6c5"),3)
+	if heroic_reserve_ready() and run.hull.position.x >= HEROIC_RESERVE_TRIM-540.0 and run.hull.position.x < HEROIC_RESERVE_END:
+		_draw_wing_beacon(HEROIC_RESERVE_TRIM,Color("bcecff"),3)
+		_draw_wing_beacon(HEROIC_RESERVE_JET,Color("ffc672"),1)
+		_draw_wing_beacon(HEROIC_RESERVE_RELEASE,Color("8ad1ff"),2)
 	if not dive_survey_run or dive_survey==null or not is_instance_valid(run): return
 	var lead: float = DEEP_DIVE_BUOY if dive_survey_leg==1 else SURVEY_DIVE_BUOY
 	var lead_y: float = run.sea.height(lead)
@@ -1000,7 +1019,7 @@ func _build(dock: bool) -> void:
 	heroic_ledger = HeroicLedger.new() if heroic_run else null
 	_heroic_boost_count = 0
 	_heroic_ignition = -1
-	_heroic_gull_rid = RID()
+	_heroic_gull_rids.clear()
 	dive_survey_leg = 0
 	_survey_failure_cause = ""
 	dive_survey = UnderkeelSurvey.new() if dive_survey_run else null

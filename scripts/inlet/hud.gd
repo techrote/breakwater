@@ -238,6 +238,15 @@ func heroic_approach_line(x: float, jet_ready: bool) -> String:
 	if x >= Intercept.RELEASE_X: line = "CENTER STICK / KEEP DRIVING" if ui.pad_prompt else "RELEASE A / KEEP DRIVING"
 	return line
 
+func heroic_reserve_line(x: float, ready: bool) -> String:
+	if not ui.heroic_reserve_ready() or x>=ui.HEROIC_RESERVE_END: return "KEEP BOTH CREW / DRIVE HOME"
+	var jet := ("LB" if ui.pad_swap_shoulders else "RB") if ui.pad_prompt else "SHIFT"
+	if x<ui.HEROIC_RESERVE_TRIM: return "RESERVE AHEAD / WHITE DIAMONDS"
+	if x<ui.HEROIC_RESERVE_JET: return "TRIM UP / JET AT AMBER"
+	if x<ui.HEROIC_RESERVE_JET+22.0: return "TAP "+jet+" / TRIM UP" if ready else "JET RECOVERING / BRACE"
+	if x<ui.HEROIC_RESERVE_RELEASE: return "TRIM UP / BRACE FOR CONTACT"
+	return "CENTER TRIM / LAND BRACED"
+
 func cargo_controls() -> String:
 	return "RT/LT POWER / L3 PRECISION / %s SECURE OR UNLOAD"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "W/S POWER / CTRL PRECISION / E SECURE OR UNLOAD"
 
@@ -434,7 +443,7 @@ func _draw() -> void:
 		elif ui.heroic_run:
 			var score: Dictionary = ui.heroic_ledger.snapshot()
 			var line := heroic_approach_line(b.position.x,b.stern_boost_ready)
-			if b.position.x >= Intercept.LIMIT_X: line = "KEEP BOTH CREW / DRIVE HOME"
+			if b.position.x >= Intercept.LIMIT_X: line = heroic_reserve_line(b.position.x,b.stern_boost_ready)
 			if int(score.failures) > 0: line = "CREW LOST / NO DOUBLE"
 			elif int(score.base) > 0: line = "STUNT BANKED / GET BOTH HOME"
 			elif bool(score.get("pending",false)):
@@ -444,7 +453,7 @@ func _draw() -> void:
 				_bar(301,47,96,2,NAVY)
 				_bar(198,47,roundi(96.0*recovery.x),2,LEMON)
 				_bar(301,47,roundi(96.0*recovery.y),2,CYAN)
-			elif int(score.swats)>0: line = "SWAT LANDED / RECOVERY MISSED"
+			elif int(score.swats)>0 and b.position.x>=ui.HEROIC_RESERVE_END: line = "SWAT LANDED / RECOVERY MISSED"
 			_text(198,38,line,CYAN)
 		else:
 			var jet := "LB" if ui.pad_swap_shoulders else "RB"
