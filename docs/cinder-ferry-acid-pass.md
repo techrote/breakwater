@@ -24,3 +24,11 @@ Retry gives each arm newly instantiated native hull, gull and dropped body.
 
 This is scripted ordinary-key evidence with the current Inlet Runner
 and default helm, not hands-on or qualification of every boat or phase.
+
+## Optional Cinder Sample job
+
+Select **Cinder Ferry** at the ordinary dock and press **X**, choose **Cinder Sample**, or use the controller's advertised **LT** shortcut. The job uses the stock Inlet Runner and the original live gull. It changes neither the ranked course nor the selected dock hull.
+
+Keep braced, and drive out of the falling drop's path as it commits. A real splash in the sea activates an amber sampler buoy at that location. Slow and brace alongside it; if the gull aims behind you, reverse back rather than staying on the throttle. The buoy follows the actual waterline, and only the real hull touching its receiver while wet, settled and moving at 105 units/s or less may collect the sample. Keep both crew and the sample through the ordinary home finish. An attempted braced hull interception may save both riders, but there is no water sample to recover. Missing the sample does not stop the crossing. Retry and Back keep their usual meanings.
+
+Native DevRig raw-key witness: normal Cinder dock, same windup **621**, live drop **702**. Evading created an actual splash at **725**, near **x1240.90**. Matching it astern reached **−61.27** units/s, sampled at **1287** at **61.14** units/s and delivered both crew at **2005**. Rushing on from the same splash brought both home at **1289** without the sample. The braced approach that met the collider at **718** brought both home at **1396**, but never showed a sample. The ranked save stayed byte-identical. Reproduce with `tests/inlet/test_cinder_sample.gd -- --isolated-cinder-sample` in a fresh user profile. The capture is ordinary scripted input, not a human playtest.

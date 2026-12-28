@@ -147,6 +147,9 @@ func _dock() -> void:
 	_text(26,41,"BREAKWATER",PAPER,4)
 	_text(28,79,"COASTAL RESPONSE / CREW TRANSFER",tint)
 	_course_card(tint)
+	if ui.route==Hazard.CINDER_FERRY:
+		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" CINDER SAMPLE / UNRANKED",KEY_X,CYAN)
+		_text(332,173,"KEEP DROP OFF HULL / TAKE SAMPLE HOME",ICE)
 	if ui.route==ui.STILL_MOOR_ROUTE:
 		_button(321,150,303,("LT" if ui.pad_prompt else "X")+" STILL MOORING / UNRANKED",KEY_X,CYAN)
 		_text(332,173,"STEADY AT BUOYS / EASE BOTH HOME",ICE)
@@ -388,7 +391,7 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"WING" if ui.fume_wing_run else "RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run or ui.sling_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"WING" if ui.fume_wing_run else "RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run or ui.cinder_sample_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run or ui.sling_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_draw_route_progress(r,b)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
 	_text(510,13,"U/S",ICE)
@@ -426,6 +429,11 @@ func _draw() -> void:
 		_text(18,40,"OUTER RETURN / LIVE RIDER",LEMON)
 		_ribbon(9,53,190,18,INK)
 		_draw_sling_helm(ui.sling,ui.sling.cue())
+	if not show_results and ui.cinder_sample_run:
+		_ribbon(9,36,190,15,INK)
+		_text(18,40,"CINDER SAMPLE / UNRANKED",LEMON)
+		_ribbon(9,53,236,15,INK)
+		_text(18,57,ui.cinder_sample.cue(r),CYAN)
 	if not show_results and ui.still_mooring_run:
 		_ribbon(9,36,182,15,INK)
 		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
@@ -816,6 +824,16 @@ func _card() -> void:
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
+		return
+	if ui.cinder_sample_run:
+		var sample: String = ui.cinder_sample.result(r)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if sample=="SAMPLE DELIVERED" else RED)
+		_text(x+10,y+9,"CINDER FERRY / SAMPLE / UNRANKED",ICE)
+		_text(x+10,y+22,sample,PAPER,2)
+		_text(x+10,y+43,"CREW %d/2 / TIME %sS"%[n,_time(r.tick)],ICE)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
 		return
 	if ui.still_mooring_run:
 		var mooring: String = ui.still_mooring_result()

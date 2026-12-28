@@ -10,6 +10,7 @@ const UnderkeelSurvey := preload("res://scripts/inlet/underkeel_survey.gd")
 const Hazard := preload("res://scripts/inlet/hazards.gd")
 const CargoJob := preload("res://scripts/inlet/cargo_job.gd")
 const FumeWing := preload("res://scripts/inlet/fume_wing.gd")
+const CinderSample := preload("res://scripts/inlet/cinder_sample.gd")
 const HeroicLedger := preload("res://scripts/heroic_ledger.gd")
 const InterceptJob := preload("res://scripts/inlet/intercept_job.gd")
 const Sluice := preload("res://scripts/inlet/black_sluice.gd")
@@ -95,6 +96,17 @@ var sling_run := false
 var sling: CrewSling
 var _sling_return_boat := 0
 var still_mooring_run := false
+var cinder_sample_run := false
+var cinder_sample: CinderSample
+var _sample_return_boat := 0
+
+func _begin_cinder_sample() -> void:
+	_sample_return_boat = boat
+	boat = 0
+	pilot = ""
+	practice_run = false
+	cinder_sample_run = true
+	_build(false)
 var moor_dwell := 0
 var moor_bank_tick := -1
 var moor_bank_speed := -1.0
@@ -1026,6 +1038,10 @@ func _build(dock: bool) -> void:
 	if dock and sling_run:
 		boat = _sling_return_boat
 		sling_run = false
+	cinder_sample = null
+	if dock and cinder_sample_run:
+		boat = _sample_return_boat
+		cinder_sample_run = false
 	if dock and still_mooring_run:
 		boat = _moor_return_boat
 		still_mooring_run = false
@@ -1082,7 +1098,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not sling_run and not still_mooring_run and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
+	sandbox_run = not dock and not sling_run and not still_mooring_run and not cinder_sample_run and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -1101,6 +1117,11 @@ func _build(dock: bool) -> void:
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
 	if still_mooring_run: run.home_gate = _still_mooring_home_gate
+	if cinder_sample_run:
+		run.hazards.sampler_enabled = true
+		cinder_sample = CinderSample.new()
+		cinder_sample.z_index = 5
+		run.add_child(cinder_sample)
 	if sling_run or cape_reserve_run or fume_wing_run or run.sea.outer_return:
 		sling = CrewSling.new()
 		sling.z_index = 7
@@ -1120,7 +1141,7 @@ func _build(dock: bool) -> void:
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea,lee_tow)
 	run.hull.sync_stern_boost_input(_raw_boost())
-	_reference_splits = [] if sling_run or still_mooring_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if sling_run or still_mooring_run or cinder_sample_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
@@ -1233,7 +1254,7 @@ func _ranked_origin() -> bool:
 	return _campaign_course_run() and not demo_run
 
 func _campaign_course_run() -> bool:
-	return not sling_run and not still_mooring_run and not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
+	return not sling_run and not still_mooring_run and not cinder_sample_run and not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -1335,11 +1356,11 @@ func _pad_event(event: InputEvent) -> void:
 					_pad_motion.z = 0.
 					if value<=.01: _pad_stunt_reverse_guard = false
 					return
-				if menu and not show_help and before.z<.65 and value>=.65 and route in [STILL_MOOR_ROUTE,CAPE_RESERVE_ROUTE]:
+				if menu and not show_help and before.z<.65 and value>=.65 and route in [STILL_MOOR_ROUTE,CAPE_RESERVE_ROUTE,Hazard.CINDER_FERRY]:
 					_pad_motion.z = 0.
 					_pad_stunt_reverse_guard = true
 					pad_prompt = true
-					_key(KEY_X if route==STILL_MOOR_ROUTE else KEY_Z)
+					_key(KEY_Z if route==CAPE_RESERVE_ROUTE else KEY_X)
 					return
 		# Pairing and prompt choice are separate: the same pad can take over again.
 		# Ignore neutral drift, mere releases and unchanged reports from a held axis.
@@ -1538,6 +1559,9 @@ func _key(key: int) -> void:
 			return
 		if key==KEY_V and route==STILL_MOOR_ROUTE:
 			_begin_sling()
+			return
+		if key==KEY_X and route==Hazard.CINDER_FERRY:
+			_begin_cinder_sample()
 			return
 		if key==KEY_X and route==STILL_MOOR_ROUTE:
 			_begin_still_mooring()
@@ -1774,6 +1798,9 @@ func _physics_process(delta: float) -> void:
 	_step_palm_jump(palm_takeoff and run.hull.stern_boost_count>old_boosts)
 	_step_soft_deck()
 	_step_still_mooring()
+	if cinder_sample_run:
+		cinder_sample.step(run)
+		if not run.done.is_empty(): run.stars=0
 	if sling_run:
 		if run.done.is_empty(): sling.step()
 		else:
