@@ -1426,6 +1426,7 @@ func _pad_event(event: InputEvent) -> void:
 				_take_helm()
 			if event.button_index==JOY_BUTTON_LEFT_STICK: _pad_precision_live = true
 			if event.button_index==JOY_BUTTON_RIGHT_STICK: _pad_astern_live = true
+			if event.button_index==JOY_BUTTON_Y and cinder_sample_run: _key(KEY_E)
 			if event.button_index==JOY_BUTTON_X: _key(KEY_E if cargo_run or sluice_run else KEY_X)
 			elif event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
 				_take_helm()
@@ -1686,6 +1687,9 @@ func _key(key: int) -> void:
 		# Match the short first pulse and sustained second dive. Early presses do not queue.
 		var duration := DEEP_SECOND_BURN_TICKS if dive_survey_leg==1 else DEEP_FIRST_BURN_TICKS
 		_survey_dive_ticks = duration if _survey_dive_ticks==0 and run.hull.stern_boost_ready and not _raw_boost() else 0
+	elif cinder_sample_run and key==KEY_E:
+		_take_helm()
+		cinder_sample.toggle_net()
 	elif cargo_run and key==KEY_E:
 		_want_cargo = true
 	elif key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SHIFT,KEY_SPACE,KEY_X,KEY_Z,KEY_F]:

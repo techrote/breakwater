@@ -433,7 +433,7 @@ func _draw() -> void:
 		_ribbon(9,36,190,15,INK)
 		_text(18,40,"CINDER SAMPLE / UNRANKED",LEMON)
 		_ribbon(9,53,236,15,INK)
-		_text(18,57,ui.cinder_sample.cue(r),CYAN)
+		_text(18,57,ui.cinder_sample.cue(r,ui.face_caption(JOY_BUTTON_Y) if ui.pad_prompt else "E"),CYAN)
 	if not show_results and ui.still_mooring_run:
 		_ribbon(9,36,182,15,INK)
 		_text(18,40,"STILL MOORING / UNRANKED",LEMON)
