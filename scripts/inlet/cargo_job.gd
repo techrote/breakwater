@@ -14,6 +14,8 @@ const LEE_LEFT := 730.0
 const LEE_RIGHT := 842.0
 const LEE_BREAKWATER := 955.0
 const LEE_TOW_LIMIT := 115.0
+const BERTH_REHOOK_CATCHMENT := 62.0
+const BERTH_REHOOK_DELAY := 12
 var lee_tow := false
 var berth_left := BERTH_LEFT
 var berth_right := BERTH_RIGHT
@@ -34,6 +36,9 @@ var loose := false
 var adrift := false
 var tow_breaks := 0
 var spare_used := false
+var berth_release_tick := -1
+var berth_rehooks := 0
+var berth_rehook_ready := false
 var secured_x := 0.0
 var settle_ticks := 0
 var ready_to_pick := false
@@ -160,6 +165,12 @@ func release_for_exit() -> void:
 	if is_instance_valid(berth_latch):
 		PhysicsServer2D.joint_clear(berth_latch.get_rid())
 
+func _can_rescue_berth_release(sea) -> bool:
+	return lee_tow and berth_rehooks==0 and _receiver_has_cargo(crate) and _in_berth(sea) and crate.position.x>=secured_x+450.0
+
+func _recoverable_release(tick: int) -> bool:
+	return loose and berth_release_tick>=0 and tick-berth_release_tick>=BERTH_REHOOK_DELAY and berth_rehooks==0 and settle_ticks==0 and not _unload_wait.is_empty()
+
 func step(sea, tick: int, request: bool) -> bool:
 	_water(sea)
 	if not outcome.is_empty(): return false
@@ -167,8 +178,10 @@ func step(sea, tick: int, request: bool) -> bool:
 	var arm := tow - ship.position
 	var at_tow := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
 	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
-	ready_to_pick = original and (not picked or adrift) and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
+	var within_reach := original and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
 	_unload_wait = _settle_blocker(sea) if picked else "POSITION"
+	berth_rehook_ready = within_reach and _recoverable_release(tick)
+	ready_to_pick = within_reach and (not picked or adrift or berth_rehook_ready)
 	unload_ready = is_instance_valid(link) and _unload_wait.is_empty()
 	if lee_tow and is_instance_valid(link):
 		# Measure the same physical crate meeting the moving surface. A
@@ -192,6 +205,7 @@ func step(sea, tick: int, request: bool) -> bool:
 		_was_out = depth < 0.0
 	var changed := false
 	if request and is_instance_valid(link):
+		berth_release_tick = tick if _can_rescue_berth_release(sea) else -1
 		_release()
 		changed = true
 	elif request and ready_to_pick:
@@ -204,6 +218,12 @@ func step(sea, tick: int, request: bool) -> bool:
 		if adrift:
 			spare_used = true
 			adrift = false
+			_was_out = crate.position.y + 5.0 < sea.height(crate.position.x)
+		elif berth_rehook_ready:
+			berth_rehooks += 1
+			berth_release_tick = -1
+			berth_rehook_ready = false
+			loose = false
 			_was_out = crate.position.y + 5.0 < sea.height(crate.position.x)
 		else:
 			secured_x = crate.position.x
@@ -219,7 +239,8 @@ func step(sea, tick: int, request: bool) -> bool:
 				outcome = "CARGO DELIVERED"
 		else:
 			settle_ticks = 0
-			if crate.position.x < berth_left-18.0 or crate.position.x > berth_right+24.0 or crate.position.y > 360:
+			var drift_limit := BERTH_REHOOK_CATCHMENT if berth_release_tick>=0 else 24.0
+			if crate.position.x < berth_left-18.0 or crate.position.x > berth_right+drift_limit or crate.position.y > 360:
 				outcome = "CARGO LOST"
 	if outcome.is_empty() and adrift and (crate.position.y>360.0 or crate.position.x>berth_right+24.0):
 		outcome = "TOW LINE PARTED"
@@ -246,7 +267,10 @@ func status_text(action := "E", precision := "CTRL") -> String:
 		return "%s UNLOAD / HOLD IT IN BERTH"%action if unload_ready else ("SLOW CRATE IN BERTH" if crate.position.x>=berth_left else "CARRY TO THE TWIN POSTS")
 	if is_instance_valid(berth_latch): return "CARGO SECURED"
 	if loose:
-		return "BERTH HOLD %02d/%02d" % [settle_ticks,SETTLE] if settle_ticks>0 else "CRATE LOOSE / WATCH THE POSTS"
+		if settle_ticks>0: return "BERTH HOLD %02d/%02d" % [settle_ticks,SETTLE]
+		if berth_rehook_ready: return "%s REHOOK THE BERTH CRATE"%action
+		if berth_release_tick>=0: return "DRIFTING / MATCH CRATE SPEED"
+		return "CRATE LOOSE / WATCH THE POSTS"
 	return "%s SECURE CRATE"%action if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
 
 func _draw() -> void:
@@ -254,10 +278,14 @@ func _draw() -> void:
 	# Crate is marked at its actual position; berth posts are fixed in x.
 	var cp := crate.position
 	var p := cp+Vector2(0,-21)
-	draw_polyline(PackedVector2Array([p+Vector2(-5,0),p+Vector2(0,5),p+Vector2(5,0),p+Vector2(0,-5),p+Vector2(-5,0)]),MINT if adrift and ready_to_pick else (Color("ed8b70") if adrift else AMBER),1.0)
+	draw_polyline(PackedVector2Array([p+Vector2(-5,0),p+Vector2(0,5),p+Vector2(5,0),p+Vector2(0,-5),p+Vector2(-5,0)]),MINT if (adrift and ready_to_pick) or berth_rehook_ready else (Color("ed8b70") if adrift else AMBER),1.0)
 	if adrift:
 		draw_line(p+Vector2(-9,0),p+Vector2(-16,0),Color("ed8b70"),2.0)
 		draw_line(p+Vector2(9,0),p+Vector2(16,0),Color("ed8b70"),2.0)
+	if berth_release_tick>=0 and loose and settle_ticks==0:
+		var tether := _tow_point().lerp(cp,0.70)
+		if tether.distance_to(_tow_point())>3.0:
+			draw_dashed_line(_tow_point(),tether,MINT if berth_rehook_ready else AMBER,1.0,3.0)
 	if is_instance_valid(berth_latch):
 		draw_line(cp,Vector2(cp.x,_sea.height(cp.x)-7.0),MINT,1.0)
 	if is_instance_valid(link):

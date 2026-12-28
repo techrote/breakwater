@@ -65,3 +65,9 @@ Compatibility. Driving on without retrieving it failed at the breakwater;
 early manual release still failed. That makes the faster, riskier recovery
 possible without making it the only way to deliver. These are scripted
 native inputs, not human controller or performance results.
+
+## Re-hook a skimming crate at the lee berth
+
+Lee Tow now gives you one real chance to catch the crate after a rushed release **inside** the native receiver, once you have already towed it the full distance. If custody never starts and the crate drifts, match its speed, bring the original bow tow point near it, and press **E** or the controller's left face button once **REHOOK** appears. The dashed line shows your tow point relative to the real crate. Bring that same crate back between the posts, release slowly and let it settle for the normal 18 ticks. No teleport, no free payout and no reset to the haul distance. The outside wash is finite; driving away still loses the crate. Early drops remain unrecoverable. This is separate from the spare for a wave-parted tow.
+
+From the ordinary dock on native DevRig Rapier, the clean stock line delivered at tick **447**. The unchanged approach released at **441** near the back of the berth at **93.53** units/s, well above the **37** custody limit. Matching speed re-hooked the original crate at **455** near **x827.16**, reversed back into the berth, and delivered at **670**. Continuing straight after the exact same release lost cargo at **520**. All three kept both riders; ranked save bytes were identical. Reproduce with `tests/inlet/test_lee_berth_rehook.gd -- --isolated-cargo-profile` and a fresh profile. These are scripted normal controls, not a human playtest.
