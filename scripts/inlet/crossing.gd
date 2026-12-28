@@ -17,6 +17,8 @@ var hull: Hull
 var crew: Crew
 var tick := 0
 var done := ""
+# Optional jobs only; normal courses use the existing open finish.
+var home_gate := Callable()
 var max_air := 0.0
 var airtime := 0.0
 var impacts := 0
@@ -154,7 +156,7 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 	if not hazard_notice.is_empty() and crew.aboard()==before: say(hazard_notice,0.85)
 	if _over > 1.2 or b.position.y > 420:
 		_finish("CAPSIZED")
-	elif b.position.x >= sea.finish and deg < 65.0 and b.wet > 0.08:
+	elif b.position.x >= sea.finish and deg < 65.0 and b.wet > 0.08 and (not home_gate.is_valid() or bool(home_gate.call())):
 		_finish("HOME")
 	elif tick >= 60*Sea.LIMITS[sea.route]:
 		_finish("TOWED")

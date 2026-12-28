@@ -80,6 +80,10 @@ const STILL_MOOR_ROUTE := 5
 const MOOR_SPEED := 48.0
 const MOOR_ARRIVAL_SPEED := 60.0
 const MOOR_HOLD := 24
+const MOOR_OVERRUN_LIMIT := 260.0
+var moor_wash_tick := -1
+var moor_rebank_tick := -1
+var moor_wash_failed := false
 const CrewSling := preload("res://scripts/inlet/crew_sling.gd")
 var sling_run := false
 var sling: CrewSling
@@ -344,8 +348,26 @@ func _begin_still_mooring() -> void:
 func still_mooring_bounds() -> Vector2:
 	return Vector2(run.sea.finish-205.0,run.sea.finish-72.0)
 
+func _still_mooring_home_gate() -> bool:
+	# Normal reverse thrust has to take the same hull back. No restart,
+	# teleport, forced input or modification of the hull's speed.
+	if run.crew.aboard()!=run.crew.total(): return true
+	var speed := absf(run.hull.linear_velocity.x)
+	if moor_wash_tick<0:
+		if moor_bank_tick>=0 and speed<=MOOR_ARRIVAL_SPEED: return true
+		moor_wash_tick = run.tick
+		moor_dwell = 0
+		return false
+	if moor_rebank_tick>=0 and speed<=MOOR_ARRIVAL_SPEED: return true
+	if run.hull.position.x>=run.sea.finish+MOOR_OVERRUN_LIMIT or moor_rebank_tick>=0:
+		moor_wash_failed = true
+		return true
+	return false
+
 func still_mooring_cue() -> String:
-	if moor_bank_tick>=0: return "EASE HOME / %d MAX"%int(MOOR_ARRIVAL_SPEED)
+	if moor_wash_tick>=0 and moor_rebank_tick<0 and run.hull.position.x>still_mooring_bounds().y:
+		return "OVERRUN / ASTERN TO BERTH"
+	if moor_rebank_tick>=0 or (moor_wash_tick<0 and moor_bank_tick>=0): return "EASE HOME / %d MAX"%int(MOOR_ARRIVAL_SPEED)
 	var b := still_mooring_bounds()
 	var x: float = run.hull.position.x
 	if x<b.x: return "EASE BEFORE AMBER"
@@ -357,6 +379,10 @@ func still_mooring_cue() -> String:
 func still_mooring_result() -> String:
 	if run.done!="HOME": return run.done
 	if run.crew.aboard()!=run.crew.total(): return "CREW SHORT"
+	if moor_wash_failed:
+		if moor_rebank_tick>=0 or moor_bank_tick>=0: return "DOCK TOO FAST"
+		return "SLOW ZONE MISSED"
+	if moor_rebank_tick>=0: return "ASTERN RECOVERY CLEARED"
 	if moor_bank_tick<0: return "SLOW ZONE MISSED"
 	return "DOCK TOO FAST" if moor_arrival_speed>MOOR_ARRIVAL_SPEED else "MOORING CLEARED"
 
@@ -365,13 +391,14 @@ func _step_still_mooring() -> void:
 	if not run.done.is_empty():
 		run.stars = 0
 		if moor_arrival_speed<0.0: moor_arrival_speed = absf(run.hull.linear_velocity.x)
-	if moor_bank_tick>=0: return
+	if moor_rebank_tick>=0 or (moor_wash_tick<0 and moor_bank_tick>=0): return
 	var b := still_mooring_bounds()
 	var x: float = run.hull.position.x
 	var settled: bool = run.launched and x>=b.x and x<=b.y and absf(run.hull.linear_velocity.x)<=MOOR_SPEED and run.hull.wet>=0.22 and run.crew.aboard()==run.crew.total()
 	moor_dwell = moor_dwell+1 if settled else 0
 	if moor_dwell>=MOOR_HOLD:
-		moor_bank_tick = run.tick
+		if moor_wash_tick>=0: moor_rebank_tick = run.tick
+		else: moor_bank_tick = run.tick
 		moor_bank_speed = absf(run.hull.linear_velocity.x)
 		sound.cue("gate",0.75)
 
@@ -741,7 +768,8 @@ func _draw() -> void:
 	if still_mooring_run and not menu and is_instance_valid(run):
 		var moor := still_mooring_bounds()
 		var tint := Color("7ce6c5") if moor_bank_tick>=0 else Color("ffbd7e")
-		_draw_intercept_gate(moor.x,tint,0)
+		_draw_intercept_gate(moor.x,Color("ffbd7e") if moor_wash_tick>=0 and moor_rebank_tick<0 else tint,0)
+		_draw_moor_overrun()
 		_draw_intercept_gate(moor.y,tint,1)
 	if cape_reserve_run and not menu and is_instance_valid(run):
 		for x: float in [CAPE_RESERVE_OPEN,CAPE_RESERVE_CLOSE]:
@@ -806,6 +834,20 @@ func _draw_fume_wing_course() -> void:
 	elif fume_wing.exit_tick>=0:
 		# Keep the visible window tail lit blue as a reference during the second landing.
 		_draw_wing_beacon(FumeWing.EXIT_CLOSE,lagoon,4)
+
+func _draw_moor_overrun() -> void:
+	var limit: float = run.sea.finish+MOOR_OVERRUN_LIMIT
+	if absf(run.hull.position.x-limit)>650.0: return
+	_draw_wing_beacon(limit,Color("ff9d7e"),1)
+	if moor_wash_tick<0 or moor_rebank_tick>=0: return
+	# Astern direction on the actual wash, not a UI-only prompt.
+	var start: float = run.sea.finish+55.0
+	for i: int in range(5):
+		var x := start+30.0*i
+		var c := Vector2(x,run.sea.height(x)-6.0)
+		var line := PackedVector2Array([c+Vector2(5,-4),c-Vector2(5,0),c+Vector2(5,4)])
+		draw_polyline(line,Color("142229"),5.0)
+		draw_polyline(line,Color("ffb994"),2.0)
 
 func _draw_wing_beacon(x: float, tint: Color, style: int) -> void:
 	if absf(run.hull.position.x-x)>530.0: return
@@ -874,6 +916,9 @@ func _build(dock: bool) -> void:
 	_palm_jump_dry = false
 	_palm_jump_landed = false
 	moor_dwell = 0
+	moor_wash_tick = -1
+	moor_rebank_tick = -1
+	moor_wash_failed = false
 	moor_bank_tick = -1
 	moor_bank_speed = -1.0
 	moor_arrival_speed = -1.0
@@ -947,6 +992,7 @@ func _build(dock: bool) -> void:
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
 	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
+	if still_mooring_run: run.home_gate = _still_mooring_home_gate
 	if sling_run or cape_reserve_run or fume_wing_run or run.sea.outer_return:
 		sling = CrewSling.new()
 		sling.z_index = 7

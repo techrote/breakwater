@@ -775,7 +775,7 @@ func _card() -> void:
 		return
 	if ui.still_mooring_run:
 		var mooring: String = ui.still_mooring_result()
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if mooring=="MOORING CLEARED" else RED)
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if mooring in ["MOORING CLEARED","ASTERN RECOVERY CLEARED"] else RED)
 		_text(x+10,y+9,"STILL REACH / MOORING / UNRANKED",ICE)
 		_text(x+10,y+22,mooring,PAPER,2)
 		_text(x+10,y+43,"CREW %d/2 / STEADY %02d/%02d"%[n,ui.moor_dwell,ui.MOOR_HOLD],ICE)
