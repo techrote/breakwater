@@ -139,6 +139,49 @@ var demo_run := false
 var zoomed := false
 var water_effects := true
 var show_help := false
+var show_stunt_board := false
+var stunt_cursor := 0
+var _stunt_return := Vector2i(-1,-1)
+# Names, berths and one genuine decision per existing unranked job.
+const STUNT_BOARD := [
+	["HEROIC", "FOWL PLAY", "Jet at amber and swat the gull.", "Land braced. Both home doubles it."],
+	["FUME WING", "FUME BANK", "Hold brace for rescue, or go loose.", "Swat, land, then jet or tow a rider."],
+	["CAPE RESERVE", "BLACK CAPE", "One jet toward the air beacon.", "Miss the jump? Recover a float."],
+	["BLACK SLUICE", "LOST MOORING", "Jet to dive beneath the gate.", "Late dive? Stand off and call the lock."],
+	["OUTER BAR", "SQUALL LINE", "Trim and brace through the return.", "A rider overboard can still be towed."],
+	["HEAVY CREW", "SQUALL LINE", "Four riders, a longer stock barge.", "Brace early. Bring all four home."],
+	["STILL MOORING", "STILL REACH", "Settle at the berth, ease home.", "Overrun? Reverse before the far float."],
+	["CREW SLING", "STILL REACH", "Match speed with the floating vest.", "Brace to secure it; manage the tow."]
+]
+
+func stunt_dispatched() -> bool:
+	return _stunt_return.x>=0
+
+func _launch_stunt_board_job(index: int) -> void:
+	if not menu or not show_stunt_board or index<0 or index>=STUNT_BOARD.size(): return
+	stunt_cursor = index
+	_stunt_return = Vector2i(route,boat)
+	show_stunt_board = false
+	show_help = false
+	_pad_motion = Vector3.ZERO
+	_pad_buttons.erase(JOY_BUTTON_LEFT_SHOULDER)
+	_pad_buttons.erase(JOY_BUTTON_RIGHT_SHOULDER)
+	match index:
+		0: _begin_intercept(true)
+		1: _begin_intercept(false,true)
+		2:
+			route = CAPE_RESERVE_ROUTE
+			_begin_cape_reserve()
+		3: _begin_sluice()
+		4: _begin_outer_bar()
+		5: _begin_outer_bar(true)
+		6:
+			route = STILL_MOOR_ROUTE
+			_begin_still_mooring()
+		7:
+			route = STILL_MOOR_ROUTE
+			_begin_sling()
+
 var timer := 0.0
 var records := ConfigFile.new()
 var _old_size := Vector2i.ZERO
@@ -947,6 +990,11 @@ func _build(dock: bool) -> void:
 		_leave_dive_survey()
 		_leave_cargo()
 		_leave_outer_bar()
+		if _stunt_return.x>=0:
+			route = _stunt_return.x
+			boat = _stunt_return.y
+			_stunt_return = Vector2i(-1,-1)
+			show_stunt_board = true
 	intercept_job = InterceptJob.new() if intercept_run and not heroic_run and not fume_wing_run else null
 	fume_wing = FumeWing.new() if fume_wing_run else null
 	heroic_ledger = HeroicLedger.new() if heroic_run else null
@@ -1217,6 +1265,7 @@ func _pad_event(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion:
 		var value := _pad_axis(event.axis_value)
 		var before := _pad_motion
+		if menu and show_stunt_board: return
 		match event.axis:
 			JOY_AXIS_LEFT_X: _pad_motion.x = value
 			JOY_AXIS_TRIGGER_RIGHT: _pad_motion.y = maxf(value,0.)
@@ -1253,6 +1302,16 @@ func _pad_event(event: InputEvent) -> void:
 			_pad_astern_live = false
 		if not event.pressed or prior: return
 		pad_prompt = true
+		if menu and show_stunt_board:
+			match event.button_index:
+				JOY_BUTTON_A: _key(KEY_ENTER)
+				JOY_BUTTON_B: _key(KEY_ESCAPE)
+				JOY_BUTTON_DPAD_LEFT: _key(KEY_LEFT)
+				JOY_BUTTON_DPAD_RIGHT: _key(KEY_RIGHT)
+				JOY_BUTTON_DPAD_UP: _key(KEY_UP)
+				JOY_BUTTON_DPAD_DOWN: _key(KEY_DOWN)
+				JOY_BUTTON_Y: _key(KEY_ESCAPE)
+			return
 		if menu:
 			match event.button_index:
 				JOY_BUTTON_A: _key(KEY_ENTER)
@@ -1264,7 +1323,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_UP: _key(KEY_UP if show_help else KEY_B)
 				JOY_BUTTON_DPAD_DOWN: _key(KEY_DOWN if show_help else KEY_F3)
 				JOY_BUTTON_BACK: _key(KEY_F8 if route==Hazard.FUME_BANK and not show_help else KEY_F4)
-				JOY_BUTTON_START: _key(KEY_F9)
+				JOY_BUTTON_START: _key(KEY_F7 if show_help else KEY_F9)
 				JOY_BUTTON_Y: _key(KEY_I)
 				JOY_BUTTON_B:
 					if show_help: _key(KEY_ESCAPE)
@@ -1333,6 +1392,24 @@ func _pause(enable: bool) -> void:
 
 func _key(key: int) -> void:
 	if _quitting: return
+	if menu and key==KEY_F7:
+		show_stunt_board = not show_stunt_board
+		_pad_motion = Vector3.ZERO
+		show_help = false
+		hud.queue_redraw()
+		return
+	if menu and show_stunt_board:
+		match key:
+			KEY_ESCAPE,KEY_I:
+				show_stunt_board = false
+			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8:
+				_launch_stunt_board_job(key-KEY_1)
+			KEY_ENTER: _launch_stunt_board_job(stunt_cursor)
+			KEY_UP: stunt_cursor=posmod(stunt_cursor-2,STUNT_BOARD.size())
+			KEY_DOWN: stunt_cursor=posmod(stunt_cursor+2,STUNT_BOARD.size())
+			KEY_LEFT,KEY_RIGHT: stunt_cursor=stunt_cursor ^ 1
+		hud.queue_redraw()
+		return
 	if menu and (key in [KEY_I,KEY_F1] or (show_help and key==KEY_ESCAPE)):
 		show_help = not show_help
 		hud.queue_redraw()

@@ -60,6 +60,8 @@ func _button(x: int,y: int,width: int,label: String,key: int,tint: Color,lit:=fa
 		elif key==KEY_TAB: label = label.replace("TAB",ui.face_caption(JOY_BUTTON_X if ui.menu else JOY_BUTTON_B))
 		elif key==KEY_P: label = label.replace("P  ","START ")
 		elif key==KEY_I: label = label.replace("I  ",ui.face_caption(JOY_BUTTON_Y)+"  ")
+	if not ui.menu and key in [KEY_TAB,KEY_ESCAPE] and ui.stunt_dispatched():
+		label = label.replace("DOCK","BOARD")
 	var area := Rect2(x,y,width,19)
 	targets[area] = key
 	var over := area.has_point(get_local_mouse_position())
@@ -156,6 +158,7 @@ func _dock() -> void:
 		_text(332,187,"CREW OVERBOARD? EASE BACK / BRACE",ICE)
 	_button(16,102,182,"HEROIC / FIELD GUIDE" if ui.pad_prompt else "F5 HEROIC ENDANGERMENT",KEY_F5,LEMON)
 	_button(204,102,104,"START SLUICE" if ui.pad_prompt else "F9 BLACK SLUICE",KEY_F9,CYAN)
+	_button(321,102,142,"STUNT DISPATCH" if ui.pad_prompt else "F7 STUNT DISPATCH",KEY_F7,LEMON)
 	var brace_mode := "TOGGLE" if ui.toggle_brace else "HOLD"
 	_button(16,126,130,("L3" if ui.pad_prompt else "F11")+" BRACE "+brace_mode,KEY_F11,LEMON,ui.toggle_brace)
 	_button(153,126,155,("R3" if ui.pad_prompt else "F10")+" "+("SWAPPED" if ui.pad_swap_shoulders else "STD SHOULDERS"),KEY_F10,ICE,ui.pad_swap_shoulders)
@@ -245,6 +248,7 @@ func _field_guide() -> void:
 	_text(70,44,"TRANSIT FIELD GUIDE",PAPER,2)
 	_bar(70,68,500,1,NAVY)
 	_text(70,80,"DOCK / ROUTE BOARD",LEMON)
+	_button(340,73,210,("START" if ui.pad_prompt else "F7")+" STUNT DISPATCH",KEY_F7,CYAN)
 	_text(70,94,"Q/E SWITCH SECTOR. 1-6 SELECT A COURSE. TAB CYCLES HULL.")
 	_text(70,108,"H SELECTS HELM. ENTER DEPARTS. F/G RUN DEMONSTRATIONS.")
 	_text(70,122,("SHOULDERS SELECT LEG. D-PAD UP PRACTICES. NO RECORDS." if ui.pad_prompt else "BRACKET KEYS SELECT PRACTICE LEG. B STARTS. NO RECORDS."),ICE)
@@ -268,6 +272,28 @@ func _field_guide() -> void:
 	_button(70,334,208,("D-UP" if ui.pad_prompt else "UP")+"  PALM CUT / BELL JUMP",KEY_UP,LEMON)
 	_button(286,334,264,("D-DOWN" if ui.pad_prompt else "DOWN")+"  FUME BANK / BOW SWAT",KEY_DOWN,LEMON)
 
+
+func _stunt_board() -> void:
+	targets.clear()
+	_bar(0,0,640,360,Color("080d10e8"))
+	_panel(22,16,596,328,LEMON)
+	_text(41,31,"STUNT DISPATCH",PAPER,2)
+	_text(382,38,"UNRANKED / STOCK HELM",CYAN)
+	_text(41,55,"PICK A JOB. BACK FROM THE WATER RETURNS HERE.",ICE)
+	for i: int in range(ui.STUNT_BOARD.size()):
+		var col := i%2
+		var row := i/2
+		var job: Array = ui.STUNT_BOARD[i]
+		var x := 40+col*284
+		var y: int = 71+row*59
+		var picked: bool = i==ui.stunt_cursor
+		_panel(x,y,274,53,CYAN if picked else NAVY)
+		_button(x+5,y+3,264,"%d  %s / %s"%[i+1,job[0],job[1]],KEY_1+i,CYAN if picked else ICE,picked)
+		_text(x+10,y+26,str(job[2]).to_upper(),PAPER)
+		_text(x+10,y+38,str(job[3]).to_upper(),ICE)
+	_button(40,314,154,(ui.face_caption(JOY_BUTTON_B) if ui.pad_prompt else "ESC")+" DOCK",KEY_ESCAPE,ICE,true)
+	_button(382,314,216,(ui.face_caption(JOY_BUTTON_A) if ui.pad_prompt else "ENTER")+" LAUNCH SELECTED",KEY_ENTER,LEMON,true)
+	_text(210,320,"D-PAD SELECT" if ui.pad_prompt else "ARROWS / 1-8",CYAN)
 
 func _time(tick: int) -> String:
 	return "%02d.%02d"%[tick/60,tick%60*100/60]
@@ -333,7 +359,8 @@ func _draw() -> void:
 	targets.clear()
 	if ui.menu:
 		_dock()
-		if ui.show_help: _field_guide()
+		if ui.show_stunt_board: _stunt_board()
+		elif ui.show_help: _field_guide()
 		return
 	var r = ui.run
 	var b = r.hull
