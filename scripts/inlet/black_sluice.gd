@@ -8,6 +8,9 @@ const BED := 392.0
 const CALL_RANGE := 525.0
 const LIFT_DELAY := 225
 const LIFT_TICKS := 90
+const OPEN_HOLD_TICKS := 270
+const CLOSE_TICKS := 108
+const PASS_MARGIN := 34.0
 const TRAVEL := 151.0
 const OPEN_DROP := -125.0
 const LATE_PLUNGE_X := X-525.0
@@ -18,6 +21,9 @@ var ship: Hull
 var crew: Node
 var called_tick := -1
 var current_tick := 0
+var close_tick := -1
+var cycles := 0
+var transit_hold := false
 var drop := 0.0
 var through := ""
 var door_hits := 0
@@ -74,9 +80,10 @@ func _touch(body: Node) -> void:
 	if body==floor_body: bed_hits+=1
 
 func request() -> void:
-	if called_tick<0 and absf(ship.position.x-X)<CALL_RANGE:
+	if called_tick<0 and absf(ship.position.x-X)<CALL_RANGE and not started_pass:
 		called_tick=current_tick
-		surface_recovery_armed=late_plunge and ship.position.x<X and not started_pass and door_hits==0 and bed_hits==0
+		cycles+=1
+		surface_recovery_armed=surface_recovery_armed or (late_plunge and ship.position.x<X and door_hits==0 and bed_hits==0)
 
 func vessel_envelope() -> Rect2:
 	var pts:=PackedVector2Array()
@@ -112,10 +119,21 @@ func _observe_jet(tick: int, braced: bool) -> void:
 
 func step(sea: RefCounted,tick: int, braced := false) -> void:
 	current_tick=tick
-	if called_tick>=0:
-		drop=clampf(float(tick-called_tick-LIFT_DELAY)/LIFT_TICKS,0.0,1.0)*-TRAVEL
-		door.position.y=drop
 	var box:=vessel_envelope()
+	if called_tick>=0:
+		var elapsed := tick-called_tick
+		if close_tick<0:
+			drop=clampf(float(elapsed-LIFT_DELAY)/LIFT_TICKS,0.0,1.0)*-TRAVEL
+			var overlaps_approach := box.end.x>=X-WIDTH/2.0-PASS_MARGIN and box.position.x<=X+WIDTH/2.0+PASS_MARGIN
+			if elapsed>=LIFT_DELAY+LIFT_TICKS+OPEN_HOLD_TICKS and through.is_empty():
+				transit_hold=overlaps_approach or started_pass
+				if not transit_hold: close_tick=tick
+		else:
+			drop=lerpf(-TRAVEL,0.0,clampf(float(tick-close_tick)/CLOSE_TICKS,0.0,1.0))
+			if tick-close_tick>=CLOSE_TICKS:
+				called_tick=-1
+				close_tick=-1
+		door.position.y=drop
 	if surface_recovery_armed and drop>=OPEN_DROP and ship.position.x>=STAND_OFF_X-185.0 and box.end.x<=X-WIDTH/2.0-60.0 and absf(ship.linear_velocity.x)<=22.0 and crew.aboard()==2:
 		stand_off_ticks+=1
 	var water: float=sea.height(ship.position.x)
@@ -155,7 +173,13 @@ func instruction(call_button := "E", trim := "W+D", jet := "SHIFT", dive_jet := 
 		if jet_line_banked: return "JET DIVE BANKED / TAKE BOTH HOME"
 		if surface_recovery(): return "SURFACE RECOVERY / TAKE BOTH HOME"
 		return "WATERLINE REACHED / KEEP BOTH HOME" if recovered else through+" / KEEP BOTH HOME"
-	if drop < OPEN_DROP: return "GATE OPEN / SURFACE ROUTE"
+	if close_tick>=0: return "LOCK CLOSING / HOLD OFF"
+	if transit_hold: return "LOCK HELD / CLEAR THE GATE"
+	if drop < OPEN_DROP:
+		var green := maxi(0, called_tick+LIFT_DELAY+LIFT_TICKS+OPEN_HOLD_TICKS-current_tick)
+		return "GATE OPEN %.1fS / CROSS"%[ceilf(green/6.0)/10.0]
+	if cycles>0 and called_tick<0 and absf(ship.position.x-X)<CALL_RANGE:
+		return "WINDOW MISSED / "+call_button+" RECALL LOCK"
 	if called_tick >= 0:
 		var remaining: int = maxi(0,LIFT_DELAY+floori(-OPEN_DROP/TRAVEL*LIFT_TICKS)+1-(current_tick-called_tick))
 		if surface_recovery_armed and ship.linear_velocity.x>32.0: return "%s BRAKE AT RED / BRACE"%brake
@@ -179,7 +203,7 @@ func result_hint(outcome: String, aboard: int) -> String:
 	if door_hits > 0 and through.is_empty(): return "LOCK HIT / CALL EARLIER OR DIVE"
 	if bed_hits > 0: return "BED HIT / EASE OFF AND LIFT"
 	if prior_wet and not recovered: return "STERN CLEAR / EASE POWER AND LIFT"
-	if through.is_empty() and called_tick >= 0 and drop >= -125.0:
+	if through.is_empty() and called_tick>=0 and close_tick<0 and drop>=OPEN_DROP:
 		return "LOCK STILL LIFTING / HOLD OFF"
 	return ""
 
@@ -210,7 +234,7 @@ func _draw() -> void:
 	draw_arc(Vector2(radio_x,192),12.0,PI*1.24,PI*1.76,8,signal_tint,2.0)
 	var hold_x := STAND_OFF_X
 	draw_line(Vector2(hold_x,202),Vector2(hold_x,242),edge,5.0)
-	draw_rect(Rect2(hold_x-10,200,20,7),Color("8bdccc") if drop<OPEN_DROP else Color("dd6d4a"))
+	draw_rect(Rect2(hold_x-10,200,20,7),Color("8bdccc") if drop<OPEN_DROP and close_tick<0 else Color("dd6d4a"))
 	# Background winch trellis and a readable fixed guide rail; only door and bed collide.
 	var frame:=Color("233940")
 	draw_rect(Rect2(X-68,83,136,13),frame)
@@ -230,7 +254,7 @@ func _draw() -> void:
 	for i in range(5):
 		var row:=y+8+18*i
 		draw_line(Vector2(X-11,row),Vector2(X+10,row+6),Color("3b4b51"),2)
-	var lamp:=Color("dd6d4a") if drop>-125.0 else Color("8bdccc")
+	var lamp:=Color("f6c174") if close_tick>=0 else (Color("dd6d4a") if drop>OPEN_DROP else Color("8bdccc"))
 	draw_rect(Rect2(X-11,y+12,5,7),lamp)
 	draw_rect(Rect2(X+6,y+12,5,7),lamp)
 	draw_line(Vector2(X-15,y+BOTTOM-TOP-4),Vector2(X+15,y+BOTTOM-TOP-4),Color("cc9a56"),3)
