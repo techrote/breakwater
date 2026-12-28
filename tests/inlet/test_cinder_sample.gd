@@ -45,6 +45,7 @@ func arm(kind: String) -> void:
 	var approach := false
 	var back_v := 0.0
 	var hatch := false
+	var float_travel := 0.0
 	for i in 2700:
 		if not r.done.is_empty(): break
 		if windup<0 and h.event_phase==Haz.WINDUP:
@@ -59,8 +60,10 @@ func arm(kind: String) -> void:
 		key(KEY_S,reversing)
 		key(KEY_W,not reversing)
 		key(KEY_SPACE,true)
+		if not sample.splash.is_empty():
+			float_travel=maxf(float_travel,absf(sample.float_x-float(sample.splash.x)))
 		if kind=="recover" and not sample.splash.is_empty() and sample.pickup_tick<0:
-			var offset: float = float(sample.splash.x)-b.position.x
+			var offset: float = sample.float_x-b.position.x
 			if not approach and absf(offset)<230.0:
 				approach=true
 				capture("cinder-sampler-approach")
@@ -80,12 +83,13 @@ func arm(kind: String) -> void:
 		expect(not sample.splash.is_empty() and sample.splash.rid==drop_id and sample.splash.tick>drop_tick and h.last_acid_contact.is_empty(),"Deposited actual native drop into seawater")
 		expect(sample.pickup_tick>sample.splash.tick and sample.pickup_speed<=sample.PICKUP_SPEED and sample.boat_rid==ship_id and outcome=="SAMPLE DELIVERED","Native recipient recovers that sample and delivers both crew")
 		expect(back_v<-10.0,"Real astern maneuver reacquires the sample, not a scripted teleport")
+		expect(float_travel>8.0 and float_travel<=sample.TETHER_REACH,"Wave-driven receiver actually moves within its mooring radius")
 	elif kind=="hit":
 		expect(not h.last_acid_contact.is_empty() and h.last_acid_contact.rid==drop_id and sample.splash.is_empty() and outcome=="DROP HIT / NO SAMPLE","Bracing saves both riders but the actual hull hit cannot create a sample")
 	else:
 		expect(not sample.splash.is_empty() and sample.splash.rid==drop_id and sample.pickup_tick<0 and outcome=="SAMPLE MISSED","Same real splash, but rushing on fails pickup")
 	print("CINDER SAMPLE ",JSON.stringify({"kind":kind,"windup":windup,"drop":drop_tick,"splash":sample.splash.get("tick",-1),
-		"x":sample.splash.get("x",0.0),"pickup":sample.pickup_tick,"speed":sample.pickup_speed,"back":back_v,
+		"x":sample.splash.get("x",0.0),"float_travel":float_travel,"pickup":sample.pickup_tick,"speed":sample.pickup_speed,"back":back_v,
 		"hit":h.last_acid_contact.get("tick",-1),"finish":r.tick,"crew":r.crew.aboard(),"outcome":outcome}))
 	for frame in 95:
 		if g._finish_wait<=0.0: break
