@@ -15,7 +15,7 @@ Going quickly through the boom is faster, but throwing away that speed is part o
 ## Native rules
 
 - Cargo is one 9-mass Rapier RigidBody2D on its own collision bit (512), floating against the existing live wave. A breakaway elastic mooring holds it loosely until close-range, low-relative-speed pickup. The bow pin then transfers actual force/weight; nothing is teleported or re-created.
-- One edge releases the pin, keeping the original body, mass, transform and velocity. Delivery requires the genuine crate RID to overlap the berth�s native receiver and remain 18 subsequent physics ticks at acceptable depth, attitude and speed after meaningful carriage. The receiver is a non-blocking sensor, not a solid bumper. On success a real static dock pin keeps the crate in the berth; no snap to a replacement body.
+- One edge releases the pin, keeping the original body, mass, transform and velocity. Delivery requires the genuine crate RID to overlap the berthï¿½s native receiver and remain 18 subsequent physics ticks at acceptable depth, attitude and speed after meaningful carriage. The receiver is a non-blocking sensor, not a solid bumper. On success a real static dock pin keeps the crate in the berth; no snap to a replacement body.
 - Other objects, crossing the checkpoint with the hull or keeping the crate pinned to the bow cannot pay out. The trial never writes campaign records or medals. Standard 18-course Rescue, Y/T Outer Bar, and O Survey are unchanged.
 - Keep this optional first #17 slice distinct from a future interception mission and Heroic Endangerment. Actual steering feel still needs hands-on play; automation uses real input and normal spawn, not seeded positions.
 
@@ -71,3 +71,23 @@ native inputs, not human controller or performance results.
 Lee Tow now gives you one real chance to catch the crate after a rushed release **inside** the native receiver, once you have already towed it the full distance. If custody never starts and the crate drifts, match its speed, bring the original bow tow point near it, and press **E** or the controller's left face button once **REHOOK** appears. The dashed line shows your tow point relative to the real crate. Bring that same crate back between the posts, release slowly and let it settle for the normal 18 ticks. No teleport, no free payout and no reset to the haul distance. The outside wash is finite; driving away still loses the crate. Early drops remain unrecoverable. This is separate from the spare for a wave-parted tow.
 
 From the ordinary dock on native DevRig Rapier, the clean stock line delivered at tick **447**. The unchanged approach released at **441** near the back of the berth at **93.53** units/s, well above the **37** custody limit. Matching speed re-hooked the original crate at **455** near **x827.16**, reversed back into the berth, and delivered at **670**. Continuing straight after the exact same release lost cargo at **520**. All three kept both riders; ranked save bytes were identical. Reproduce with `tests/inlet/test_lee_berth_rehook.gd -- --isolated-cargo-profile` and a fresh profile. These are scripted normal controls, not a human playtest.
+
+
+## Lee Tow: return for an overshot crate
+
+The existing bow pickup still works. In the exposed F12 Lee Tow job, if
+the crate slips astern, brake and reverse to match it instead of
+restarting. Follow the amber stern cross, hold brace, then press E
+(controller's cargo action) when the cross turns mint and the stern-hitch
+cue appears. The same relative-speed and distance limits apply at the
+actual stern hitch. Ease back into forward power and tow through the
+swell, then slow the trailing crate between the mint berth posts before
+unloading. Charging past without returning will not secure anything.
+
+The hitch joins the original native crate to the running boat; it
+does not reposition the crate or turn the pass into a pickup. The ordinary
+Cargo job remains bow-only. From the normal dock a native input witness
+reversed into the stern hitch at tick 584 (hull vx −42.14), towed that
+crate about 476 pixels, and finished at tick 1027 with both crew and
+18 ticks of actual berth custody. The matching held-forward miss made no
+pickup. These are scripted normal controls, not a human play claim.

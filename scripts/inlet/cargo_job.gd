@@ -42,6 +42,8 @@ var berth_rehook_ready := false
 var secured_x := 0.0
 var settle_ticks := 0
 var ready_to_pick := false
+var hitch_side := 1
+var ready_hitch_side := 1
 var unload_ready := false
 var _unload_wait := ""
 var outcome := ""
@@ -99,7 +101,18 @@ func setup(hull: RigidBody2D, sea, exposed := false) -> void:
 	z_index = 6
 
 func _tow_point() -> Vector2:
-	return ship.to_global(Vector2(60.0*ship.beam+15.0,7))
+	return _hitch_point(hitch_side)
+
+func _hitch_point(side: int) -> Vector2:
+	var end := 60.0*float(ship.beam)+15.0 if side>0 else -56.0*float(ship.beam)-15.0
+	return ship.to_global(Vector2(end,7.0))
+
+func _can_hitch(side: int) -> bool:
+	var point := _hitch_point(side)
+	if point.distance_to(crate.position)>PICK_RADIUS: return false
+	var arm := point - ship.position
+	var at_hitch := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
+	return (at_hitch-crate.linear_velocity).length()<=PICK_SPEED
 
 func _water(sea) -> void:
 	for x in [-8.0,8.0]:
@@ -174,11 +187,12 @@ func _recoverable_release(tick: int) -> bool:
 func step(sea, tick: int, request: bool) -> bool:
 	_water(sea)
 	if not outcome.is_empty(): return false
-	var tow := _tow_point()
-	var arm := tow - ship.position
-	var at_tow := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
 	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
-	var within_reach := original and tow.distance_to(crate.position)<=PICK_RADIUS and (at_tow-crate.linear_velocity).length()<=PICK_SPEED
+	var within_reach := original and _can_hitch(1)
+	ready_hitch_side = 1
+	if original and lee_tow and not within_reach and _can_hitch(-1):
+		within_reach = true
+		ready_hitch_side = -1
 	_unload_wait = _settle_blocker(sea) if picked else "POSITION"
 	berth_rehook_ready = within_reach and _recoverable_release(tick)
 	ready_to_pick = within_reach and (not picked or adrift or berth_rehook_ready)
@@ -209,6 +223,7 @@ func step(sea, tick: int, request: bool) -> bool:
 		_release()
 		changed = true
 	elif request and ready_to_pick:
+		hitch_side = ready_hitch_side
 		link = PinJoint2D.new()
 		link.position = crate.position
 		link.disable_collision = true
@@ -251,6 +266,7 @@ func step(sea, tick: int, request: bool) -> bool:
 
 func status_text(action := "E", precision := "CTRL") -> String:
 	if adrift:
+		if ready_to_pick and ready_hitch_side<0: return "STERN SPARE / %s SECURE"%action
 		return "LINE PARTED / %s USE SPARE"%action if ready_to_pick else "LINE PARTED / MATCH CRATE SPEED"
 	if is_instance_valid(link):
 		if _unload_wait == "TOW": return "TOW FARTHER INTO BERTH"
@@ -271,6 +287,9 @@ func status_text(action := "E", precision := "CTRL") -> String:
 		if berth_rehook_ready: return "%s REHOOK THE BERTH CRATE"%action
 		if berth_release_tick>=0: return "DRIFTING / MATCH CRATE SPEED"
 		return "CRATE LOOSE / WATCH THE POSTS"
+	if ready_to_pick and ready_hitch_side<0: return "%s SECURE STERN HITCH"%action
+	if lee_tow and not picked and ship.position.x>crate.position.x+24.0:
+		return "CRATE ASTERN / REVERSE AND MATCH"
 	return "%s SECURE CRATE"%action if ready_to_pick else "APPROACH AMBER CRATE SLOWLY"
 
 func _draw() -> void:
@@ -289,7 +308,12 @@ func _draw() -> void:
 	if is_instance_valid(berth_latch):
 		draw_line(cp,Vector2(cp.x,_sea.height(cp.x)-7.0),MINT,1.0)
 	if is_instance_valid(link):
-		draw_line(_tow_point()-ship.transform.x*14.0,cp,AMBER,1.5)
+		draw_line(_tow_point()-ship.transform.x*float(hitch_side)*14.0,cp,AMBER,1.5)
+	if lee_tow and (not picked or adrift or berth_rehook_ready):
+		var stern := _hitch_point(-1)
+		var hue := MINT if ready_to_pick and ready_hitch_side<0 else AMBER.darkened(0.24)
+		draw_line(stern-Vector2(0,4),stern+Vector2(0,4),hue,1.0)
+		draw_line(stern-Vector2(4,0),stern+Vector2(4,0),hue,1.0)
 	if lee_tow:
 		for gate_x in [370.0, 675.0]:
 			var gy: float = _sea.height(gate_x)
