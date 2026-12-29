@@ -726,7 +726,8 @@ func _card() -> void:
 		_text(x+10,y+9,"FUME BANK / WING RUN",ICE)
 		_text(x+10,y+22,outcome,PAPER,2)
 		var detail := "NO BOW HIT / SAFE LINE COUNTS"
-		if outcome=="SLING RESCUE": detail = "1 SEATED + 1 IN TOW / BOTH HOME"
+		if outcome=="SLING RESCUE": detail = "1 SEATED + VEST RECEIVED / BOTH HOME"
+		elif ui.fume_wing.dock_missed: detail = "TOW OVERSHOT / SLOW BETWEEN FLOATS"
 		elif not r.loss_cause.is_empty(): detail = "FIRST LOSS / "+r.loss_cause
 		elif ui.fume_wing.exit_bank_tick>=0: detail = "JET EXIT / SECOND LANDING BANKED"
 		elif ui.fume_wing.bank_tick>=0: detail = "BOW HIT / LANDING BANKED"

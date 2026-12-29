@@ -9,6 +9,11 @@ const EXIT_CLOSE := 2810.0
 const TARGET := 2
 const HOLD_TICKS := 12
 const HOLD_TRAVEL := 12.0
+const DOCK_LEAD := 44.0
+const DOCK_END := 52.0
+const DOCK_ESCAPE := 108.0
+const DOCK_SPEED := 50.0
+const DOCK_TICKS := 12
 
 var recovery: CrewSling
 var target := RID()
@@ -24,6 +29,9 @@ var exit_airborne := false
 var exit_bank_tick := -1
 var exit_stable := 0
 var exit_origin := 0.0
+var dock_dwell := 0
+var dock_tick := -1
+var dock_missed := false
 
 func step(run: Node) -> void:
 	if not run.launched or run.tick<=last_tick: return
@@ -32,6 +40,7 @@ func step(run: Node) -> void:
 		recovery.watch_overboard()
 		if run.done.is_empty(): recovery.step()
 		elif recovery.rider!=null: recovery.finish()
+	if run.done.is_empty(): _observe_dock(run)
 	var hull: RigidBody2D = run.hull
 	_step_jet_exit(run,hull)
 	crossed_approach = crossed_approach or hull.position.x>=LIFT
@@ -75,12 +84,45 @@ func _step_jet_exit(run: Node, hull: RigidBody2D) -> void:
 	if exit_stable>=HOLD_TICKS and hull.position.x-exit_origin>=HOLD_TRAVEL:
 		exit_bank_tick=run.tick
 
+# This receives the existing floating body. Neither the approach marks nor
+# crossing the boat's usual finish can move or count the vest.
+func _observe_dock(run: Node) -> void:
+	if dock_tick>=0: return
+	if recovery==null or not recovery.secured or recovery.rider==null or recovery.rider.root_broken or run.crew.aboard()!=1:
+		dock_dwell=0
+		return
+	var vest: RigidBody2D = recovery.rider.vest
+	var finish: float = run.sea.finish
+	var enclosed: bool = vest.global_position.x>=finish-DOCK_LEAD and vest.global_position.x<=finish+DOCK_END
+	var slow: bool = absf(run.hull.linear_velocity.x)<=DOCK_SPEED and absf(vest.linear_velocity.x)<=DOCK_SPEED
+	var settled: bool = run.braced and run.hull.wet>=0.18 and run.hull.air_time<0.08
+	if not enclosed or not slow or not settled or not recovery.rider.splashed or run.hull.position.x<finish-DOCK_LEAD:
+		dock_dwell=0
+		return
+	dock_dwell+=1
+	if dock_dwell>=DOCK_TICKS: dock_tick=run.tick
+
+func home_gate(run: Node) -> bool:
+	if recovery==null or not recovery.secured or run.crew.aboard()!=1: return true
+	if dock_tick>=0: return true
+	# An overshoot is a failed delivery, not a softlock.
+	if run.hull.position.x>=run.sea.finish+DOCK_ESCAPE:
+		dock_missed=true
+		return true
+	return false
+
 func status(run: Node, brace: String, jet := "SHIFT") -> String:
 	var x: float = run.hull.position.x
 	if run.crew.aboard()<run.crew.total():
 		if recovery==null or recovery.rider==null or recovery.rider.root_broken or run.crew.aboard()!=1:
 			return "CREW LOST / RESCUE MISSED"
-		if recovery.secured: return "IN SLING / EASE HOME"
+		if recovery.secured:
+			if dock_tick>=0: return "VEST RECEIVED / EASE HOME"
+			if x>=run.sea.finish-185.0:
+				if dock_dwell>0: return "KEEP BRACED / VEST %d/%d"%[dock_dwell,DOCK_TICKS]
+				if absf(run.hull.linear_velocity.x)>DOCK_SPEED: return "EASE OFF / SLOW FOR BERTH"
+				return "BRACE "+brace+" / BRING VEST BETWEEN FLOATS"
+			return "IN SLING / EASE HOME"
 		if not recovery.rider.splashed: return "RIDER OVERBOARD / EASE OFF"
 		if recovery.dwell>0: return "HOLD "+brace+" / SECURING"
 		return recovery.cue()
@@ -101,7 +143,7 @@ func status(run: Node, brace: String, jet := "SHIFT") -> String:
 
 func result(run: Node) -> String:
 	if run.done!="HOME": return "RESCUE MISSED"
-	if recovery!=null and recovery.outcome=="RIDER BROUGHT HOME": return "SLING RESCUE"
+	if recovery!=null and recovery.outcome=="RIDER BROUGHT HOME" and dock_tick>=0: return "SLING RESCUE"
 	if run.crew.aboard()!=run.crew.total(): return "RESCUE MISSED"
 	if bank_tick>=0: return "STUNT AND RESCUE"
 	return "SAFE RESCUE"

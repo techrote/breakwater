@@ -1,6 +1,7 @@
 extends SceneTree
 const Game := preload("res://breakwater.tscn")
 const SLOT := "user://inlet-times.cfg"
+const Fume := preload("res://scripts/inlet/fume_wing.gd")
 var down := {}
 var checks := 0
 var errors := 0
@@ -67,16 +68,25 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 	var recovered_body := 0
 	var pickup_tick := -1
 	var tow_instruction := false
+	var gate_hold_tick := -1
+	var witness := {}
+	var berth_pic := false
 	var approach_instruction := false
 	gas(1)
 	for i in range(5000):
 		if r.done!="": break
-		var braced: bool = line=="safe" or (line in ["stunt","jet_exit"] and g.fume_wing.swat_tick>=0) or (line in ["late","tow"] and (b.position.x<1950.0 or g.fume_wing.swat_tick>=0))
-		if line=="tow" and recovery.rider!=null:
+		var braced: bool = line=="safe" or (line in ["stunt","jet_exit"] and g.fume_wing.swat_tick>=0) or (line in ["late","tow","tow_rush"] and (b.position.x<1950.0 or g.fume_wing.swat_tick>=0))
+		if line in ["tow","tow_rush"] and recovery.rider!=null:
 			braced = recovery.rider.splashed
 			if recovery.secured:
-				gas(0.48)
-				reverse(0.0)
+				if b.position.x>=r.sea.finish-210.0:
+					var desired := 33.0 if line=="tow" else 66.0
+					var power := clampf((desired-b.linear_velocity.x)*0.08,-0.48,0.85)
+					gas(maxf(0.0,power))
+					reverse(maxf(0.0,-power))
+				else:
+					gas(0.48)
+					reverse(0.0)
 			else:
 				# Only normal pad axes; brake to the floating rider, then match speed.
 				var desired := clampf((recovery._delta().x-6.0)*2.0,-65.0,65.0)
@@ -88,7 +98,7 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 		pad(JOY_BUTTON_RIGHT_SHOULDER,firing)
 		exit_pressed = exit_pressed or firing
 		await physics_frame
-		if line=="tow" and recovery.rider!=null:
+		if line in ["tow","tow_rush"] and recovery.rider!=null:
 			var cue: String = g.fume_wing.status(r,"LB","RB")
 			approach_instruction = approach_instruction or cue=="RIDER OVERBOARD / EASE OFF"
 			tow_instruction = tow_instruction or cue=="IN SLING / EASE HOME"
@@ -100,6 +110,21 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 					await process_frame
 					await RenderingServer.frame_post_draw
 					verify(root.get_texture().get_image().save_png(proof.path_join("wing-sling-pickup.png"))==OK,"Rendered the actual pickup")
+		if line in ["tow","tow_rush"] and recovery.secured:
+			if gate_hold_tick<0 and b.position.x>=r.sea.finish and r.done.is_empty() and g.fume_wing.dock_tick<0:
+				gate_hold_tick=r.tick
+			var berth_dir := OS.get_environment("FUME_WING_FRAMES")
+			if not berth_pic and not berth_dir.is_empty() and (g.fume_wing.dock_dwell>=5 or gate_hold_tick>0):
+				berth_pic=true
+				RenderingServer.frame_post_draw.connect(func() -> void:
+					var image:=root.get_texture().get_image()
+					verify(image.get_size()==Vector2i(640,360) and image.save_png(berth_dir.path_join("wing-berth-"+line+".png"))==OK,
+						"Visible live dock custody or overshoot")
+				,CONNECT_ONE_SHOT)
+			if witness.is_empty() and g.fume_wing.dock_tick>=0:
+				witness={"tick":r.tick,"vest":recovery.rider.vest.global_position.x-r.sea.finish,
+					"vest_speed":absf(recovery.rider.vest.linear_velocity.x),"boat_speed":absf(b.linear_velocity.x),
+					"dwell":g.fume_wing.dock_dwell,"same_vest":recovered_body==recovery.body_id}
 		if snap.is_empty() and g.fume_wing.swat_tick>=0:
 			snap={"x":b.position.x,"air":b.air_time,"wet":b.wet,"swat":g.fume_wing.swat_tick}
 		if line=="stunt" and g.fume_wing.swat_tick==r.tick:
@@ -130,7 +155,7 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 	var row := {"line":line,"outcome":g.fume_wing.result(r),"tick":r.tick,"swat":g.fume_wing.swat_tick,
 		"exit_tick":g.fume_wing.exit_tick,"exit_airborne":g.fume_wing.exit_airborne,"exit_bank":g.fume_wing.exit_bank_tick,"jet_count":b.stern_boost_count,"bank":g.fume_wing.bank_tick,"crew":r.crew.aboard(),"contact":snap,"loss":r.loss_cause}
 	print("FUME WING ",JSON.stringify(row))
-	verify(r.done=="HOME" and r.crew.aboard()==(1 if line in ["late","tow"] else 2) and not g._eligible_for_best() and r.stars==0,"Actual rescue arrival, no campaign credit")
+	verify(r.done=="HOME" and r.crew.aboard()==(1 if line in ["late","tow","tow_rush"] else 2) and not g._eligible_for_best() and r.stars==0,"Actual rescue arrival, no campaign credit")
 	if line=="safe": verify(row.outcome=="SAFE RESCUE" and row.swat<0,"Safe braced line without a swat")
 	if line=="stunt": verify(row.outcome=="STUNT AND RESCUE" and row.bank>row.swat and row.swat>0 and row.exit_tick<0,"Native contact, stable supported landing, then both riders home")
 	if line=="jet_exit":
@@ -146,6 +171,16 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 		verify(row.outcome=="SLING RESCUE" and recovery.secured and recovery.rider.splashed and not recovery.rider.root_broken and not recovery.parted,"Actual live tow counts as a distinct rescue, not a stunt or reseating")
 		verify(r.loss_cause=="HARD LANDING" and pickup_tick>r.first_loss_tick and recovered_body!=0 and recovered_body==recovery.body_id,"Original intact vest returned, after the same real landing loss")
 		verify(approach_instruction and tow_instruction,"Change live instructions from overboard recovery to easing home")
+		verify(not witness.is_empty() and witness.same_vest and witness.tick<=r.tick and witness.dwell>=Fume.DOCK_TICKS
+			and witness.vest>=-Fume.DOCK_LEAD and witness.vest<=Fume.DOCK_END
+			and witness.vest_speed<=Fume.DOCK_SPEED and witness.boat_speed<=Fume.DOCK_SPEED,"The actual vest dwells in the physical berth under a braced and settled tow")
+		print("FUME BERTH ",JSON.stringify({"line":line,"hold":gate_hold_tick,"home":r.tick,"docking":witness}))
+	if line=="tow_rush":
+		print("FUME BERTH ",JSON.stringify({"line":line,"hold":gate_hold_tick,"home":r.tick,"pickup":pickup_tick,
+			"secured":recovery.secured,"miss":g.fume_wing.dock_missed,"docking":witness}))
+		verify(pickup_tick>0 and recovery.secured and recovered_body==recovery.body_id and gate_hold_tick>0
+			and witness.is_empty() and g.fume_wing.dock_missed and row.outcome=="RESCUE MISSED",
+			"The original vest is still on the rope, but a fast berth overshoot cannot count as delivery")
 	var d:=OS.get_environment("FUME_WING_FRAMES")
 	if not d.is_empty():
 		for i in 95:
@@ -154,7 +189,7 @@ func run_arm(line: String, pad_entry: bool) -> Dictionary:
 		await RenderingServer.frame_post_draw
 		verify(root.get_texture().get_image().save_png(d.path_join("wing-"+line+".png"))==OK,"Visible results at the dock")
 	key(KEY_R)
-	verify(g.fume_wing_run and g.run!=r and g.fume_wing.swat_tick<0 and g.fume_wing.exit_tick<0 and g.run.tick==0 and g.fume_wing.recovery.rider==null,"Retry starts the same job, fully reset")
+	verify(g.fume_wing_run and g.run!=r and g.fume_wing.swat_tick<0 and g.fume_wing.exit_tick<0 and g.fume_wing.dock_tick<0 and g.fume_wing.dock_dwell==0 and not g.fume_wing.dock_missed and g.run.tick==0 and g.fume_wing.recovery.rider==null,"Retry starts the same job, fully reset")
 	key(KEY_ESCAPE)
 	verify(g.menu and g.route==15 and g.boat==1 and not g.fume_wing_run,"Back restores the original dock and selected boat")
 	g.queue_free()
@@ -165,7 +200,7 @@ func go() -> void:
 	if "--isolated-fume-wing" not in OS.get_cmdline_user_args() or FileAccess.file_exists(SLOT):
 		quit(2)
 		return
-	for line: String in ["safe","stunt","loose","late","jet_exit","tow"]:
+	for line: String in ["safe","stunt","loose","late","jet_exit","tow","tow_rush"]:
 		if OS.get_environment("FUME_WING_CASE").is_empty() or line==OS.get_environment("FUME_WING_CASE"):
 			await run_arm(line,line!="safe")
 	verify(not FileAccess.file_exists(SLOT),"Neither line writes campaign records")

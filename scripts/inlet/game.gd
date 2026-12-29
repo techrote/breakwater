@@ -939,6 +939,16 @@ func _draw_fume_wing_course() -> void:
 		_draw_wing_beacon(FumeWing.LIFT,pearl,1)
 	if x<FumeWing.SETTLE+160.0:
 		_draw_wing_beacon(FumeWing.SETTLE,lagoon,2)
+	if not intact and absf(x-float(run.sea.finish))<530.0 and fume_wing.recovery!=null and fume_wing.recovery.secured:
+		var finish: float = run.sea.finish
+		_draw_wing_beacon(finish-FumeWing.DOCK_LEAD,lagoon,2)
+		_draw_wing_beacon(finish+FumeWing.DOCK_END,jade if fume_wing.dock_tick>=0 else lagoon,2)
+		var wet_line := PackedVector2Array()
+		for i in 13:
+			var mark: float = lerpf(finish-FumeWing.DOCK_LEAD,finish+FumeWing.DOCK_END,float(i)/12.0)
+			wet_line.append(Vector2(mark,run.sea.height(mark)+4.0))
+		draw_polyline(wet_line,Color("152630"),5.0)
+		draw_polyline(wet_line,jade if fume_wing.dock_tick>=0 else lagoon,2.0)
 	if not intact or fume_wing.bank_tick<0 or fume_wing.exit_bank_tick>=0: return
 	if fume_wing.exit_tick<0 and x<=FumeWing.EXIT_CLOSE:
 		_draw_wing_beacon(FumeWing.EXIT_OPEN,jade if run.hull.stern_boost_ready else lagoon,3)
@@ -1128,7 +1138,9 @@ func _build(dock: bool) -> void:
 		sling.z_index = 7
 		run.add_child(sling)
 		sling.setup(run,sling_run)
-		if fume_wing_run: fume_wing.recovery = sling
+		if fume_wing_run:
+			fume_wing.recovery = sling
+			run.home_gate = fume_wing.home_gate.bind(run)
 	if cape_reserve_run:
 		cape_beacon=CapeBeacon.new()
 		run.add_child(cape_beacon)
