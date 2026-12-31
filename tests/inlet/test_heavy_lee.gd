@@ -60,15 +60,19 @@ func transfer(g: Node, careful: bool) -> void:
 		var cue: String=g.heavy_lee_hint()
 		if not cue.is_empty() and not cues.has(cue):
 			cues[cue]=run.tick
+			if careful and cue.begins_with("AMBER"): await frame("heavy-amber")
 			if careful and cue.begins_with("IN THE LEE"): await frame("heavy-lee")
+			if careful and cue.begins_with("MINT"): await frame("heavy-mint")
 		await physics_frame
 	axis(JOY_AXIS_TRIGGER_RIGHT,0.0)
 	axis(JOY_AXIS_LEFT_X,0.0)
 	if careful: brace(false)
 	check(cues.size()==3,"Approach, lee and re-entry cues seen during continuous native sailing")
 	if careful:
+		check(cues.has("AMBER / BRACED - ENTER LEE") and cues.has("IN THE LEE / KEEP HULL LEVEL") and cues.has("MINT / STAY BRACED"),"Careful control sees actual brace acknowledgement and phase advice")
 		check(run.done=="HOME" and run.crew.aboard()==4 and run.first_loss_tick<0 and run.worst>1.0,"Braced route comes home with four through real hard water")
 	else:
+		check(cues.has("AMBER / HOLD LB TO BRACE") and cues.has("IN THE LEE / HOLD LB TO BRACE") and cues.has("MINT / HOLD LB TO BRACE"),"Unbraced control sees the actual gamepad binding in all phases")
 		check(run.first_loss_tick>=0 and run.crew.aboard()<4,"Full throttle without brace/trim still loses riders")
 	check(run.hull.stern_boost_count==0,"Neither line relies on a hidden boost")
 	print("HEAVY LEE ",JSON.stringify({"careful":careful,"outcome":run.done,"held":run.crew.aboard(),"first_loss":run.first_loss_tick,"peak_slam":run.worst,"tick":run.tick,"cues":cues}))

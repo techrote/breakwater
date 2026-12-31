@@ -863,9 +863,14 @@ func heavy_lee_hint() -> String:
 	if menu or frozen or not heavy_crew_run or not is_instance_valid(run) or not run.launched or not run.done.is_empty():
 		return ""
 	var x: float = run.hull.position.x
-	if x>=Sea.HEAVY_LEE_IN-285.0 and x<Sea.HEAVY_LEE_IN: return "AMBER / BRACE FOR THE LEE"
-	if x>=Sea.HEAVY_LEE_IN and x<Sea.HEAVY_LEE_OUT-180.0: return "IN THE LEE / LEVEL THE HULL"
-	if x>=Sea.HEAVY_LEE_OUT-180.0 and x<Sea.HEAVY_LEE_OUT+165.0: return "MINT / BRACE FOR OPEN WATER"
+	var brace_key: String = ("RB" if pad_swap_shoulders else "LB") if pad_prompt else "SPACE"
+	var brace_now: String = ("TAP " if brace_toggle_active() else "HOLD ")+brace_key+" TO BRACE"
+	if x>=Sea.HEAVY_LEE_IN-285.0 and x<Sea.HEAVY_LEE_IN:
+		return "AMBER / "+("BRACED - ENTER LEE" if run.braced else brace_now)
+	if x>=Sea.HEAVY_LEE_IN and x<Sea.HEAVY_LEE_OUT-180.0:
+		return "IN THE LEE / "+("KEEP HULL LEVEL" if run.braced else brace_now)
+	if x>=Sea.HEAVY_LEE_OUT-180.0 and x<Sea.HEAVY_LEE_OUT+165.0:
+		return "MINT / "+("STAY BRACED" if run.braced else brace_now)
 	return ""
 
 func _draw_heavy_lee() -> void:
