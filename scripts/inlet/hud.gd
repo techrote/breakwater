@@ -491,6 +491,10 @@ func _draw() -> void:
 		if not palm.is_empty():
 			_ribbon(412,35,216,16,INK)
 			_text(423,39,palm,LEMON if palm.begins_with("RISING") else ICE)
+		var heavy_lee: String = ui.heavy_lee_hint()
+		if not heavy_lee.is_empty():
+			_ribbon(412,35,216,16,INK)
+			_text(423,39,heavy_lee,LEMON if heavy_lee.begins_with("AMBER") else CYAN)
 		var reef: String = ui.mooring_reef_hint()
 		if not reef.is_empty():
 			_ribbon(412,35,216,16,INK)

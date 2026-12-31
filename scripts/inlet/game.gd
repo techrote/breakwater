@@ -859,7 +859,31 @@ func _draw_outer_approach() -> void:
 			for h: int in [12,20]:
 				draw_line(p+Vector2(-5,-h),p+Vector2(5,-h),amber,2.0)
 
+func heavy_lee_hint() -> String:
+	if menu or frozen or not heavy_crew_run or not is_instance_valid(run) or not run.launched or not run.done.is_empty():
+		return ""
+	var x: float = run.hull.position.x
+	if x>=Sea.HEAVY_LEE_IN-285.0 and x<Sea.HEAVY_LEE_IN: return "AMBER / BRACE FOR THE LEE"
+	if x>=Sea.HEAVY_LEE_IN and x<Sea.HEAVY_LEE_OUT-180.0: return "IN THE LEE / LEVEL THE HULL"
+	if x>=Sea.HEAVY_LEE_OUT-180.0 and x<Sea.HEAVY_LEE_OUT+165.0: return "MINT / BRACE FOR OPEN WATER"
+	return ""
+
+func _draw_heavy_lee() -> void:
+	var hx: float = run.hull.position.x
+	if hx<Sea.HEAVY_LEE_IN-520.0 or hx>Sea.HEAVY_LEE_OUT+520.0: return
+	# The shoal sits behind the driving plane; the water changes, not hull collision.
+	for i in range(21):
+		var x := Sea.HEAVY_LEE_IN+33.0*i
+		var arc := sin(PI*float(i)/20.0)
+		var y := Sea.LEVEL+25.0-arc*48.0
+		draw_rect(Rect2(x,y,25.0,18.0+arc*26.0),Color("313745"))
+		draw_line(Vector2(x,y),Vector2(x+24.0,y),Color("68727d"),2.0)
+	_draw_wing_beacon(Sea.HEAVY_LEE_IN,Color("ffd78b"),1)
+	_draw_wing_beacon(Sea.HEAVY_LEE_OUT,Color("91dfce"),2)
+
 func _draw() -> void:
+	if heavy_crew_run and not menu and is_instance_valid(run) and run.done.is_empty():
+		_draw_heavy_lee()
 	if outer_guidance_ready():
 		_draw_outer_approach()
 	if soft_deck_enabled() and is_instance_valid(run) and run.sea.outer_return and run.done.is_empty():
@@ -1941,7 +1965,7 @@ func _process(dt: float) -> void:
 	if frozen: return
 	timer+=dt
 	_camera(dt)
-	if soft_deck_enabled() or still_mooring_run or cape_reserve_run or dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
+	if soft_deck_enabled() or heavy_crew_run or still_mooring_run or cape_reserve_run or dive_survey_run or intercept_run or (route==0 and not menu): queue_redraw()
 	if _record and not menu and run.tick!=_last_write and ((run.tick%60==0 and run.done=="") or (run.done!="" and _finish_wait==0.0)):
 		_last_write = run.tick
 		var t := run.tick
