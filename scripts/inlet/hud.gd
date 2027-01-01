@@ -638,15 +638,22 @@ func _draw() -> void:
 	if show_results:
 		if not ui.result_inspect: _card()
 	elif ui.frozen:
-		_panel(168,92,304,161,LEMON)
-		_text(186,109,"TRANSIT PAUSED",PAPER,2)
+		var brief := dispatch_pause_lines()
+		var has_brief := not brief.is_empty()
+		_panel(168,64 if has_brief else 92,304,217 if has_brief else 161,LEMON)
+		_text(186,78 if has_brief else 109,"TRANSIT PAUSED",PAPER,2)
+		if has_brief:
+			_text(186,105,brief[0],CYAN)
+			_text(186,119,brief[1],PAPER)
+			_text(186,132,brief[2],ICE)
 		var guide := _pause_guide()
 		for i in guide.size():
-			_text(186,142+17*i,guide[i])
-		_button(186,200,124,"P  RESUME",KEY_P,CYAN,true)
-		_button(324,200,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
-		_button(186,223,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
-		_button(324,223,124,(ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "R")+"  RETRY",KEY_R,LEMON)
+			_text(186,(160 if has_brief else 142)+17*i,guide[i])
+		var action_y := 230 if has_brief else 200
+		_button(186,action_y,124,"P  RESUME",KEY_P,CYAN,true)
+		_button(324,action_y,124,ui.face_caption(JOY_BUTTON_B)+"  DOCK" if ui.pad_prompt else "ESC  DOCK",KEY_ESCAPE,ICE)
+		_button(186,action_y+23,124,"STRIKE FX: "+("ON" if ui.show_outboard_gibs else "OFF"),KEY_SEMICOLON,ICE,ui.show_outboard_gibs)
+		_button(324,action_y+23,124,(ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "R")+"  RETRY",KEY_R,LEMON)
 
 func _draw_sling_helm(sling: Node, fallback: String) -> void:
 	var guide: Dictionary = sling.helm() if is_instance_valid(sling) else {}
@@ -694,6 +701,27 @@ func airborne_helm_line() -> String:
 		control = "LB" if ui._pad_shoulder(false)==JOY_BUTTON_LEFT_SHOULDER else "RB"
 	var action := "TAP" if ui.brace_toggle_active() else "HOLD"
 	return phase+" / "+action+" "+control+" TO BRACE"
+
+# Pause-only reminder from the current actual unranked job. A result N
+# continuation, variant change, or dock return must never reuse an old card.
+func dispatch_pause_lines() -> PackedStringArray:
+	if ui.menu or not ui.frozen or not is_instance_valid(ui.run) or not ui.run.done.is_empty():
+		return PackedStringArray()
+	var index: int = ui.active_dispatch_job()
+	if index<0 or index>=ui.STUNT_BOARD.size():
+		return PackedStringArray()
+	var job: Array = ui.STUNT_BOARD[index]
+	var title := str(job[0])
+	var intent := str(job[2])
+	var recovery := str(job[3])
+	if index==0 and ui.heroic_dual_run:
+		title = "DOUBLE FLIGHT"
+		intent = "Bank both gull swats and land."
+		recovery = "Bring both crew home."
+	elif index==7 and ui.stern_sling_run:
+		title = "STERN SLING"
+		intent = "Match the vest from the stern."
+	return PackedStringArray(["JOB / "+title, intent.to_upper(), recovery.to_upper()])
 
 func _pause_guide() -> PackedStringArray:
 	var trim := "A RAISES BOW / D LOWERS BOW"
