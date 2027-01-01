@@ -48,6 +48,7 @@ const PALM_LANDING_X := 1565.0
 var _palm_jump_pending := false
 var _palm_jump_dry := false
 var _palm_jump_landed := false
+var palm_trial_run := false
 const SafeConfig := preload("res://scripts/inlet/safe_config.gd")
 const OPTIONS := "user://breakwater-options.cfg"
 const SLOT := "user://inlet-times.cfg"
@@ -202,7 +203,8 @@ const STUNT_BOARD := [
 	["CINDER SAMPLE", "CINDER FERRY", "Let the real drop hit the sea.", "Reverse and secure it with the net."],
 	["FUME RELAY", "FUME BANK", "Catch the drifting sample.", "Use the stern net on the return."],
 	["FOWL INTERCEPT", "FOWL PLAY", "Meet the gull with the bow.", "Read the approach and trim early."],
-	["LEE DRILL", "SQUALL LINE", "Four aboard at the sheltered leg.", "Ease power and brace; then go home."]
+	["LEE DRILL", "SQUALL LINE", "Four aboard at the sheltered leg.", "Ease power and brace; then go home."],
+	["BELL TRIAL", "PALM CUT", "One jet on the rising amber face.", "Land braced and bring both home."]
 ]
 
 const STUNT_PAGE_SIZE := 8
@@ -210,12 +212,22 @@ const STUNT_PAGE_SIZE := 8
 func stunt_page() -> int:
 	return int(stunt_cursor / STUNT_PAGE_SIZE)
 
+func stunt_pages() -> int:
+	return ceili(float(STUNT_BOARD.size()) / STUNT_PAGE_SIZE)
+
 func _shift_stunt_page() -> void:
-	stunt_cursor = (stunt_cursor + STUNT_PAGE_SIZE) % STUNT_BOARD.size()
+	var index := ((stunt_page()+1) % stunt_pages())*STUNT_PAGE_SIZE + stunt_cursor%STUNT_PAGE_SIZE
+	stunt_cursor = mini(index,STUNT_BOARD.size()-1)
 
 func _shift_stunt_row(delta: int) -> void:
 	var first := stunt_page() * STUNT_PAGE_SIZE
-	stunt_cursor = first + posmod(stunt_cursor-first+delta,STUNT_PAGE_SIZE)
+	var count := mini(STUNT_PAGE_SIZE,STUNT_BOARD.size()-first)
+	stunt_cursor = first + posmod(stunt_cursor-first+delta,count)
+
+func _shift_stunt_column() -> void:
+	var index := stunt_cursor ^ 1
+	if index < STUNT_BOARD.size():
+		stunt_cursor = index
 
 func stunt_dispatched() -> bool:
 	return _stunt_return.x>=0
@@ -256,6 +268,7 @@ func _launch_stunt_board_job(index: int) -> void:
 			_begin_cinder_sample()
 		14: _begin_intercept()
 		15: _begin_outer_bar(true,true)
+		16: _begin_palm_trial()
 
 var timer := 0.0
 var records := ConfigFile.new()
@@ -389,6 +402,23 @@ func _close() -> void:
 	if _file:
 		_file.close()
 		_file = null
+
+func _begin_palm_trial() -> void:
+	route = 0
+	boat = 0
+	pilot = ""
+	practice_run = false
+	palm_trial_run = true
+	_build(false)
+
+func palm_trial_result() -> String:
+	if not palm_trial_run or run.done.is_empty(): return ""
+	if run.done!="HOME": return run.done
+	if run.first_loss_tick>=0 or run.crew.aboard()!=run.crew.total(): return "CREW NOT INTACT"
+	if run.hull.stern_boost_count==0: return "JET NOT USED"
+	if run.hull.stern_boost_count!=1: return "EXTRA BURN"
+	if not _palm_jump_landed: return "BELL LANDING MISSED"
+	return "BELL TRIAL CLEARED"
 
 func _begin_outer_bar(heavy := false, rehearsal := false) -> void:
 	_bar_return_route = route
@@ -784,7 +814,7 @@ func _step_dive_survey() -> void:
 		run.stars = 0
 
 func palm_bell_active() -> bool:
-	return route==0 and not menu and _ranked_origin() and is_instance_valid(run) and run.done.is_empty()
+	return route==0 and not menu and (_ranked_origin() or palm_trial_run) and is_instance_valid(run) and run.done.is_empty()
 
 func _palm_face_ready() -> bool:
 	var b := run.hull
@@ -1206,6 +1236,7 @@ func _build(dock: bool) -> void:
 	_survey_clear_latches()
 	if dock: survey_tap_helm = false
 	if dock:
+		palm_trial_run = false
 		_leave_intercept()
 		if sluice_run:
 			route=_sluice_return.x
@@ -1250,7 +1281,7 @@ func _build(dock: bool) -> void:
 	get_tree().paused = false
 	_finish_wait = 0
 	demo_run = pilot != ""
-	sandbox_run = not dock and not sling_run and not still_mooring_run and not cinder_sample_run and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
+	sandbox_run = not dock and not palm_trial_run and not sling_run and not still_mooring_run and not cinder_sample_run and not cape_reserve_run and not outer_bar_run and not cargo_run and not intercept_run and (sandbox_enabled() or dive_survey_run or sluice_run)
 	_active_us = 0
 	_active_anchor = -1
 	_camera_ready = false
@@ -1296,7 +1327,7 @@ func _build(dock: bool) -> void:
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea,lee_tow)
 	run.hull.sync_stern_boost_input(_raw_boost())
-	_reference_splits = [] if sling_run or still_mooring_run or cinder_sample_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else _valid_reference_splits()
+	_reference_splits = [] if palm_trial_run or sling_run or still_mooring_run or cinder_sample_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else _valid_reference_splits()
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
@@ -1432,7 +1463,7 @@ func _ranked_origin() -> bool:
 	return _campaign_course_run() and not demo_run
 
 func _campaign_course_run() -> bool:
-	return not sling_run and not still_mooring_run and not cinder_sample_run and not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
+	return not palm_trial_run and not sling_run and not still_mooring_run and not cinder_sample_run and not cape_reserve_run and not intercept_run and not cargo_run and not dive_survey_run and not sluice_run and not outer_bar_run and not sandbox_run and not practice_run
 
 func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
@@ -1672,7 +1703,7 @@ func _key(key: int) -> void:
 			KEY_UP: _shift_stunt_row(-2)
 			KEY_DOWN: _shift_stunt_row(2)
 			KEY_PAGEUP,KEY_PAGEDOWN: _shift_stunt_page()
-			KEY_LEFT,KEY_RIGHT: stunt_cursor=stunt_cursor ^ 1
+			KEY_LEFT,KEY_RIGHT: _shift_stunt_column()
 		hud.queue_redraw()
 		return
 	if menu and (key in [KEY_I,KEY_F1] or (show_help and key==KEY_ESCAPE)):
@@ -2001,6 +2032,7 @@ func _physics_process(delta: float) -> void:
 	var pad_dive := (dive_survey_run or sluice_run) and not survey_tap_helm and _pad_survey_dive and bool(_pad_buttons.get(_pad_shoulder(true),false))
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
 	_step_palm_jump(palm_takeoff and run.hull.stern_boost_count>old_boosts)
+	if palm_trial_run and not run.done.is_empty(): run.stars = 0
 	_step_soft_deck()
 	_step_return_passage()
 	_step_still_mooring()

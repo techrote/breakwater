@@ -300,9 +300,10 @@ func _stunt_board() -> void:
 	_text(382,38,"UNRANKED / JOB HELM",CYAN)
 	_text(41,55,"PICK A JOB. BACK RETURNS HERE.",ICE)
 	var page: int = ui.stunt_page()
-	_button(340,49,258,"PAGE %d/2   %s"%[page+1,"LB/RB" if ui.pad_prompt else "PGUP/PGDN"],KEY_PAGEDOWN,CYAN,true)
+	_button(340,49,258,"PAGE %d/%d   %s"%[page+1,ui.stunt_pages(),"LB/RB" if ui.pad_prompt else "PGUP/PGDN"],KEY_PAGEDOWN,CYAN,true)
 	for i: int in range(ui.STUNT_PAGE_SIZE):
 		var index: int = page*ui.STUNT_PAGE_SIZE+i
+		if index>=ui.STUNT_BOARD.size(): break
 		var col := i%2
 		var row := i/2
 		var job: Array = ui.STUNT_BOARD[index]
@@ -401,18 +402,19 @@ func _draw() -> void:
 	_text(11,6,"%02d "%(ui.route+1)+_short_title(phase,15),_course_tint(ui.route))
 	_text(11,18,Hull.NAMES[ui.boat],ICE)
 	_text(126,6,_time(r.tick),PAPER,2)
-	_text(191,9,"WING" if ui.fume_wing_run else "RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run or ui.cinder_sample_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run or ui.sling_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
+	_text(191,9,"WING" if ui.fume_wing_run else "RISK" if ui.heroic_run else "FOWL" if ui.intercept_run else "JOB" if ui.cargo_run or ui.cinder_sample_run or ui.palm_trial_run else "DIVE" if ui.dive_survey_run else "UNRANKED" if ui.sluice_run or ui.cape_reserve_run or ui.sling_run else ("TRIAL" if ui.outer_bar_run else "PAR "+str(int(r.PAR[ui.route]))+"S"),LEMON)
 	_draw_route_progress(r,b)
 	_text(471,6,"%03d"%roundi(absf(b.linear_velocity.x)),FOAM,2)
 	_text(510,13,"U/S",ICE)
 	_text(555,6,"%d/%d"%[crew,capacity],PAPER if crew==capacity else (ICE if ui.sling_run else RED),2)
 	_text(597,12,"SEAT" if ui.sling_run else "HELD",PAPER)
 	var show_results: bool = r.done!="" and ui._finish_wait<=0.0
-	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run or ui.cargo_run or ui.intercept_run) and not show_results and not ui.sluice_run:
+	if (ui.demo_run or ui.practice_run or ui.sandbox_run or ui.dive_survey_run or ui.outer_bar_run or ui.cargo_run or ui.intercept_run or ui.palm_trial_run) and not show_results and not ui.sluice_run:
 		_ribbon(9,36,174,15,INK)
 		var badge := "DEMO / NO RECORD"
 		if ui.pilot=="full": badge = "DEMO / HIGH POWER"
 		elif ui.pilot=="care": badge = "DEMO / BRACED"
+		if ui.palm_trial_run: badge = "BELL TRIAL / UNRANKED"
 		if ui.practice_run: badge = "PRACTICE / NO RECORD"
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		if ui.dive_survey_run: badge = "DEEP SURVEY / UNRANKED" if ui.deep_survey_run else "SURVEY / UNRANKED"
@@ -885,6 +887,17 @@ func _card() -> void:
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
 		_text(x+10,y+97,"RELAY DELIVERED / UNRANKED" if ui.still_mooring_relay_delivered() else "RELAY NOT DELIVERED / UNRANKED" if ui.moor_relay_tick>=0 else "NO CAMPAIGN RECORD",ICE)
+		return
+	if ui.palm_trial_run:
+		var trial: String = ui.palm_trial_result()
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if trial=="BELL TRIAL CLEARED" else RED)
+		_text(x+10,y+9,"PALM CUT / BELL TRIAL / UNRANKED",ICE)
+		_text(x+10,y+22,trial,PAPER,2)
+		_text(x+10,y+43,"CREW %d/2 / TIME %sS"%[n,_time(r.tick)],ICE)
+		_text(x+10,y+58,"JET %d/1 / "%r.hull.stern_boost_count+("LANDING HELD" if ui._palm_jump_landed else "LANDING MISSED"),LEMON)
+		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
+		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
 		return
 	if ui.cape_reserve_run:
 		var reserve: String = ui.cape_reserve_result()
