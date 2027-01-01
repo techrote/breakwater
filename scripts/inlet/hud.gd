@@ -850,7 +850,8 @@ func _card() -> void:
 		if ui.heavy_rehearsal_available():
 			var switch_label := "FULL RUN" if ui.heavy_lee_rehearsal else "LEE DRILL"
 			_button(x+204,y+79,92,("D> " if ui.pad_prompt else "N ")+switch_label,KEY_N,CYAN,true)
-		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
+		var passage: String = ui.return_passage_outcome()
+		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET" if passage.is_empty() else "UNRANKED / "+passage,CYAN if passage=="RETURN PASSAGE CLEARED" else ICE)
 		return
 	if ui.cinder_sample_run:
 		var sample: String = ui.cinder_sample.result(r)
@@ -938,5 +939,7 @@ func _draw_soft_deck_meter(worst: float) -> void:
 		_text(423,39,"HALFWAY SLAM %.2f / %.2f"%[worst,target],CYAN if worst<=target else LEMON)
 	else:
 		var next: String = ui.outer_return_hint()
+		if next.begins_with("RETURN SET"):
+			next = "BRACE + TRIM / SUPPORT %d/%d"%[int(ui.return_passage_distance),int(ui.RETURN_PASSAGE_TARGET)]
 		_text(423,39,next if not next.is_empty() else result,
 			LEMON if next.begins_with("RETURN") or (next.is_empty() and result!="SOFT SPLIT CLEARED") else CYAN)

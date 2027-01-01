@@ -83,6 +83,9 @@ var sandbox_run := false
 var outer_bar_run := false
 const SOFT_DECK_SLAM := 1.50
 var _soft_deck_split := ""
+const RETURN_PASSAGE_TARGET := 180.0
+var return_passage_distance := 0.0
+var _return_passage_highwater := 0.0
 const STILL_MOOR_ROUTE := 5
 const MOOR_SPEED := 48.0
 const MOOR_ARRIVAL_SPEED := 60.0
@@ -883,6 +886,22 @@ func _draw_mooring_marks() -> void:
 		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-29),p+Vector2(10,-27),p+Vector2(0,-22)]),tint)
 		draw_line(p+Vector2(-5,0),p+Vector2(5,0),tint,1.5)
 
+# Credit only previously untraversed forward waterline distance with real stern support.
+# Reverse passes cannot farm credit; neither flight nor unbraced progress earns it.
+func _step_return_passage() -> void:
+	if not soft_deck_enabled() or not run.launched or not run.sea.outer_return: return
+	var x := clampf(run.hull.position.x,Sea.RETURN_SET,Sea.RETURN_CLEAR)
+	var delta := maxf(0.0,x-_return_passage_highwater)
+	_return_passage_highwater = maxf(_return_passage_highwater,x)
+	if run.braced and run.hull.stern_supported and run.crew.aboard()==run.crew.total():
+		return_passage_distance += delta
+
+func return_passage_outcome() -> String:
+	if not soft_deck_enabled() or not run.sea.outer_return or run.done.is_empty(): return ""
+	if run.done!="HOME" or run.first_loss_tick>=0 or run.crew.aboard()!=run.crew.total(): return "PASSAGE: CREW NOT INTACT"
+	if return_passage_distance<RETURN_PASSAGE_TARGET: return "PASSAGE: SUPPORT SHORT"
+	return "RETURN PASSAGE CLEARED"
+
 func outer_sling_active() -> bool:
 	return soft_deck_enabled() and is_instance_valid(sling) and sling.rider!=null and run.crew.aboard()==1
 
@@ -1145,6 +1164,8 @@ func _build(dock: bool) -> void:
 	_pad_astern_live = false
 	result_inspect = false
 	_soft_deck_split = ""
+	return_passage_distance = 0.0
+	_return_passage_highwater = Sea.RETURN_SET
 	_palm_jump_pending = false
 	_palm_jump_dry = false
 	_palm_jump_landed = false
@@ -1956,6 +1977,7 @@ func _physics_process(delta: float) -> void:
 	run.step(gas,steer,brace,threw,boost,boost and not intercept_run and (survey_dive or pad_dive or Input.is_key_pressed(KEY_G)))
 	_step_palm_jump(palm_takeoff and run.hull.stern_boost_count>old_boosts)
 	_step_soft_deck()
+	_step_return_passage()
 	_step_still_mooring()
 	if cinder_sample_run:
 		cinder_sample.step(run)
