@@ -93,6 +93,7 @@ var moor_rebank_tick := -1
 var moor_wash_failed := false
 const CrewSling := preload("res://scripts/inlet/crew_sling.gd")
 var sling_run := false
+var stern_sling_run := false
 var sling: CrewSling
 var _sling_return_boat := 0
 var still_mooring_run := false
@@ -388,6 +389,7 @@ func _begin_sling() -> void:
 	pilot = ""
 	practice_run = false
 	sling_run = true
+	stern_sling_run = false
 	_build(false)
 
 func _begin_cape_reserve() -> void:
@@ -1113,6 +1115,7 @@ func _build(dock: bool) -> void:
 	if dock and sling_run:
 		boat = _sling_return_boat
 		sling_run = false
+		stern_sling_run = false
 	cinder_sample = null
 	if dock and cinder_sample_run:
 		boat = _sample_return_boat
@@ -1202,7 +1205,7 @@ func _build(dock: bool) -> void:
 		sling = CrewSling.new()
 		sling.z_index = 7
 		run.add_child(sling)
-		sling.setup(run,sling_run)
+		sling.setup(run,sling_run,stern_sling_run)
 		if fume_wing_run:
 			fume_wing.recovery = sling
 			run.home_gate = fume_wing.home_gate.bind(run)
@@ -1504,6 +1507,9 @@ func _pad_event(event: InputEvent) -> void:
 		elif frozen and event.button_index==JOY_BUTTON_X: _key(KEY_R)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
+			if event.button_index==JOY_BUTTON_DPAD_RIGHT and sling_run and not run.launched:
+				_key(KEY_N)
+				return
 			if event.button_index==JOY_BUTTON_Y and (dive_survey_run or sluice_run) and not survey_tap_helm:
 				_pad_survey_dive = true
 				_take_helm()
@@ -1735,6 +1741,10 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
+		elif key == KEY_N and sling_run:
+			stern_sling_run = not stern_sling_run
+			pilot = ""
+			_build(false)
 		elif key == KEY_N and heavy_rehearsal_available():
 			heavy_lee_rehearsal = not heavy_lee_rehearsal
 			pilot = ""
@@ -1760,6 +1770,9 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
+	elif sling_run and not run.launched and key==KEY_N:
+		stern_sling_run = not stern_sling_run
+		_build(false)
 	elif sluice_run and key==KEY_E:
 		sluice.request()
 	elif (deep_survey_run or sluice_run) and key==KEY_F7:

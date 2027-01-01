@@ -18,22 +18,28 @@ var rushed_contact := false
 var body_id := 0
 var overboard_tick := -1
 var outcome := ""
+var stern_cleat := false
 
-func setup(course: Course, staged := true) -> void:
+func setup(course: Course, staged := true, stern_start := false) -> void:
 	run = course
+	stern_cleat = staged and stern_start
 	if not staged: return
 	rider = run.crew._riders[1]
 	run.crew._release(rider)
 	# Author the initial floating pose before the first physics frame only.
-	var offset := Vector2(START_X,run.sea.height(START_X)+0.5)-Vector2(rider.vest.global_position)
+	var spawn_x := 28.0 if stern_cleat else START_X
+	var offset := Vector2(spawn_x,run.sea.height(spawn_x)+0.5)-Vector2(rider.vest.global_position)
 	for part in rider.parts:
 		part.position += offset
 		part.linear_velocity = Vector2.ZERO
 	body_id = rider.vest.get_instance_id()
 	run._was_aboard = run.crew.aboard()
 
+func _cleat_at(stern: bool) -> Vector2:
+	return run.hull.to_global(Vector2(-76.0 if stern else 34.0,-2.0))
+
 func cleat() -> Vector2:
-	return run.hull.to_global(Vector2(34.0,-2.0))
+	return _cleat_at(stern_cleat)
 
 func watch_overboard() -> void:
 	if rider!=null: return
@@ -58,14 +64,14 @@ func helm() -> Dictionary:
 	var span := _delta()
 	var length := span.length()
 	if secured:
-		return {"phase":"TOW","direction":"","meter":clampf((length-LINE_REST)/(LINE_LIMIT-LINE_REST),0.0,1.0)}
+		return {"phase":"TOW","direction":"","cleat":"STERN" if stern_cleat else "BOW","meter":clampf((length-LINE_REST)/(LINE_LIMIT-LINE_REST),0.0,1.0)}
 	var wet: bool = run.hull.wet >= 0.18 and run.hull.air_time < 0.08
 	var direction := "RIDER ASTERN" if span.x < -6.0 else ("RIDER AHEAD" if span.x > 6.0 else "RIDER LEVEL")
 	var closing := _relative_velocity().length()<=CLOSE_SPEED
 	if not rider.splashed or not wet: return {"phase":"WAIT FOR WATER","direction":direction,"meter":-1.0}
 	if length>PICKUP_RADIUS: return {"phase":"LINE PARTED" if parted else "EASE IN","direction":direction,"meter":-1.0}
 	if not closing: return {"phase":"TOO FAST","direction":direction,"meter":-1.0}
-	return {"phase":"PICKUP","direction":direction,"meter":float(dwell)/HOLD_TICKS}
+	return {"phase":"PICKUP","direction":direction,"cleat":"STERN" if stern_cleat else "BOW","meter":float(dwell)/HOLD_TICKS}
 
 func step() -> void:
 	if not run.launched or rider==null: return
@@ -128,7 +134,7 @@ func cue() -> String:
 # Project the live approach onto the craft/vest pair. Nothing here adds
 # forces or changes the existing physical window for pickup.
 func outer_approach() -> Dictionary:
-	if not is_instance_valid(run) or not run.sea.outer_return: return {}
+	if not is_instance_valid(run) or (not run.sea.outer_return and not stern_cleat): return {}
 	var guide := helm()
 	if guide.is_empty(): return {}
 	var offset := _delta()

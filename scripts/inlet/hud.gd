@@ -428,7 +428,7 @@ func _draw() -> void:
 			_text(18,40,thread,ICE if thread.begins_with("THREAD") else LEMON)
 	if not show_results and ui.sling_run:
 		_ribbon(9,36,190,15,INK)
-		_text(18,40,"CREW SLING / UNRANKED",LEMON)
+		_text(18,40,("STERN SLING" if ui.stern_sling_run else "CREW SLING")+((" / D-PAD SWITCH" if ui.pad_prompt else " / N SWITCH") if not r.launched else " / UNRANKED"),LEMON)
 		_ribbon(9,53,190,15,INK)
 		_draw_sling_helm(ui.sling,ui.sling.cue())
 	if not show_results and ui.outer_sling_active():
@@ -608,9 +608,9 @@ func _draw_sling_helm(sling: Node, fallback: String) -> void:
 		"PICKUP":
 			var brace := ("RB" if ui.pad_swap_shoulders else "LB") if ui.pad_prompt else "SPACE"
 			if ui.brace_toggle_active(): brace = "BRACE ON"
-			_text(18,57,brace+" / SECURE RIDER",CYAN)
+			_text(18,57,brace+(" / STERN PICKUP" if guide.get("cleat","BOW")=="STERN" else " / SECURE RIDER"),CYAN)
 		"TOW":
-			_text(18,57,"LINE LOAD / EASE HOME",LEMON if guide.meter>.72 else CYAN)
+			_text(18,57,"STERN LINE / EASE HOME" if guide.get("cleat","BOW")=="STERN" else "LINE LOAD / EASE HOME",LEMON if guide.meter>.72 else CYAN)
 		"TOO FAST":
 			_text(18,57,"TOO FAST / RELEASE THROTTLE",LEMON)
 		"LINE PARTED":
@@ -878,13 +878,14 @@ func _card() -> void:
 	if ui.sling_run:
 		_panel(x,y,308,105,CYAN if ui.sling.outcome=="RIDER BROUGHT HOME" else RED)
 		_text(x+12,y+13,ui.sling.outcome,PAPER,2)
-		_text(x+12,y+38,"CREW SLING  /  NO RECORD",LEMON)
+		_text(x+12,y+38,("STERN SLING" if ui.stern_sling_run else "CREW SLING")+" / NO RECORD",LEMON)
 		if ui.sling.outcome=="RIDER BROUGHT HOME":
 			_text(x+12,y+51,"1 SEATED + 1 IN SLING / "+_time(r.tick)+"S",ICE)
 		else:
 			_text(x+12,y+51,"EASE OFF EARLIER AND HOLD BRACE",ICE)
 		_button(x+12,y+63,126,"ENTER RETRY",KEY_ENTER,CYAN,true)
 		_button(x+153,y+63,140,"TAB DOCK",KEY_TAB,ICE,true)
+		_button(x+12,y+83,281,"N BOW DRILL" if ui.stern_sling_run else "N STERN DRILL",KEY_N,LEMON,true)
 		return
 	var next_dock: bool = ui.next_dock_available()
 	var practice: bool = ui.rescue_practice_offer()
