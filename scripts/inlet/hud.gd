@@ -491,6 +491,18 @@ func _draw() -> void:
 	elif not show_results and ui.cargo_run:
 		_ribbon(190,35,216,16,INK)
 		_text(198,39,ui.cargo_job.status_text(ui.face_caption(JOY_BUTTON_X), "L3") if ui.pad_prompt else ui.cargo_job.status_text(),CYAN)
+		var approach: Dictionary = ui.cargo_job.hitch_approach()
+		if not approach.is_empty():
+			var ready := bool(approach.ready)
+			var gap := float(approach.gap)
+			var relative := float(approach.relative)
+			_ribbon(412,35,216,16,INK)
+			_text(423,38,"%s GAP %d/%d  REL %d/%d"%["BOW" if int(approach.side)>0 else "STERN",ceili(gap),int(ui.cargo_job.PICK_RADIUS),ceili(relative),int(ui.cargo_job.PICK_SPEED)],CYAN if ready else LEMON)
+			# Remaining approach budget, not objective progress.
+			_bar(423,47,92,2,NAVY)
+			_bar(524,47,92,2,NAVY)
+			_bar(423,47,roundi(92.0*clampf(1.0-gap/ui.cargo_job.PICK_RADIUS,0.0,1.0)),2,CYAN if gap<=ui.cargo_job.PICK_RADIUS else LEMON)
+			_bar(524,47,roundi(92.0*clampf(1.0-relative/ui.cargo_job.PICK_SPEED,0.0,1.0)),2,CYAN if relative<=ui.cargo_job.PICK_SPEED else LEMON)
 	elif not show_results and ui.dive_survey_run:
 		_ribbon(190,35,216,16,INK)
 		_text(198,39,_short_title(ui.dive_survey_status_text(),32),CYAN)

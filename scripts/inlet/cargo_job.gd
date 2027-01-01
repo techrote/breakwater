@@ -48,6 +48,7 @@ var unload_ready := false
 var _unload_wait := ""
 var outcome := ""
 var _sea: RefCounted
+var _approach_tick := 0
 
 class Crate extends RigidBody2D:
 	func _draw() -> void:
@@ -107,12 +108,31 @@ func _hitch_point(side: int) -> Vector2:
 	var end := 60.0*float(ship.beam)+15.0 if side>0 else -56.0*float(ship.beam)-15.0
 	return ship.to_global(Vector2(end,7.0))
 
-func _can_hitch(side: int) -> bool:
+# Both actual action eligibility and the live approach meter use these
+# same point-velocity and distance measurements. Ship COM speed alone
+# is not the speed of a pitching bow or stern hitch.
+func _hitch_measure(side: int) -> Dictionary:
 	var point := _hitch_point(side)
-	if point.distance_to(crate.position)>PICK_RADIUS: return false
 	var arm := point - ship.position
 	var at_hitch := ship.linear_velocity + ship.angular_velocity*Vector2(-arm.y,arm.x)
-	return (at_hitch-crate.linear_velocity).length()<=PICK_SPEED
+	var gap := point.distance_to(crate.position)
+	var relative := (at_hitch-crate.linear_velocity).length()
+	return {"side":side,"point":point,"gap":gap,"relative":relative,"ready":gap<=PICK_RADIUS and relative<=PICK_SPEED}
+
+func _can_hitch(side: int) -> bool:
+	return bool(_hitch_measure(side).ready)
+
+# Read-only handling aid. The actual step still owns request eligibility
+# and all joint actions. Keep bow priority, then a legal stern pickup,
+# otherwise indicate the closest eligible hitch type.
+func hitch_approach() -> Dictionary:
+	if not is_instance_valid(crate) or not is_instance_valid(ship) or not cargo_id.is_valid() or crate.get_rid()!=cargo_id or not outcome.is_empty() or is_instance_valid(link) or is_instance_valid(berth_latch): return {}
+	if picked and not adrift and not _recoverable_release(_approach_tick): return {}
+	var bow := _hitch_measure(1)
+	if not lee_tow or bool(bow.ready): return bow
+	var stern := _hitch_measure(-1)
+	if bool(stern.ready) or float(stern.gap)<float(bow.gap): return stern
+	return bow
 
 func _water(sea) -> void:
 	for x in [-8.0,8.0]:
@@ -185,6 +205,7 @@ func _recoverable_release(tick: int) -> bool:
 	return loose and berth_release_tick>=0 and tick-berth_release_tick>=BERTH_REHOOK_DELAY and berth_rehooks==0 and settle_ticks==0 and not _unload_wait.is_empty()
 
 func step(sea, tick: int, request: bool) -> bool:
+	_approach_tick = tick
 	_water(sea)
 	if not outcome.is_empty(): return false
 	var original := crate.get_rid() == cargo_id and cargo_id.is_valid()
@@ -309,6 +330,14 @@ func _draw() -> void:
 		draw_line(cp,Vector2(cp.x,_sea.height(cp.x)-7.0),MINT,1.0)
 	if is_instance_valid(link):
 		draw_line(_tow_point()-ship.transform.x*float(hitch_side)*14.0,cp,AMBER,1.5)
+	# Show the currently measured hitch as a small cross near the crate;
+	# no preview line through a distant scene and no aim assistance.
+	var approach := hitch_approach()
+	if not approach.is_empty() and float(approach.gap)<=PICK_RADIUS*3.0 and int(approach.side)>0:
+		var bow: Vector2 = approach.point
+		var tint := MINT if bool(approach.ready) else AMBER
+		draw_line(bow-Vector2(0,4),bow+Vector2(0,4),tint,1.0)
+		draw_line(bow-Vector2(4,0),bow+Vector2(4,0),tint,1.0)
 	if lee_tow and (not picked or adrift or berth_rehook_ready):
 		var stern := _hitch_point(-1)
 		var hue := MINT if ready_to_pick and ready_hitch_side<0 else AMBER.darkened(0.24)
