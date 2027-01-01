@@ -129,6 +129,7 @@ var _bar_return_boat := 0
 var fume_wing_run := false
 var fume_wing: FumeWing
 var heroic_run := false
+var heroic_dual_run := false
 var heroic_ledger: HeroicLedger
 var _heroic_boost_count := 0
 var _heroic_ignition := -1
@@ -138,11 +139,14 @@ const HEROIC_RESERVE_TRIM := 2440.0
 const HEROIC_RESERVE_JET := 2530.0
 const HEROIC_RESERVE_RELEASE := 2610.0
 const HEROIC_RESERVE_END := 2780.0
+const HEROIC_DUAL_TRIM := 2520.0
+const HEROIC_DUAL_JET := 2610.0
+const HEROIC_DUAL_RELEASE := 2690.0
 
 func heroic_reserve_ready() -> bool:
 	if not heroic_run or not is_instance_valid(run) or not run.done.is_empty(): return false
 	var score := heroic_ledger.snapshot()
-	return int(score.base)==0 and not bool(score.pending) and int(score.failures)==0 and run.crew.aboard()==run.crew.total()
+	return int(score.base)==(HeroicLedger.SWAT_POINTS if heroic_dual_run else 0) and not bool(score.pending) and int(score.failures)==0 and run.crew.aboard()==run.crew.total()
 var intercept_run := false
 var intercept_job: InterceptJob
 var _intercept_return := Vector2i.ZERO
@@ -538,6 +542,7 @@ func _begin_fume_wing() -> void:
 
 func _begin_intercept(heroic := false, wing := false) -> void:
 	heroic_run = heroic
+	heroic_dual_run = false
 	fume_wing_run = wing
 	_intercept_return = Vector2i(route,boat)
 	intercept_run = true
@@ -555,6 +560,7 @@ func _leave_intercept() -> void:
 	fume_wing_run = false
 	fume_wing = null
 	heroic_run = false
+	heroic_dual_run = false
 	heroic_ledger = null
 	intercept_job = null
 	queue_redraw()
@@ -575,7 +581,7 @@ func _step_heroic() -> void:
 	var swat := {}
 	if not contact.is_empty() and int(contact.tick)==run.tick and not hull.stern_supported:
 		var id := int(contact.id)
-		var counts := id==InterceptJob.TARGET_ID or (id==HEROIC_RESERVE_GULL and heroic_reserve_ready())
+		var counts := id==InterceptJob.TARGET_ID or (id==HEROIC_RESERVE_GULL and heroic_reserve_ready() and (not heroic_dual_run or _heroic_boost_count>=2))
 		var expected: RID = _heroic_gull_rids.get(id,RID())
 		if counts and expected.is_valid() and contact.rid==expected:
 			swat = {"id":id, "tick":run.tick, "ignition_tick":_heroic_ignition, "air_time":hull.air_time, "wet":hull.wet}
@@ -588,7 +594,8 @@ func _step_heroic() -> void:
 		"upright":absf(wrapf(hull.rotation,-PI,PI)) < 0.45, "braced":run.braced,
 		"vx":hull.linear_velocity.x, "x":hull.position.x, "wet":hull.wet})
 	var score := heroic_ledger.snapshot()
-	if int(score.base) > int(previous.base): run.say("STUNT BANKED / GET BOTH HOME",1.3)
+	if int(score.base) > int(previous.base):
+		run.say("FIRST BANKED / SECOND GULL AHEAD" if heroic_dual_run and int(score.base)==HeroicLedger.SWAT_POINTS else "STUNT BANKED / GET BOTH HOME",1.3)
 	elif not swat.is_empty() and bool(score.get("pending",false)): run.say("BOW SWAT / LAND BRACED",1.0)
 	if run.done != "":
 		heroic_ledger.finish(run.done == "HOME", run.crew.aboard() == run.crew.total())
@@ -954,9 +961,9 @@ func _draw() -> void:
 		_draw_intercept_gate(InterceptJob.RELEASE_X,Color("8ad1ff"),2)
 		if not heroic_run: _draw_intercept_gate(InterceptJob.LIMIT_X,Color("7ce6c5"),3)
 	if heroic_reserve_ready() and run.hull.position.x >= HEROIC_RESERVE_TRIM-540.0 and run.hull.position.x < HEROIC_RESERVE_END:
-		_draw_wing_beacon(HEROIC_RESERVE_TRIM,Color("bcecff"),3)
-		_draw_wing_beacon(HEROIC_RESERVE_JET,Color("ffc672"),1)
-		_draw_wing_beacon(HEROIC_RESERVE_RELEASE,Color("8ad1ff"),2)
+		_draw_wing_beacon(HEROIC_DUAL_TRIM if heroic_dual_run else HEROIC_RESERVE_TRIM,Color("bcecff"),3)
+		_draw_wing_beacon(HEROIC_DUAL_JET if heroic_dual_run else HEROIC_RESERVE_JET,Color("ffc672"),1)
+		_draw_wing_beacon(HEROIC_DUAL_RELEASE if heroic_dual_run else HEROIC_RESERVE_RELEASE,Color("8ad1ff"),2)
 	if not dive_survey_run or dive_survey==null or not is_instance_valid(run): return
 	var lead: float = (DEEP_RETAKE_DIVE if deep_retake_used else DEEP_DIVE_BUOY) if dive_survey_leg==1 else SURVEY_DIVE_BUOY
 	if deep_retake_used and not deep_retake_armed and run.done.is_empty():
@@ -1350,7 +1357,7 @@ func _end() -> void:
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
 		"speed":run.fastest,"max_air":run.max_air,"slam":run.worst,"angle":run.peak,"stars":run.stars,
 		"seconds":race_seconds,"active_wall_seconds":_active_us*0.000001,
-		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"lee_tow":lee_tow,"fowl_intercept":intercept_run and not heroic_run and not fume_wing_run,"fume_wing":fume_wing_run,"heroic":heroic_run,
+		"wall_seconds":wall_elapsed,"record_eligible":_eligible_for_best(),"demo_origin":demo_run,"practice":practice_run,"sandbox":sandbox_run,"dive_survey":dive_survey_run,"outer_bar":outer_bar_run,"heavy_crew":heavy_crew_run,"cargo_job":cargo_run,"lee_tow":lee_tow,"fowl_intercept":intercept_run and not heroic_run and not fume_wing_run,"fume_wing":fume_wing_run,"heroic":heroic_run,"heroic_dual":heroic_dual_run,
 		"split_ticks":run.split_ticks,"first_loss_tick":run.first_loss_tick,"loss_cause":run.loss_cause,
 		"shots":salvage.throw_count,"physical_throw_hits":salvage.hit_count,"emitters_disabled":run.hazards.wrecks.size() if run.hazards!=null else 0,"bow_swats":run.hazards.swats if run.hazards!=null else 0,"physical_contacts":run.hazards.contacts if run.hazards!=null else 0,
 		"outboard_strikes":run.outboard_contacts.size(),
@@ -1507,7 +1514,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif frozen and event.button_index==JOY_BUTTON_X: _key(KEY_R)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
-			if event.button_index==JOY_BUTTON_DPAD_RIGHT and sling_run and not run.launched:
+			if event.button_index==JOY_BUTTON_DPAD_RIGHT and (sling_run or heroic_run) and not run.launched:
 				_key(KEY_N)
 				return
 			if event.button_index==JOY_BUTTON_Y and (dive_survey_run or sluice_run) and not survey_tap_helm:
@@ -1741,6 +1748,10 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
+		elif key == KEY_N and heroic_run:
+			heroic_dual_run = not heroic_dual_run
+			pilot = ""
+			_build(false)
 		elif key == KEY_N and sling_run:
 			stern_sling_run = not stern_sling_run
 			pilot = ""
@@ -1770,6 +1781,9 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
+	elif heroic_run and not run.launched and key==KEY_N:
+		heroic_dual_run = not heroic_dual_run
+		_build(false)
 	elif sling_run and not run.launched and key==KEY_N:
 		stern_sling_run = not stern_sling_run
 		_build(false)

@@ -248,10 +248,13 @@ func heroic_approach_line(x: float, jet_ready: bool) -> String:
 func heroic_reserve_line(x: float, ready: bool) -> String:
 	if not ui.heroic_reserve_ready() or x>=ui.HEROIC_RESERVE_END: return "KEEP BOTH CREW / DRIVE HOME"
 	var jet := ("LB" if ui.pad_swap_shoulders else "RB") if ui.pad_prompt else "SHIFT"
-	if x<ui.HEROIC_RESERVE_TRIM: return "RESERVE AHEAD / WHITE DIAMONDS"
-	if x<ui.HEROIC_RESERVE_JET: return "TRIM UP / JET AT AMBER"
-	if x<ui.HEROIC_RESERVE_JET+22.0: return "TAP "+jet+" / TRIM UP" if ready else "JET RECOVERING / BRACE"
-	if x<ui.HEROIC_RESERVE_RELEASE: return "TRIM UP / BRACE FOR CONTACT"
+	var trim: float = ui.HEROIC_DUAL_TRIM if ui.heroic_dual_run else ui.HEROIC_RESERVE_TRIM
+	var burn: float = ui.HEROIC_DUAL_JET if ui.heroic_dual_run else ui.HEROIC_RESERVE_JET
+	var release: float = ui.HEROIC_DUAL_RELEASE if ui.heroic_dual_run else ui.HEROIC_RESERVE_RELEASE
+	if x<trim: return "SECOND GULL / WHITE DIAMONDS" if ui.heroic_dual_run else "RESERVE AHEAD / WHITE DIAMONDS"
+	if x<burn: return "TRIM UP / JET AT AMBER"
+	if x<burn+22.0: return "TAP "+jet+" / TRIM UP" if ready else "JET RECOVERING / BRACE"
+	if x<release: return "TRIM UP / BRACE FOR CONTACT"
 	return "CENTER TRIM / LAND BRACED"
 
 func cargo_controls() -> String:
@@ -416,7 +419,7 @@ func _draw() -> void:
 		if ui.outer_bar_run: badge = "LEE DRILL / UNRANKED" if ui.heavy_lee_rehearsal else ("BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED")
 		if ui.cargo_run: badge = "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
 		if ui.fume_wing_run: badge = "FUME WING / UNRANKED"
-		elif ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
+		elif ui.intercept_run: badge = ("DOUBLE FLIGHT / UNRANKED" if ui.heroic_dual_run else "HEROIC / UNRANKED") if ui.heroic_run else "FOWL / UNRANKED"
 		_text(18,40,badge,LEMON)
 		if ui.practice_run:
 			_ribbon(9,53,174,15,INK)
@@ -466,14 +469,19 @@ func _draw() -> void:
 			var line := heroic_approach_line(b.position.x,b.stern_boost_ready)
 			if b.position.x >= Intercept.LIMIT_X: line = heroic_reserve_line(b.position.x,b.stern_boost_ready)
 			if int(score.failures) > 0: line = "CREW LOST / NO DOUBLE"
-			elif int(score.base) > 0: line = "STUNT BANKED / GET BOTH HOME"
+			elif int(score.base) > 0 and not ui.heroic_dual_run: line = "STUNT BANKED / GET BOTH HOME"
 			elif bool(score.get("pending",false)):
 				var recovery: Vector2 = ui.heroic_ledger.recovery_progress()
 				line = heroic_recovery_line(recovery)
+				if ui.heroic_dual_run and int(score.base)==100 and b.rotation < -0.15:
+					line = "STICK RIGHT / BRACE TO LEVEL" if ui.pad_prompt else "D / BRACE TO LEVEL BOW"
 				_bar(198,47,96,2,NAVY)
 				_bar(301,47,96,2,NAVY)
 				_bar(198,47,roundi(96.0*recovery.x),2,LEMON)
 				_bar(301,47,roundi(96.0*recovery.y),2,CYAN)
+			elif ui.heroic_dual_run and int(score.base)==200: line = "2/2 LANDED / GET BOTH HOME"
+			elif ui.heroic_dual_run and int(score.base)==100 and b.position.x<Intercept.LIMIT_X: line = "1/2 LANDED / SECOND GULL AHEAD"
+			elif ui.heroic_dual_run and int(score.base)<200 and b.position.x>=ui.HEROIC_RESERVE_END: line = "%d/2 LANDED / DRIVE HOME"%int(score.base/100)
 			elif int(score.swats)>0 and b.position.x>=ui.HEROIC_RESERVE_END: line = "SWAT LANDED / RECOVERY MISSED"
 			_text(198,38,line,CYAN)
 		else:
@@ -583,7 +591,7 @@ func _draw() -> void:
 		if ui.dive_survey_run and ui.pad_prompt and not ui.survey_tap_helm: tip = "HOLD L3 + RT + STICK RIGHT"
 		elif ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
 		if ui.cargo_run: tip = "L3+RT / %s SECURE"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "CTRL+W TO THE CRATE / E TO SECURE"
-		if ui.intercept_run: tip = "SWAT WITH JET / CONTINUE TO HOME" if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW"
+		if ui.intercept_run: tip = ("SWAT TWICE / D> SINGLE" if ui.pad_prompt else "SWAT TWICE / N SINGLE") if ui.heroic_dual_run else (("SWAT / D> DOUBLE FLIGHT" if ui.pad_prompt else "SWAT / N DOUBLE FLIGHT") if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW")
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
 		_text(186,75,tip,PAPER)
 	if show_results:
@@ -749,19 +757,23 @@ func _card() -> void:
 	if ui.heroic_run:
 		var score: Dictionary = ui.heroic_ledger.snapshot()
 		var doubled := int(score.multiplier) == 2
-		_panel(x,y,rect.size.x,rect.size.y,CYAN if doubled else (LEMON if home and n==capacity else RED))
-		_text(x+10,y+9,"FOWL PLAY / HEROIC ENDANGERMENT",ICE)
-		_text(x+10,y+22,"HEROIC X2" if doubled else ("CREW HOME" if home and n==capacity else "CHAOS"),PAPER,2)
+		var dual_complete: bool = ui.heroic_dual_run and int(score.base)==200 and doubled
+		var successful := dual_complete if ui.heroic_dual_run else doubled
+		_panel(x,y,rect.size.x,rect.size.y,CYAN if successful else (LEMON if home and n==capacity else RED))
+		_text(x+10,y+9,"FOWL PLAY / DOUBLE FLIGHT" if ui.heroic_dual_run else "FOWL PLAY / HEROIC ENDANGERMENT",ICE)
+		_text(x+10,y+22,("DOUBLE FLIGHT" if dual_complete else "%d/2 LANDED"%int(score.base/100)) if ui.heroic_dual_run else ("HEROIC X2" if doubled else ("CREW HOME" if home and n==capacity else "CHAOS")),PAPER,2)
 		_text(x+10,y+42,"STUNT %d  X%d  =  %d"%[score.base,score.multiplier,score.total],LEMON)
 		_text(x+10,y+55,"%s  HELD %d/%d  LOST %d"%[r.done,n,capacity,score.failures],ICE)
 		var reason := "JET SWAT AND CONTROLLED LANDING REQUIRED"
 		if not r.loss_cause.is_empty(): reason = "FIRST LOSS / "+r.loss_cause
+		elif ui.heroic_dual_run: reason = "BOTH JETS LANDED / ALL CREW HOME" if dual_complete else "LAND TWO DISTINCT JET SWATS + GET HOME"
 		elif doubled: reason = "STUNT BANKED + ALL CREW HOME"
 		elif int(score.base) > 0: reason = "STUNT BANKED / NO CLEAN RETURN"
 		elif int(score.swats) > 0: reason = "JET SWAT LANDED / RECOVERY MISSED"
-		_text(x+10,y+67,_short_title(reason,43),CYAN if doubled else ICE)
+		_text(x+10,y+67,_short_title(reason,43),CYAN if successful else ICE)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		_button(x+204,y+79,92,("D> " if ui.pad_prompt else "N ")+("SINGLE" if ui.heroic_dual_run else "DOUBLE"),KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.intercept_run:
