@@ -300,7 +300,9 @@ func _stunt_board() -> void:
 	_text(382,38,"UNRANKED / JOB HELM",CYAN)
 	_text(41,55,"PICK A JOB. BACK RETURNS HERE.",ICE)
 	var page: int = ui.stunt_page()
-	_button(340,49,258,"PAGE %d/%d   %s"%[page+1,ui.stunt_pages(),"LB/RB" if ui.pad_prompt else "PGUP/PGDN"],KEY_PAGEDOWN,CYAN,true)
+	_button(340,49,77,"< LB" if ui.pad_prompt else "< PGUP",KEY_PAGEUP,CYAN,true)
+	_text(425,55,"PAGE %d/%d"%[page+1,ui.stunt_pages()],PAPER)
+	_button(521,49,77,"RB >" if ui.pad_prompt else "PGDN >",KEY_PAGEDOWN,CYAN,true)
 	for i: int in range(ui.STUNT_PAGE_SIZE):
 		var index: int = page*ui.STUNT_PAGE_SIZE+i
 		if index>=ui.STUNT_BOARD.size(): break
@@ -311,6 +313,8 @@ func _stunt_board() -> void:
 		var y: int = 71+row*59
 		var picked: bool = index==ui.stunt_cursor
 		_panel(x,y,274,53,CYAN if picked else NAVY)
+		# Treat the entire visible card as the same launch target.
+		targets[Rect2(x,y,274,53)] = KEY_1+i
 		_button(x+5,y+3,264,"%d  %s / %s"%[i+1,job[0],job[1]],KEY_1+i,CYAN if picked else ICE,picked)
 		_text(x+10,y+26,str(job[2]).to_upper(),PAPER)
 		_text(x+10,y+38,str(job[3]).to_upper(),ICE)

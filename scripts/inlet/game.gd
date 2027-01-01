@@ -187,6 +187,7 @@ var water_effects := true
 var show_help := false
 var show_stunt_board := false
 var stunt_cursor := 0
+var _stunt_page_selection := {} # Session-only selection per visited page.
 var _stunt_return := Vector2i(-1,-1)
 # Names, berths and one genuine decision per existing unranked job.
 const STUNT_BOARD := [
@@ -218,9 +219,14 @@ func stunt_page() -> int:
 func stunt_pages() -> int:
 	return ceili(float(STUNT_BOARD.size()) / STUNT_PAGE_SIZE)
 
-func _shift_stunt_page() -> void:
-	var index := ((stunt_page()+1) % stunt_pages())*STUNT_PAGE_SIZE + stunt_cursor%STUNT_PAGE_SIZE
-	stunt_cursor = mini(index,STUNT_BOARD.size()-1)
+func _shift_stunt_page(delta: int) -> void:
+	var previous := stunt_page()
+	_stunt_page_selection[previous] = stunt_cursor % STUNT_PAGE_SIZE
+	var next := posmod(previous + delta, stunt_pages())
+	var slot: int = _stunt_page_selection.get(next, stunt_cursor % STUNT_PAGE_SIZE)
+	stunt_cursor = mini(next * STUNT_PAGE_SIZE + slot, STUNT_BOARD.size()-1)
+	# Do not resolve a second pointer event against a previous-page card.
+	hud.targets.clear()
 
 func _shift_stunt_row(delta: int) -> void:
 	var first := stunt_page() * STUNT_PAGE_SIZE
@@ -240,6 +246,7 @@ func _launch_stunt_board_job(index: int) -> void:
 	stunt_cursor = index
 	_stunt_return = Vector2i(route,boat)
 	show_stunt_board = false
+	hud.targets.clear()
 	show_help = false
 	_pad_motion = Vector3.ZERO
 	_pad_buttons.erase(JOY_BUTTON_LEFT_SHOULDER)
@@ -1634,7 +1641,8 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_UP: _key(KEY_UP)
 				JOY_BUTTON_DPAD_DOWN: _key(KEY_DOWN)
 				JOY_BUTTON_Y: _key(KEY_ESCAPE)
-				JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_PAGEDOWN)
+				JOY_BUTTON_LEFT_SHOULDER: _key(KEY_PAGEUP)
+				JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_PAGEDOWN)
 			return
 		if menu:
 			match event.button_index:
@@ -1722,6 +1730,7 @@ func _key(key: int) -> void:
 	if _quitting: return
 	if menu and key==KEY_F7:
 		show_stunt_board = not show_stunt_board
+		hud.targets.clear()
 		_pad_motion = Vector3.ZERO
 		show_help = false
 		hud.queue_redraw()
@@ -1730,12 +1739,14 @@ func _key(key: int) -> void:
 		match key:
 			KEY_ESCAPE,KEY_I:
 				show_stunt_board = false
+				hud.targets.clear()
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8:
 				_launch_stunt_board_job(stunt_page()*STUNT_PAGE_SIZE+key-KEY_1)
 			KEY_ENTER: _launch_stunt_board_job(stunt_cursor)
 			KEY_UP: _shift_stunt_row(-2)
 			KEY_DOWN: _shift_stunt_row(2)
-			KEY_PAGEUP,KEY_PAGEDOWN: _shift_stunt_page()
+			KEY_PAGEUP: _shift_stunt_page(-1)
+			KEY_PAGEDOWN: _shift_stunt_page(1)
 			KEY_LEFT,KEY_RIGHT: _shift_stunt_column()
 		hud.queue_redraw()
 		return

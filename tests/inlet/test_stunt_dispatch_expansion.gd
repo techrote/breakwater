@@ -63,9 +63,11 @@ func go() -> void:
 	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
 	check(g.stunt_cursor==17 and g.stunt_page()==2,"Shoulder clamps to final populated card")
 	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(g.stunt_cursor==1 and g.stunt_page()==0,"Shoulder wraps to first page, retaining valid slot")
+	check(g.stunt_cursor==15 and g.stunt_page()==1,"Left shoulder restores last second-page selection")
+	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
+	check(g.stunt_cursor==0 and g.stunt_page()==0,"Left shoulder restores last first-page selection")
 	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
-	check(g.stunt_cursor==9 and g.stunt_page()==1,"Shoulder returns to second page")
+	check(g.stunt_cursor==15 and g.stunt_page()==1,"Right shoulder restores second-page selection")
 	for slot in range(8):
 		tap(KEY_1+slot)
 		var flags: Array = [g.cargo_run and not g.lee_tow,g.cargo_run and g.lee_tow,
@@ -100,10 +102,10 @@ func go() -> void:
 		tap(KEY_ESCAPE)
 		check(g.menu and g.show_stunt_board and g.stunt_cursor==slot+8 and Vector2i(g.route,g.boat)==chosen,
 			"Job %d abort restores page and original dock"%slot)
-	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(g.stunt_cursor==17,"Last slot clamps on third page")
-	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(g.stunt_cursor==1,"Return to first page")
+	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(g.stunt_cursor==17,"Remembered third-page selection")
+	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(g.stunt_cursor==0,"Return to remembered first-page selection")
 	tap(KEY_1)
 	check(g.heroic_run and not g.cargo_run and not g.heavy_crew_run,"Original first-page numeric job unchanged")
 	tap(KEY_ESCAPE)

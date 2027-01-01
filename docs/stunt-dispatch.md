@@ -1,6 +1,6 @@
 # Unranked Stunt Dispatch
 
-From any dock, press **F7** or click **Stunt Dispatch**. Controller: open the Field Guide with the top face button, then press **Start** for the board. Pick with the arrows or D-pad and launch with Enter or the bottom face button. The keyboard numbers **1–8** and the cards also start the matching job.
+From any dock, press **F7** or click **Stunt Dispatch**. Controller: open the Field Guide with the top face button, then press **Start** for the board. Pick with the arrows or D-pad and launch with Enter or the bottom face button. The keyboard numbers **1–8** and the full cards (including the briefing text) also start the matching job. Use **Page Up / LB** for the previous page and **Page Down / RB** for the next; both wrap around. The two on-screen buttons provide the same actions. Returning to a visited page remembers its last selected card for the session; partial pages never launch a missing card.
 
 The dispatch opens the actual existing native optional courses: Heroic, Fume Wing, Cape Reserve, Black Sluice, Outer Bar, Heavy Crew, Still Mooring and Crew Sling. Their brief tells you where to commit and how to recover. Back or the result **Board** button returns with the same job selected and the original dock/hull still underneath. Back again leaves the board. All existing direct shortcuts retain the original dock behavior.
 
@@ -30,3 +30,23 @@ Final **34/34** changed-contract checks in a fresh private profile:
 - Keyboard and gamepad pre-flight toggle, mid-flight N refusal, retry with fresh hull and ledger, result-pad toggle, dock restoration, exact ranked record bytes.
 
 Reproduce in a new user profile: `tests/inlet/test_heroic_double_flight.gd -- --isolated-double-flight`. Headless physics, no rendered screenshot, human-controller or full-CI claim. Next: visual readability of the relocated second diamonds/counter-trim cue at ordinary camera scale, when the shared capture lease is available.
+
+## Dispatch navigation — 2027-01-01
+
+The eighteen-job board now has distinct previous and next controls. The last
+valid selection on each visited page is remembered independently in memory;
+moving through the two-card final page no longer forgets the selected card on
+the earlier pages. Mouse targets cover the full visible cards, and bare space
+and the page counter remain inactive. Targets from a previous page retire immediately, before the next redraw, so a buffered second click cannot launch the wrong job. The dock and ranked record are unchanged.
+No job, score, motion, solver, input while under way, or release artifact changed.
+
+Focused test: `godot --headless --path . --script res://tests/inlet/test_dispatch_paging.gd -- --isolated-dispatch-paging` in a fresh profile. On
+parent `639138c85141bd86e32d63c7a57261c700bda8d6`, this increment passed
+24/24 actual scene UI contract checks under Godot 4.8 stable Linux with the
+reference GodotPhysics2D engine selected in an isolated temporary override.
+The checked-in Windows Rapier extension remained unchanged. The UI test drives
+keyboard and synthetic mapped controller events, logical mouse coordinates at
+480x270, actual selection/launch of Carrier Thread at tick zero, Back and
+seeded record-byte retention. There is no native Rapier gameplay, rendered
+window or Windows qualification in this increment. Existing game teardown
+reported two ObjectDB instances on the first run; the final rerun exited cleanly.
