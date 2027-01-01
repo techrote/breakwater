@@ -346,18 +346,24 @@ func _ready() -> void:
 func _load_options() -> void:
 	var opts := ConfigFile.new()
 	if SafeConfig.load_config(OPTIONS,opts)!=OK: return
-	water_effects = bool(opts.get_value("display","water",true))
-	zoomed = bool(opts.get_value("display","close_camera",false))
+	water_effects = _option_bool(opts,"display","water",true)
+	zoomed = _option_bool(opts,"display","close_camera",false)
 	if opts.has_section_key("display","outboard_gibs"):
 		var saved_gibs: Variant = opts.get_value("display","outboard_gibs")
 		if saved_gibs is bool:
 			_saved_gibs = saved_gibs
 			show_outboard_gibs = saved_gibs
-	muted = bool(opts.get_value("audio","muted",false))
+	muted = _option_bool(opts,"audio","muted",false)
 	var swap: Variant = opts.get_value("controller","swap_shoulders",false)
 	pad_swap_shoulders = swap is bool and swap
 	var brace_mode: Variant = opts.get_value("controller","toggle_brace",false)
 	toggle_brace = brace_mode is bool and brace_mode
+
+# A readable ConfigFile is not proof that an individual preference is valid.
+# Treat malformed values as missing; never rewrite a profile merely by reading it.
+func _option_bool(opts: ConfigFile, section: String, key: String, fallback: bool) -> bool:
+	var value: Variant = opts.get_value(section,key,fallback)
+	return value if value is bool else fallback
 
 func _save_options() -> void:
 	var opts := ConfigFile.new()
@@ -1290,7 +1296,7 @@ func _build(dock: bool) -> void:
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea,lee_tow)
 	run.hull.sync_stern_boost_input(_raw_boost())
-	_reference_splits = [] if sling_run or still_mooring_run or cinder_sample_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else records.get_value(SPLIT_RECORDS,_record_key(),[])
+	_reference_splits = [] if sling_run or still_mooring_run or cinder_sample_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else _valid_reference_splits()
 	run.hull.helm.mode = mode
 	run.hull.helm.sandbox_torque = sandbox_run and sandbox_torque and not dive_survey_run and not sluice_run
 	run.hull.sandbox_recharge = sandbox_run and sandbox_recharge and not dive_survey_run and not sluice_run
@@ -1344,11 +1350,30 @@ func _record_key() -> String:
 	if route==Hazard.CINDER_FERRY: return key+"_acid_pass_v2"
 	return key+"_amber_reef_v2" if route==Sea.MOORING_ROUTE else key
 
+# Invalid individual fields must neither unlock courses nor suppress a new PB.
+# Leave raw records intact until ordinary successful gameplay explicitly saves.
 func best() -> float:
-	return records.get_value(SOLO_RECORDS,_record_key(),0.0)
+	var value: Variant = records.get_value(SOLO_RECORDS,_record_key(),0.0)
+	if not (value is float or value is int): return 0.0
+	var seconds := float(value)
+	return seconds if is_finite(seconds) and seconds>0.0 else 0.0
 
 func clearance(course: int) -> int:
-	return clampi(int(records.get_value(CLEARANCES,str(course),0)),0,3)
+	var value: Variant = records.get_value(CLEARANCES,str(course),0)
+	return value if value is int and value>=0 and value<=3 else 0
+
+func _valid_reference_splits() -> Array:
+	var value: Variant = records.get_value(SPLIT_RECORDS,_record_key(),[])
+	var seconds := best()
+	# Crossing records exactly three gates on a ranked HOME. Multiple gates
+	# may legitimately share a tick; never coerce arbitrary Variant values.
+	if not value is Array or value.size()!=3 or seconds<=0.0: return []
+	var previous := 0
+	for tick: Variant in value:
+		if not tick is int or tick<=0 or tick<previous or float(tick)/60.0>seconds+0.5/60.0:
+			return []
+		previous = tick
+	return value.duplicate()
 
 func cleared_count() -> int:
 	var count := 0
