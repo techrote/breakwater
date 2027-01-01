@@ -193,6 +193,8 @@ var stunt_cursor := 0
 var _stunt_page_selection := {} # Session-only selection per visited page.
 var show_stunt_log := false
 var _stunt_debriefs := {} # Last real terminal debrief per actual job; never persisted.
+var _stunt_previous_debriefs := {} # One prior terminal attempt per actual job, never a best/rank.
+var _last_debriefed_run_id := 0
 var _stunt_return := Vector2i(-1,-1)
 # Only a dispatched job retry can require a fresh neutral helm.
 var stunt_retry_helm_wait := false
@@ -272,6 +274,9 @@ func active_dispatch_job() -> int:
 func stunt_debrief(index: int) -> Dictionary:
 	return _stunt_debriefs.get(index,{}).duplicate(true)
 
+func stunt_previous_debrief(index: int) -> Dictionary:
+	return _stunt_previous_debriefs.get(index,{}).duplicate(true)
+
 func stunt_debrief_count() -> int:
 	return _stunt_debriefs.size()
 
@@ -281,6 +286,8 @@ func stunt_debrief_count() -> int:
 func _capture_stunt_debrief() -> void:
 	var index := active_dispatch_job()
 	if index<0 or not is_instance_valid(run) or not run.launched or run.done.is_empty() or demo_run: return
+	var run_id:=run.get_instance_id()
+	if _last_debriefed_run_id==run_id: return
 	var label: String = run.done
 	match index:
 		0:
@@ -303,7 +310,10 @@ func _capture_stunt_debrief() -> void:
 		12,13: label=cinder_sample.result(run)
 		16: label=palm_trial_result()
 		17: label=null_trial_result()
+	if _stunt_debriefs.has(index):
+		_stunt_previous_debriefs[index]=_stunt_debriefs[index].duplicate(true)
 	_stunt_debriefs[index]={"label":label if not label.is_empty() else run.done,"native":run.done,"held":run.crew.aboard(),"total":run.crew.total(),"ticks":run.tick}
+	_last_debriefed_run_id=run_id
 
 func _launch_stunt_board_job(index: int) -> void:
 	if not menu or not show_stunt_board or index<0 or index>=STUNT_BOARD.size(): return

@@ -301,13 +301,19 @@ func stunt_log_lines(index: int) -> Array[String]:
 	var native: String = (" / "+str(receipt.native)) if receipt.label!=receipt.native else ""
 	return [_short_title("LAST: "+str(receipt.label),43),_short_title("HELD %d/%d / %sS"%[receipt.held,receipt.total,_time(receipt.ticks)]+native,43)]
 
+# Prior attempt is explicit, never relabelled as best or a badge.
+func stunt_previous_line(index: int) -> String:
+	var receipt: Dictionary = ui.stunt_previous_debrief(index)
+	if receipt.is_empty(): return ""
+	return _short_title("PREV: "+_short_title(str(receipt.label),21)+" %d/%d / %sS"%[receipt.held,receipt.total,_time(receipt.ticks)],42)
+
 func _stunt_board() -> void:
 	targets.clear()
 	_bar(0,0,640,360,Color("080d10e8"))
 	_panel(22,16,596,328,LEMON)
 	_text(41,31,"STUNT DISPATCH",PAPER,2)
 	_text(382,38,"UNRANKED / JOB HELM",CYAN)
-	_text(41,55,("SESSION LOG %d/%d / LAST RESULT"%[ui.stunt_debrief_count(),ui.STUNT_BOARD.size()]) if ui.show_stunt_log else (("D-PAD SELECT" if ui.pad_prompt else "ARROWS / 1-8")+" / LOG %d/%d"%[ui.stunt_debrief_count(),ui.STUNT_BOARD.size()]),ICE)
+	_text(41,55,("SESSION LOG %d/%d / LAST + PREV"%[ui.stunt_debrief_count(),ui.STUNT_BOARD.size()]) if ui.show_stunt_log else (("D-PAD SELECT" if ui.pad_prompt else "ARROWS / 1-8")+" / LOG %d/%d"%[ui.stunt_debrief_count(),ui.STUNT_BOARD.size()]),ICE)
 	var page: int = ui.stunt_page()
 	_button(340,49,77,"< LB" if ui.pad_prompt else "< PGUP",KEY_PAGEUP,CYAN,true)
 	_text(425,55,"PAGE %d/%d"%[page+1,ui.stunt_pages()],PAPER)
@@ -327,8 +333,14 @@ func _stunt_board() -> void:
 		_button(x+5,y+3,264,"%d  %s / %s"%[i+1,job[0],job[1]],KEY_1+i,CYAN if picked else ICE,picked)
 		if ui.show_stunt_log:
 			var lines:=stunt_log_lines(index)
-			_text(x+10,y+26,lines[0],PAPER)
-			_text(x+10,y+38,lines[1],ICE)
+			var previous:=stunt_previous_line(index)
+			if previous.is_empty():
+				_text(x+10,y+26,lines[0],PAPER)
+				_text(x+10,y+38,lines[1],ICE)
+			else:
+				_text(x+10,y+23,lines[0],PAPER)
+				_text(x+10,y+33,lines[1],ICE)
+				_text(x+10,y+43,previous,CYAN)
 		else:
 			_text(x+10,y+26,str(job[2]).to_upper(),PAPER)
 			_text(x+10,y+38,str(job[3]).to_upper(),ICE)
