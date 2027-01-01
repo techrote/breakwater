@@ -607,7 +607,11 @@ func _draw() -> void:
 	_text(385,346,"HELM "+Helm.NAMES[ui.mode]+"  %03d%%"%roundi(b.helm.authority*100),ICE)
 	_text(493,346,("ASTERN" if ui.look_astern else ("F2 FX "+("ON" if ui.water_effects else "OFF"))),CYAN if ui.look_astern or ui.water_effects else ICE)
 	_text(554,346,"M "+("SOUND OFF" if ui.muted else "SOUND ON"),ICE)
-	if departure_tip_visible(notice,show_results):
+	if ui.stunt_retry_helm_wait and not ui.frozen and not show_results:
+		_panel(173,66,296,36,LEMON)
+		_text(186,75,"RETRY / RELEASE HELM CONTROLS",LEMON)
+		_text(186,88,"NEUTRAL FIRST / THEN DRIVE",PAPER)
+	elif departure_tip_visible(notice,show_results):
 		_panel(173,66,296,26,_course_tint(ui.route))
 		var tip := "W APPLY POWER   /   F OR Z CRUISE"
 		if ui.sluice_run: tip = "RT POWER / BRACE / KEEP BOTH ABOARD" if ui.pad_prompt else "W POWER / BRACE / DELIVER BOTH CREW"

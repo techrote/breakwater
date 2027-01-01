@@ -189,6 +189,8 @@ var show_stunt_board := false
 var stunt_cursor := 0
 var _stunt_page_selection := {} # Session-only selection per visited page.
 var _stunt_return := Vector2i(-1,-1)
+# Only a dispatched job retry can require a fresh neutral helm.
+var stunt_retry_helm_wait := false
 # Names, berths and one genuine decision per existing unranked job.
 const STUNT_BOARD := [
 	["HEROIC", "FOWL PLAY", "Jet at amber and swat the gull.", "Miss the first? Try the reserve gull."],
@@ -1234,7 +1236,15 @@ func _survey_clear_latches() -> void:
 func _helm_key(key: int) -> bool:
 	return bool(_survey_held.get(key,false)) if (deep_survey_run or sluice_run) and survey_tap_helm else Input.is_key_pressed(key)
 
+func _stunt_helm_active() -> bool:
+	for key: Key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE,KEY_SHIFT,KEY_G]:
+		if Input.is_key_pressed(key): return true
+	return _pad_motion.length_squared() > .0001 or bool(_pad_buttons.get(_pad_shoulder(false),false)) or bool(_pad_buttons.get(_pad_shoulder(true),false))
+
 func _build(dock: bool) -> void:
+	# Do not inherit the previous attempt's held controls into its fresh hull.
+	# A neutral retry and ordinary ranked courses retain their existing behavior.
+	stunt_retry_helm_wait = not dock and not menu and stunt_dispatched() and _stunt_helm_active()
 	_pad_precision_live = false
 	_pad_astern_live = false
 	result_inspect = false
@@ -1812,6 +1822,7 @@ func _key(key: int) -> void:
 		_pause(not frozen)
 		return
 	if frozen: return
+	if stunt_retry_helm_wait: return
 	if menu:
 		if key==KEY_F8 and route==Hazard.FUME_BANK:
 			_begin_fume_wing()
@@ -2063,6 +2074,18 @@ func _physics_process(delta: float) -> void:
 	var rising := run.hull.air_time
 	var boost_allowed := not menu and pilot == ""
 	var raw_boost := _raw_boost()
+	if stunt_retry_helm_wait:
+		stunt_retry_helm_wait = _stunt_helm_active()
+		gas = 0.0
+		steer = 0.0
+		brace = false
+		assist = false
+		careful_cruise = false
+		_brace_latched = false
+		_throw_input = 0
+		_want_cargo = false
+		_survey_clear_latches()
+		boost_allowed = false
 	var survey_dive := _survey_dive_ticks>0 and (deep_survey_run or sluice_run) and survey_tap_helm and not raw_boost
 	_survey_dive_ticks = maxi(0,_survey_dive_ticks-1) if survey_dive else 0
 	var boost := boost_allowed and (raw_boost or survey_dive)
