@@ -6,6 +6,11 @@ const LEVEL := 236.0
 const MOORING_ROUTE := 11
 const REEF_GATE := 1390.0
 const REEF_LEE := 1800.0
+const RETURN_LEE := 2210.0
+const RETURN_SET := 2590.0
+const RETURN_CLEAR := 3220.0
+const HEAVY_LEE_IN := 2480.0
+const HEAVY_LEE_OUT := 3170.0
 const LENGTHS := [
 	2820.0, 3400.0, 3840.0, 3250.0, 3680.0, 2580.0,
 	2900.0, 3070.0, 3360.0, 3210.0, 3500.0, 3180.0,
@@ -79,9 +84,13 @@ var _height := PackedFloat32Array()
 var _motion := PackedFloat32Array()
 var _amplitude_scale := 1.0
 var _lee_tow := false
+var outer_return := false
+var heavy_leeward := false
 
-func _init(which: int, outer_bar := false, lee_tow := false) -> void:
+func _init(which: int, outer_bar := false, lee_tow := false, heavy_crew := false) -> void:
 	_lee_tow = lee_tow
+	outer_return = which==2 and outer_bar and not heavy_crew
+	heavy_leeward = which==2 and outer_bar and heavy_crew
 	route = which
 	_amplitude_scale = 1.35 if outer_bar else 1.0
 	finish = LENGTHS[which]
@@ -146,7 +155,20 @@ func sample(x: float, t: float) -> float:
 	var a := x * (0.023 + route * 0.0012) + t * (1.3 + route * 0.34) + route
 	var b := x * 0.039 + t * 2.52 + 0.43 * route
 	var c := x * 0.012 - t * 1.4
-	return LEVEL - energy(x) * amplitude * (
+	var wash := energy(x) * amplitude
+	var return_crest := 0.0
+	if heavy_leeward:
+		# The optional loaded transfer crosses behind a return-side breakwater.
+		# Smooth ends keep a real entry and re-entry wave, not a collision gate.
+		var shelter := smoothstep(HEAVY_LEE_IN, HEAVY_LEE_IN+200.0, x)*(1.0-smoothstep(HEAVY_LEE_OUT-190.0, HEAVY_LEE_OUT, x))
+		wash *= 1.0-0.50*shelter
+	if outer_return:
+		var lee := smoothstep(2010.0, RETURN_LEE, x) * (1.0-smoothstep(2410.0, RETURN_SET, x))
+		var set := smoothstep(RETURN_SET, 2750.0, x) * (1.0-smoothstep(2990.0, RETURN_CLEAR, x))
+		wash *= 1.0-0.68*lee
+		var phase := x*0.031+t*2.2
+		return_crest = set*(13.0*sin(phase)-3.0*cos(2.0*phase))
+	return LEVEL - return_crest - wash * (
 		sin(a) - 0.15 * cos(2.0*a) + 0.36 * sin(b) + 0.21 * cos(c) + 0.06 * sin(3.0*b))
 
 func update(t: float, x: float) -> void:

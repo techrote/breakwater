@@ -6,6 +6,13 @@
 2. At the **white** buoy (x1160), hold **A** to pitch the bow up. At the **amber** buoy (x1250), tap **Shift** without releasing **A**, **W**, or **Space**.
 3. At the **blue** buoy (x1330), let go of **A**. Stay powered and braced through contact and the landing.
 
+**Controller:** press **View / Select** at the dock. Hold **RT** and
+brace with **LB**, use left stick left for nose-up trim, and tap **RB**
+for the jet. With swapped shoulders, these brace and jet buttons switch
+places and the launch cue names the configured jet button. At the blue
+buoy, center the stick. On results, **A** retries and **B** returns to
+the previous dock selection.
+
 Those are aiming cues, not switches: the jet follows the hull and the gull must actually collide with its bow. An interception credits the designated native gull within 90 physics ticks of actual ignition. The original hull then has to be upright and supported, with both riders held, for 12 consecutive ticks and 12 pixels of forward travel before the exit. A pass under the gull, a collision without a recent burn, a bounce without sustained support, or loss of either rider cannot complete the job. It uses the same stock water, steering, boost and adversaries as Fowl Play. No Lab overrides, throws or cruise assists; ordinary records are untouched.
 
 **R** retries; **Esc** or **Tab** at results returns to the previous dock selection. **Enter** also retries from results.

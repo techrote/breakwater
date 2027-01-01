@@ -17,6 +17,8 @@ var hull: Hull
 var crew: Crew
 var tick := 0
 var done := ""
+# Optional jobs only; normal courses use the existing open finish.
+var home_gate := Callable()
 var max_air := 0.0
 var airtime := 0.0
 var impacts := 0
@@ -44,7 +46,7 @@ func prepare(route: int, craft: int, practice_start := 0, outer_bar := false, he
 	# This special course is opt-in; campaign and Survey keep stock craft/sea.
 	if craft < 0 or craft > (3 if outer_bar else 2):
 		craft = 0
-	sea = Sea.new(route,outer_bar,lee_tow)
+	sea = Sea.new(route,outer_bar,lee_tow,heavy_crew)
 	var spawn := lerpf(START,sea.finish,clampi(practice_start,0,3)*0.25)
 	distance = (spawn-START)/(sea.finish-START)
 	split = clampi(practice_start,0,3)
@@ -154,7 +156,7 @@ func step(gas: float, trim: float, brace: bool, moving_action := false, stern_bo
 	if not hazard_notice.is_empty() and crew.aboard()==before: say(hazard_notice,0.85)
 	if _over > 1.2 or b.position.y > 420:
 		_finish("CAPSIZED")
-	elif b.position.x >= sea.finish and deg < 65.0 and b.wet > 0.08:
+	elif b.position.x >= sea.finish and deg < 65.0 and b.wet > 0.08 and (not home_gate.is_valid() or bool(home_gate.call())):
 		_finish("HOME")
 	elif tick >= 60*Sea.LIMITS[sea.route]:
 		_finish("TOWED")

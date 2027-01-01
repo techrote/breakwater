@@ -21,6 +21,8 @@ if ($Verify) {
         # The Outer Bar test seeds and then mutates records; give it a second isolated profile.
         $mainVerifyProfile = $env:APPDATA
         try {
+            $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "safe-config-isolated")).FullName
+            Invoke-BreakwaterCheck @("--script","res://tests/inlet/test_safe_config.gd","--","--mute","--isolated-safe-config")
             $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "outer-bar-isolated")).FullName
             Invoke-BreakwaterCheck @("--disable-vsync","--fixed-fps","60","--script","res://tests/inlet/test_outer_bar_game.gd","--","--mute","--isolated-outer-bar-profile")
             $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $profileRoot "heavy-crew-isolated")).FullName

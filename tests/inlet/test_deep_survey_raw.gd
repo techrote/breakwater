@@ -31,7 +31,7 @@ func custody(r: Node) -> Array:
 	return ids
 
 func trial(game: Node, deep: bool, ignition: float) -> Dictionary:
-	tap(KEY_F6 if deep else KEY_O)
+	if game.menu: tap(KEY_F6 if deep else KEY_O)
 	var r: Node=game.run
 	var b: Node=r.hull
 	var ids:=custody(r)
@@ -66,7 +66,7 @@ func trial(game: Node, deep: bool, ignition: float) -> Dictionary:
 		if info.mark_count>previous_count:
 			marks.append([leg,info.mark_count,r.tick,b.position.x,info.full_depth])
 			previous_count=info.mark_count
-		if r.tick>=66 and (second_t<0 or r.tick>=second_t+24):
+		if r.tick>=42+(15 if deep else 24) and (second_t<0 or r.tick>=second_t+48):
 			key(KEY_SHIFT,false);key(KEY_G,false)
 		if deep and ignition>0 and leg==1 and b.stern_boost_ready and b.position.x>=ignition and second_t<0:
 			second_t=r.tick
@@ -100,7 +100,7 @@ func go() -> void:
 	# Different real dock selection to verify that both surveys restore it.
 	tap(KEY_3);tap(KEY_TAB)
 	var prior: Vector2i=Vector2i(g.route,g.boat)
-	var positive: Dictionary=await trial(g,true,435.0)
+	var positive: Dictionary=await trial(g,true,350.0)
 	expect(positive.done=="SURVEY COMPLETE" and positive.burns==2 and positive.crew==2 and positive.identity and not positive.eligible,
 		"Two sequential unreplaced real dives and upright finish")
 	expect(positive.intermediate.size()==5 and positive.intermediate[2]==0 and positive.intermediate[3]==0.5
@@ -114,14 +114,34 @@ func go() -> void:
 		"Retry starts with neither dive or mark credited")
 	tap(KEY_ESCAPE)
 	expect(g.menu and not g.deep_survey_run and Vector2i(g.route,g.boat)==prior,"Escape restores dock selection")
-	var late: Dictionary=await trial(g,true,475.0)
+	var late: Dictionary=await trial(g,true,400.0)
 	expect(late.done=="SURVEY MISSED" and late.leg==1 and late.burns==2 and late.identity and not late.eligible,
 		"A real second burn delayed past the submersion window receives no completion")
 	tap(KEY_ESCAPE)
 	var old: Dictionary=await trial(g,false,0.0)
 	expect(old.done=="SURVEY COMPLETE" and old.burns==1 and old.crew==2 and old.leg==0 and old.identity and not old.eligible,
 		"Original O still completes precisely one dive")
+	for frame in 90:
+		if g._finish_wait<=0.0: break
+		await physics_frame
+	expect(g.next_survey_available(),"Underkeel completion offers the next survey")
+	tap(KEY_I)
+	tap(KEY_N)
+	expect(not g.deep_survey_run and g.run.done=="SURVEY COMPLETE","Inspection cannot launch the next survey")
+	tap(KEY_I)
+	tap(KEY_N)
+	expect(g.deep_survey_run and g.run.tick==0 and g.run.crew.aboard()==2,
+		"Next survey launches a fresh boat and crew")
+	if g.deep_survey_run:
+		var linked: Dictionary=await trial(g,true,350.0)
+		expect(linked.done=="SURVEY COMPLETE" and linked.marks.size()==4 and linked.crew==2 and not linked.eligible,
+			"Deep Survey launched from Underkeel completes both dives and stays unranked")
+		for frame in 90:
+			if g._finish_wait<=0.0: break
+			await physics_frame
+		expect(not g.next_survey_available(),"Deep Survey completion does not offer itself")
 	tap(KEY_ESCAPE)
+	expect(g.menu and Vector2i(g.route,g.boat)==prior,"Chaining both surveys restores the original dock")
 	expect(FileAccess.get_file_as_bytes(SLOT)==seed,"Survey success, miss and retry preserved all campaign record bytes")
 	tap(KEY_ENTER)
 	expect(g._ranked_origin() and not g.dive_survey_run and not g.deep_survey_run

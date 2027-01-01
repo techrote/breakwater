@@ -31,3 +31,22 @@ unbraced rendered four-rider arm released everyone on a hard landing at
 tick 284 and reached home empty at 2480; the real final scorecard showed
 the first-loss cause without covering the hull. This sample is not a
 campaign-wide performance claim or a human playtest.
+
+## Breakwater lee (local 29 Dec candidate)
+
+On **T / Bar 4**, amber posts mark the entry to a short sheltered return behind a low breakwater; mint marks the open-water exit. Keep the hull level and stay braced into and out of the shelter. Indicated waves are actual sampled water, not an invisible gate: the lee ramps in over 200 px, is 50% lower only across the sheltered reach, then ramps out over 190 px. The masonry and marks are visual; there is no collision shortcut, extra propulsion, or direct change to crew restraints. **Y / Bar 2**, campaign, and Survey do not inherit this lee.
+
+On the pinned DevRig branch before this change, a full-power actively trimmed, braced four-rider run physically released two riders at x2916 / tick 1848 and got the hull home at tick 2640. Narrow power cuts and more nose-up trim moved the bad landings rather than curing them; those probes are not proposed player advice. With the lee, the unchanged native four-arm driving fixture observed:
+
+| Run | Held at end | Outcome | Tick |
+|---|---:|---|---:|
+| Existing two, brace + trim | 2/2 | HOME | 2392 |
+| Existing two, unbraced | 0/2 | HOME | 2360 |
+| Sheltered four, brace + trim | 4/4 | HOME | 2251 |
+| Sheltered four, unbraced | 0/4 | HOME | 2236 |
+
+The two-rider ticks and outcomes matched the pre-change DevRig reference. Full-power, zero-trim, unbraced Heavy still loses all four; reaching the far dock alone is not a crew transfer. The new `test_heavy_lee.gd` drives both variants via **T** and standard gamepad events from the actual dock, checks the three in-play cues and compares seeded ranked record bytes after both runs. These are scripted native controls, not a claim about human difficulty or real gamepad hardware. The earlier table above accompanies its older build.
+
+## Rehearse the sheltered return
+
+Once a Heavy Crew result settles, choose **N / D-pad right: Lee Drill** to start a separate unranked four-rider rehearsal just before the sheltered approach at the real halfway practice spawn. Start with modest power (about half trigger) and brace, then increase power around the approaching amber cue. The same sea, physics, crew constraints and controls apply; no scripted jet or carry-over motion. Retry repeats the rehearsal, **N / D-pad right: Full Run** switches back to the normal dock spawn, and Tab / B returns to the original dock selection. Neither rehearsal nor full unranked transfer writes ranked progress. In the DevRig Rapier2D headless witness, 55% throttle to x2210 and then full throttle, with continuous brace and active trim, brought 4/4 home at tick 2149 with no first loss. Full throttle without brace or trim brought 0/4 home (first loss at tick 172; finish at 1376). The opening is shorter, not necessarily faster: a careful line takes its time. These are scripted physical inputs, not tested human/controller hardware or a graphical qualification.

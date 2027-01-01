@@ -1,0 +1,17 @@
+# Twin Freight — two actual cargo stops
+
+From F3 Cargo or the Cargo Recovery Stunt Dispatch card, press **N** or **D-pad Right** before movement to choose Twin Freight. The existing ordinary single job remains the default. N again before moving returns to Single. Drive slowly, match the amber crate's actual bow-hitch approach meter, E (left face button) to secure, ease to the first mint berth, brake and release when UNLOAD appears. The second crate was already physically floating at launch. The first receiver's genuine custody advances the active job, not the result. Reapply gentle throttle and brake early to match the second crate; carry it to the second set of posts. Both original native crate RIDs must remain in their receivers, separately latched after the ordinary 18-tick settlement rule, with both crew aboard, to deliver Twin Freight. No campaign records. R retries both fresh crates; Back returns to the originating dock/card.
+
+The first berth occupies an adjacent pier lane represented within a side-on 2D game. Only after that original crate has met the existing native custody predicate do the first secured crate and the current hull gain a pairwise collision exception to permit onward transit. No path clearance before custody, no moved/replaced crate or altered receiver, no collision changes for the other crate or existing single/Lee Tow jobs. The first real body, buoyancy and berth pin remain live; final win rechecks its actual native overlap and custody alongside the second. The first physical experiment showed why this explicit lane rule is needed (hull pinned by the secured first crate near x435); no win was awarded. A subsequent full-throttle second approach overshot the actual floating crate and failed. The successful control uses ordinary slow matching, not a scripted motion or weakened pickup/settle limit.
+
+## Actual focused native result
+
+Exact #21 base `996a319f41de562e2164d418b965780b2adc8cfe`; existing source preimages matched and isolated Windows DevRig Godot 4.7 stable / Rapier2D 0.35.2 headless fixed-60. **23/23** final changed-contract checks, real keyboard action events.
+
+- Both original cargo bodies existed throughout the same ride; first native receiver custody t255, no terminal result. First stayed physically latched and in its original receiver on every sampled second-leg tick. Second native bow pickup t548, release t764, independent receiver dwell and custody t783 (13.05s). Both crew aboard, same hull and both crate RIDs, result TWIN FREIGHT DELIVERED, zero stars.
+- Negative: same first custody t255, continued direct forward drive without picking up second; no second pickup/custody, native CRATE NOT RECOVERED t618. First remains properly latched; never paid out for first-only. Both crew retained.
+- Stock single Cargo entry unchanged, optional prelaunch mode, fresh retry, return to same dispatch/dock, exact ranked test seed bytes unchanged. No old standalone route replay, live RC3, release build, GPU, rendered or human-controller qualification.
+
+Reproduce on a fresh throwaway profile: `godot --headless --path . --fixed-fps 60 --script res://tests/inlet/test_twin_freight.gd -- --isolated-twin-freight`.
+
+Exact PowerShell raw logs: initial blocked candidate SHA256 `deaffe44491773a4f5ab2f7dd429cce0ccec57893faa23818dad00a4b8927c02`; clearance but rushed attempt `0184ab9d187e60bdd16d1b6e01daafd28a819e37f767a97f3c76c45ab74ea3b7`; final `9c9596f5d91cfa99d3b2e59a9b70adbed809efd4063254e46dfca0b1865fc207`.

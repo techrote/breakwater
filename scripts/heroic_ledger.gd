@@ -17,6 +17,7 @@ var _finished := false
 var _last_tick := -1
 var _pending_tick := -1
 var _recovery_ticks := 0
+var _recovery_travel := 0.0
 var _recovery_x := 0.0
 var _swat_ids: Dictionary = {}
 var _loss_ids: Dictionary = {}
@@ -30,6 +31,7 @@ func reset() -> void:
 	_pending_tick = -1
 	_recovery_x = 0.0
 	_recovery_ticks = 0
+	_recovery_travel = 0.0
 	_swat_ids.clear()
 	_loss_ids.clear()
 
@@ -46,12 +48,15 @@ func _record_swat(event: Dictionary, tick: int) -> void:
 	_swat_ids[id] = true
 	_pending_tick = tick
 	_recovery_ticks = 0
+	_recovery_travel = 0.0
 
 func step(frame: Dictionary) -> void:
 	if _finished: return
 	var tick: int = int(frame.get("tick",-1))
 	if tick <= _last_tick: return
-	if _last_tick>=0 and tick!=_last_tick+1: _recovery_ticks = 0
+	if _last_tick>=0 and tick!=_last_tick+1:
+		_recovery_ticks = 0
+		_recovery_travel = 0.0
 	_last_tick = tick
 	_lab_tainted = _lab_tainted or bool(frame.get("lab",false))
 	var losses: Variant = frame.get("loss_ids",[])
@@ -64,6 +69,7 @@ func step(frame: Dictionary) -> void:
 	if crew_loss or (_pending_tick>=0 and tick-_pending_tick>SWAT_TO_RECOVERY_TICKS):
 		_pending_tick = -1
 		_recovery_ticks = 0
+		_recovery_travel = 0.0
 	if crew_loss: return
 	var swat: Variant = frame.get("bow_swat",{})
 	if swat is Dictionary: _record_swat(swat,tick)
@@ -76,21 +82,31 @@ func step(frame: Dictionary) -> void:
 		and wet>=MIN_SUPPORT_WET and vx>=MIN_FORWARD_SPEED
 	if not steady:
 		_recovery_ticks = 0
+		_recovery_travel = 0.0
 		return
 	if _recovery_ticks==0: _recovery_x = x
 	_recovery_ticks += 1
-	if _recovery_ticks<RECOVERY_TICKS or x-_recovery_x<RECOVERY_DISTANCE: return
+	_recovery_travel = x-_recovery_x
+	if _recovery_ticks<RECOVERY_TICKS or _recovery_travel<RECOVERY_DISTANCE: return
 	_base += SWAT_POINTS
 	_pending_tick = -1
 	_recovery_ticks = 0
+	_recovery_travel = 0.0
 
 func finish(home: bool, all_crew: bool) -> void:
 	if _finished: return
 	_finished = true
 	_pending_tick = -1
 	_recovery_ticks = 0
+	_recovery_travel = 0.0
 	if home and all_crew and _loss_ids.is_empty() and not _lab_tainted and _base>0:
 		_multiplier = 2
+
+## Advance is measured from the first consecutive supported tick, not the swat.
+func recovery_progress() -> Vector2:
+	if _pending_tick<0: return Vector2.ZERO
+	return Vector2(clampf(float(_recovery_ticks)/RECOVERY_TICKS,0.0,1.0),
+		clampf(_recovery_travel/RECOVERY_DISTANCE,0.0,1.0))
 
 func snapshot() -> Dictionary:
 	var score := 0 if _lab_tainted else _base

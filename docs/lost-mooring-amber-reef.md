@@ -29,4 +29,32 @@ faster). Holding full power without easing off, even while braced, lost one
 rider to native long airtime at x1603/t632: HOME was only a partial recovery
 and not a personal best. A second conservative launch held both crew as well.
 
-Both clean lines miss the unchanged 28-second par. Before admission, verify at least one clean under-par line with an existing hull or skilled inputs rather than simply moving the timer.
+Both baseline lines miss the unchanged 28-second par. The current draft now
+has a three-star line at the same par, without any gameplay changes.
+
+## Three-star line: save the jet for the lee
+
+With the Inlet Runner, drive braced the whole way. Use precision from about
+x1260 to x1670 (after the worst crest, but before the mint lee marker). Wait
+until past the mint marker at x1800 and another short boat length or two
+(x1880 in the replay), then tap/hold the stern jet in short bursts. The replay
+held each burst for 15 physics ticks, 90 ticks between burst starts. In this
+test, there was no jet ignition on the reef itself.
+
+| Boat | No jet | Jets after the reef only | Jets before and after |
+| --- | --- | --- | --- |
+| Inlet Runner | 29.98 s, 2/2, two stars | 27.15 s, 2/2, three stars | 16.62 s, 1/2, ineligible |
+| Rescue Runner | 17.98 s, 2/2, three stars | 15.93 s, 2/2, three stars | 11.78 s, 2/2, three stars |
+
+The no-jet and late-jet arms had identical per-tick position, velocity, angle
+and crew readbacks up to the first eligible late-jet point for each hull. The
+Inlet Runner's four late ignitions were x1885, 2270, 2719 and 3131. The
+Rescue Runner's no-jet result is the simplest proven alternative. The much
+quicker early-jet Inlet Runner lost a rider to a hard landing; a fast arrival
+alone is not a clear route or a valid personal best.
+
+Reproduce with `tests/inlet/test_amber_reef_par.gd` on a fresh isolated
+Godot profile and pass `-- --isolated-reef-par`. The six runs use ordinary
+ranked-origin keyboard events, stock hulls and untouched tide, finish and
+record rules. This is a scripted native headless result, not a human
+playthrough, physical-gamepad test, or a new RC3 build.

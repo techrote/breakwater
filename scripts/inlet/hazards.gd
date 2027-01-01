@@ -5,6 +5,8 @@ const Sea := preload("res://scripts/inlet/swell.gd")
 const SHARK := 0
 const GULL := 1
 const CINDER_FERRY := 7
+const FUME_BANK := 15
+const NULL_CHANNEL := 16
 const BEAM := 2
 const TITLE := ["RAM SHARK", "ACID GULL", "TRACTOR CARRIER"]
 const TINT := [Color("ff776f"), Color("d9ff65"), Color("d89eff")]
@@ -141,6 +143,9 @@ var last_bow_swat: Dictionary = {}
 # A bounded receipt of actual accepted salvage contact, never a click or near miss.
 var last_dock_salvage: Dictionary = {}
 var last_acid_contact: Dictionary = {}
+var acid_drops_released := 0
+var sampler_enabled := false
+var sample_water_receipt: Dictionary = {}
 
 func disable_by_salvage(body: RigidBody2D) -> bool:
 	if not body is Actor: return false
@@ -176,6 +181,7 @@ func _spawn_drop(unit: Actor, tick: int) -> void:
 	drop.configure(unit.position+Vector2(0,8),unit.linear_velocity.x*0.50,tick,unit.entity_id)
 	add_child(drop)
 	_drops.append(drop)
+	acid_drops_released += 1
 
 func _sight(unit: Actor, b: RigidBody2D, socket: Vector2) -> bool:
 	var space:=get_world_2d().direct_space_state
@@ -317,6 +323,8 @@ func step(b: RigidBody2D, crew: Node, tick: int, brace: bool) -> String:
 				_lose(crew,severity,"ACID DROP")
 				last_acid_contact={"tick":tick,"source":drop.source,"rid":drop.get_rid(),"braced":brace,
 					"before":before,"after":crew.aboard(),"severity":severity,"x":b.position.x}
+			if sampler_enabled and not touching and drop.position.y>sea.height(drop.position.x)+19:
+				sample_water_receipt={"tick":tick,"source":drop.source,"rid":drop.get_rid(),"x":drop.position.x}
 			drop.queue_free()
 			_drops.remove_at(i)
 	queue_redraw()

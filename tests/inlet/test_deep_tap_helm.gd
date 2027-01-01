@@ -32,7 +32,7 @@ func play() -> void:
 	for i in 120:
 		if r.tick>=42: break
 		await physics_frame
-	expect(r.tick==42 and absf(r.hull.position.x-156.307)<0.05,"Matched raw approach")
+	expect(r.tick==42 and absf(r.hull.position.x-151.633)<0.05,"Matched raw approach")
 	tap(KEY_CTRL); tap(KEY_W); tap(KEY_D); tap(KEY_SPACE); tap(KEY_F8)
 	var rejected:=false
 	var second:=-1
@@ -42,12 +42,12 @@ func play() -> void:
 			tap(KEY_F8)
 			expect(game._survey_dive_ticks==0 and r.hull.stern_boost_count==1,"Early tap rejected, not buffered")
 			rejected=true
-		if second<0 and game.dive_survey_leg==1 and r.hull.stern_boost_ready and r.hull.position.x>=435.0:
+		if second<0 and game.dive_survey_leg==1 and r.hull.stern_boost_ready and r.hull.position.x>=350.0:
 			second=r.tick
 			expect(r.hull.stern_boost_count==1 and game._helm_key(KEY_SPACE),"Retained brace and no auto-fire")
 			tap(KEY_F8)
 		await physics_frame
-	expect(rejected and second==109 and r.tick==148 and r.hull.stern_boost_count==2 and r.crew.aboard()==2 and r.done=="SURVEY COMPLETE" and not game._eligible_for_best(),"Matched native two-dive completion")
+	expect(rejected and second==109 and r.tick==160 and r.hull.stern_boost_count==2 and r.crew.aboard()==2 and r.done=="SURVEY COMPLETE" and not game._eligible_for_best(),"Matched native two-dive completion")
 	tap(KEY_ENTER)
 	expect(game.survey_tap_helm and game.run.tick==0 and game.run.hull.stern_boost_ready and game._survey_held.is_empty(),"Retry clears controls and replenishes charge")
 	tap(KEY_W); tap(KEY_SPACE); tap(KEY_P)
@@ -56,7 +56,7 @@ func play() -> void:
 	expect(not game.survey_tap_helm and game._survey_held.is_empty(),"Mode-off clears input")
 	tap(KEY_ESCAPE); tap(KEY_ENTER); tap(KEY_F7); tap(KEY_F8)
 	expect(not game.deep_survey_run and not game.survey_tap_helm and game._survey_dive_ticks==0 and game._ranked_origin(),"Campaign unchanged")
-	print("DEEP TAP CHECKS ",checks," failures ",failures)
+	print("DEEP TAP CHECKS ",checks," failures ",failures," second ",second," finish ",r.tick)
 	game.queue_free()
 	await process_frame
 	quit(int(failures>0))

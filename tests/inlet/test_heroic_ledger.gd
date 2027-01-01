@@ -39,10 +39,16 @@ func _main() -> void:
 	check(ledger.snapshot().swats==1 and ledger.snapshot().failures==0 and not ledger.snapshot().lab_tainted,"Duplicate frame cannot affect scoring or taint")
 	recover(ledger,103,11)
 	check(ledger.snapshot().recovery_ticks==11 and ledger.snapshot().base==0,"11 supported ticks is insufficient")
+	var progress := ledger.recovery_progress()
+	check(is_equal_approx(progress.x,11.0/12.0) and progress.y==1.0,
+		"Landing gauges report time and distance independently")
 	ledger.step(frame(114,22,{"braced":false}))
 	check(ledger.snapshot().recovery_ticks==0 and ledger.snapshot().pending,"Missing brace clears uninterrupted run")
+	check(ledger.recovery_progress()==Vector2.ZERO,"Missing brace clears both visible gauges")
 	recover(ledger,115,12,0.5)
 	check(ledger.snapshot().base==0,"12 ticks but insufficient forward distance")
+	check(ledger.recovery_progress().x==1.0 and is_equal_approx(ledger.recovery_progress().y,5.5/12.0),
+		"Slow approach can fill the brace gauge without filling the glide")
 	ledger.step(frame(128,13))
 	check(ledger.snapshot().recovery_ticks==1 and ledger.snapshot().base==0,"Missing accepted tick clears uninterrupted run")
 	recover(ledger,129,12,2.0,15.0)
