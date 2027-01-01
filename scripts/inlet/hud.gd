@@ -292,13 +292,22 @@ func _field_guide() -> void:
 	_button(286,334,264,("D-DOWN" if ui.pad_prompt else "DOWN")+"  FUME BANK / BOW SWAT",KEY_DOWN,LEMON)
 
 
+# Keep these compact lines independent of drawing so the headless board
+# contract can verify the exact result text, not merely the stored record.
+func stunt_log_lines(index: int) -> Array[String]:
+	var receipt: Dictionary = ui.stunt_debrief(index)
+	if receipt.is_empty():
+		return ["NO FINISHED RESULT THIS SESSION","LAUNCH / RETURN AFTER A FINISH"]
+	var native: String = (" / "+str(receipt.native)) if receipt.label!=receipt.native else ""
+	return [_short_title("LAST: "+str(receipt.label),43),_short_title("HELD %d/%d / %sS"%[receipt.held,receipt.total,_time(receipt.ticks)]+native,43)]
+
 func _stunt_board() -> void:
 	targets.clear()
 	_bar(0,0,640,360,Color("080d10e8"))
 	_panel(22,16,596,328,LEMON)
 	_text(41,31,"STUNT DISPATCH",PAPER,2)
 	_text(382,38,"UNRANKED / JOB HELM",CYAN)
-	_text(41,55,"PICK A JOB. BACK RETURNS HERE.",ICE)
+	_text(41,55,("SESSION LOG %d/%d / LAST RESULT"%[ui.stunt_debrief_count(),ui.STUNT_BOARD.size()]) if ui.show_stunt_log else (("D-PAD SELECT" if ui.pad_prompt else "ARROWS / 1-8")+" / LOG %d/%d"%[ui.stunt_debrief_count(),ui.STUNT_BOARD.size()]),ICE)
 	var page: int = ui.stunt_page()
 	_button(340,49,77,"< LB" if ui.pad_prompt else "< PGUP",KEY_PAGEUP,CYAN,true)
 	_text(425,55,"PAGE %d/%d"%[page+1,ui.stunt_pages()],PAPER)
@@ -316,11 +325,16 @@ func _stunt_board() -> void:
 		# Treat the entire visible card as the same launch target.
 		targets[Rect2(x,y,274,53)] = KEY_1+i
 		_button(x+5,y+3,264,"%d  %s / %s"%[i+1,job[0],job[1]],KEY_1+i,CYAN if picked else ICE,picked)
-		_text(x+10,y+26,str(job[2]).to_upper(),PAPER)
-		_text(x+10,y+38,str(job[3]).to_upper(),ICE)
+		if ui.show_stunt_log:
+			var lines:=stunt_log_lines(index)
+			_text(x+10,y+26,lines[0],PAPER)
+			_text(x+10,y+38,lines[1],ICE)
+		else:
+			_text(x+10,y+26,str(job[2]).to_upper(),PAPER)
+			_text(x+10,y+38,str(job[3]).to_upper(),ICE)
 	_button(40,314,154,(ui.face_caption(JOY_BUTTON_B) if ui.pad_prompt else "ESC")+" DOCK",KEY_ESCAPE,ICE,true)
 	_button(382,314,216,(ui.face_caption(JOY_BUTTON_A) if ui.pad_prompt else "ENTER")+" LAUNCH SELECTED",KEY_ENTER,LEMON,true)
-	_text(210,320,"D-PAD SELECT" if ui.pad_prompt else "ARROWS / 1-8",CYAN)
+	_button(205,314,168,(ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "F8")+(" BRIEFS" if ui.show_stunt_log else " JOB LOG"),KEY_F8,CYAN,true)
 
 func _time(tick: int) -> String:
 	return "%02d.%02d"%[tick/60,tick%60*100/60]

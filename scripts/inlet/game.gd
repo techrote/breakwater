@@ -188,6 +188,8 @@ var show_help := false
 var show_stunt_board := false
 var stunt_cursor := 0
 var _stunt_page_selection := {} # Session-only selection per visited page.
+var show_stunt_log := false
+var _stunt_debriefs := {} # Last real terminal debrief per actual job; never persisted.
 var _stunt_return := Vector2i(-1,-1)
 # Only a dispatched job retry can require a fresh neutral helm.
 var stunt_retry_helm_wait := false
@@ -242,6 +244,61 @@ func _shift_stunt_column() -> void:
 
 func stunt_dispatched() -> bool:
 	return _stunt_return.x>=0
+
+# Result-card N can continue into a different real job (Cargo -> Lee Tow,
+# Underkeel -> Deep Survey, etc.). Classify the actual active course rather
+# than its original dispatch cursor; same-card variants remain labeled.
+func active_dispatch_job() -> int:
+	if not stunt_dispatched() or menu: return -1
+	if heroic_run: return 0
+	if fume_wing_run: return 1
+	if cape_reserve_run: return 2
+	if sluice_run: return 3
+	if outer_bar_run:
+		return 15 if heavy_lee_rehearsal else (5 if heavy_crew_run else 4)
+	if still_mooring_run: return 6
+	if sling_run: return 7
+	if cargo_run: return 9 if lee_tow else 8
+	if dive_survey_run: return 11 if deep_survey_run else 10
+	if cinder_sample_run: return 13 if route==Hazard.FUME_BANK else 12
+	if intercept_run: return 14
+	if palm_trial_run: return 16
+	if null_trial_run: return 17
+	return -1
+
+func stunt_debrief(index: int) -> Dictionary:
+	return _stunt_debriefs.get(index,{}).duplicate(true)
+
+func stunt_debrief_count() -> int:
+	return _stunt_debriefs.size()
+
+# Existing mission result logic supplies specialty labels; a plain HOME is
+# deliberately not promoted to a stunt success. Held means actually seated,
+# not a claimed rescued total. Record only native terminal _end() events.
+func _capture_stunt_debrief() -> void:
+	var index := active_dispatch_job()
+	if index<0 or not is_instance_valid(run) or not run.launched or run.done.is_empty() or demo_run: return
+	var label: String = run.done
+	match index:
+		0:
+			var score: Dictionary = heroic_ledger.snapshot()
+			var doubled := int(score.multiplier)==2
+			if heroic_dual_run:
+				label="DOUBLE FLIGHT" if int(score.base)==200 and doubled else "DOUBLE %d/2 LANDED"%int(score.base/100)
+			else:
+				label="SINGLE HEROIC X2" if doubled else ("SINGLE CREW HOME" if run.done=="HOME" and run.crew.aboard()==run.crew.total() else "SINGLE CHAOS")
+		1: label=fume_wing.result(run)
+		2:
+			var beacon:=cape_beacon_summary()
+			label="SURFACE RESCUE" if beacon in ["RESCUE FLOAT DELIVERED","SPARE FLOAT DELIVERED"] else cape_reserve_result()
+		4,5,15:
+			if outer_sling_home(): label="SLING RESCUE"
+		6: label=still_mooring_result()
+		7: label=("STERN / " if stern_sling_run else "BOW / ")+(sling.outcome if not sling.outcome.is_empty() else run.done)
+		12,13: label=cinder_sample.result(run)
+		16: label=palm_trial_result()
+		17: label=null_trial_result()
+	_stunt_debriefs[index]={"label":label if not label.is_empty() else run.done,"native":run.done,"held":run.crew.aboard(),"total":run.crew.total(),"ticks":run.tick}
 
 func _launch_stunt_board_job(index: int) -> void:
 	if not menu or not show_stunt_board or index<0 or index>=STUNT_BOARD.size(): return
@@ -1519,6 +1576,7 @@ func _eligible_for_best() -> bool:
 	return _ranked_origin() and run.done=="HOME" and run.crew.aboard()==2
 
 func _end() -> void:
+	_capture_stunt_debrief()
 	var wall_elapsed := (Time.get_ticks_usec() - _started)*0.000001
 	var race_seconds := run.tick/60.0
 	print("FINISH ",JSON.stringify({"result":run.done,"aboard":run.crew.aboard(),"ticks":run.tick,
@@ -1651,6 +1709,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_UP: _key(KEY_UP)
 				JOY_BUTTON_DPAD_DOWN: _key(KEY_DOWN)
 				JOY_BUTTON_Y: _key(KEY_ESCAPE)
+				JOY_BUTTON_X: _key(KEY_F8)
 				JOY_BUTTON_LEFT_SHOULDER: _key(KEY_PAGEUP)
 				JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_PAGEDOWN)
 			return
@@ -1753,6 +1812,7 @@ func _key(key: int) -> void:
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8:
 				_launch_stunt_board_job(stunt_page()*STUNT_PAGE_SIZE+key-KEY_1)
 			KEY_ENTER: _launch_stunt_board_job(stunt_cursor)
+			KEY_F8: show_stunt_log = not show_stunt_log
 			KEY_UP: _shift_stunt_row(-2)
 			KEY_DOWN: _shift_stunt_row(2)
 			KEY_PAGEUP: _shift_stunt_page(-1)
