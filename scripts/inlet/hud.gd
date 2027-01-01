@@ -294,15 +294,18 @@ func _stunt_board() -> void:
 	_bar(0,0,640,360,Color("080d10e8"))
 	_panel(22,16,596,328,LEMON)
 	_text(41,31,"STUNT DISPATCH",PAPER,2)
-	_text(382,38,"UNRANKED / STOCK HELM",CYAN)
-	_text(41,55,"PICK A JOB. BACK FROM THE WATER RETURNS HERE.",ICE)
-	for i: int in range(ui.STUNT_BOARD.size()):
+	_text(382,38,"UNRANKED / JOB HELM",CYAN)
+	_text(41,55,"PICK A JOB. BACK RETURNS HERE.",ICE)
+	var page: int = ui.stunt_page()
+	_button(340,49,258,"PAGE %d/2   %s"%[page+1,"LB/RB" if ui.pad_prompt else "PGUP/PGDN"],KEY_PAGEDOWN,CYAN,true)
+	for i: int in range(ui.STUNT_PAGE_SIZE):
+		var index: int = page*ui.STUNT_PAGE_SIZE+i
 		var col := i%2
 		var row := i/2
-		var job: Array = ui.STUNT_BOARD[i]
+		var job: Array = ui.STUNT_BOARD[index]
 		var x := 40+col*284
 		var y: int = 71+row*59
-		var picked: bool = i==ui.stunt_cursor
+		var picked: bool = index==ui.stunt_cursor
 		_panel(x,y,274,53,CYAN if picked else NAVY)
 		_button(x+5,y+3,264,"%d  %s / %s"%[i+1,job[0],job[1]],KEY_1+i,CYAN if picked else ICE,picked)
 		_text(x+10,y+26,str(job[2]).to_upper(),PAPER)

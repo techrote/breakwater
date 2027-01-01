@@ -180,8 +180,28 @@ const STUNT_BOARD := [
 	["OUTER BAR", "SQUALL LINE", "Trim and brace through the return.", "A rider overboard can still be towed."],
 	["HEAVY CREW", "SQUALL LINE", "Four riders, a longer stock barge.", "Brace early. Bring all four home."],
 	["STILL MOORING", "STILL REACH", "Settle at the berth, ease home.", "Overrun? Reverse before the far float."],
-	["CREW SLING", "STILL REACH", "Match speed with the floating vest.", "Brace to secure it; manage the tow."]
+	["CREW SLING", "STILL REACH", "Match speed with the floating vest.", "Brace to secure it; manage the tow."],
+	["CARGO RECOVERY", "STILL REACH", "Secure the crate at low speed.", "Keep the tow intact to the berth."],
+	["LEE TOW", "STILL REACH", "Take exposed cargo into shelter.", "Recover a parted line before home."],
+	["UNDERKEEL", "STILL REACH", "Dive through both survey marks.", "Surface under control."],
+	["DEEP SURVEY", "STILL REACH", "Survey the second submerged leg.", "Recover and use the retake if needed."],
+	["CINDER SAMPLE", "CINDER FERRY", "Let the real drop hit the sea.", "Reverse and secure it with the net."],
+	["FUME RELAY", "FUME BANK", "Catch the drifting sample.", "Use the stern net on the return."],
+	["FOWL INTERCEPT", "FOWL PLAY", "Meet the gull with the bow.", "Read the approach and trim early."],
+	["LEE DRILL", "SQUALL LINE", "Four aboard at the sheltered leg.", "Ease power and brace; then go home."]
 ]
+
+const STUNT_PAGE_SIZE := 8
+
+func stunt_page() -> int:
+	return int(stunt_cursor / STUNT_PAGE_SIZE)
+
+func _shift_stunt_page() -> void:
+	stunt_cursor = (stunt_cursor + STUNT_PAGE_SIZE) % STUNT_BOARD.size()
+
+func _shift_stunt_row(delta: int) -> void:
+	var first := stunt_page() * STUNT_PAGE_SIZE
+	stunt_cursor = first + posmod(stunt_cursor-first+delta,STUNT_PAGE_SIZE)
 
 func stunt_dispatched() -> bool:
 	return _stunt_return.x>=0
@@ -210,6 +230,18 @@ func _launch_stunt_board_job(index: int) -> void:
 		7:
 			route = STILL_MOOR_ROUTE
 			_begin_sling()
+		8: _begin_cargo()
+		9: _begin_cargo(true)
+		10: _begin_dive_survey()
+		11: _begin_dive_survey(true)
+		12:
+			route = Hazard.CINDER_FERRY
+			_begin_cinder_sample()
+		13:
+			route = Hazard.FUME_BANK
+			_begin_cinder_sample()
+		14: _begin_intercept()
+		15: _begin_outer_bar(true,true)
 
 var timer := 0.0
 var records := ConfigFile.new()
@@ -338,7 +370,7 @@ func _close() -> void:
 		_file.close()
 		_file = null
 
-func _begin_outer_bar(heavy := false) -> void:
+func _begin_outer_bar(heavy := false, rehearsal := false) -> void:
 	_bar_return_route = route
 	_bar_return_boat = boat
 	route = 2
@@ -347,7 +379,7 @@ func _begin_outer_bar(heavy := false) -> void:
 	practice_run = false
 	outer_bar_run = true
 	heavy_crew_run = heavy
-	heavy_lee_rehearsal = false
+	heavy_lee_rehearsal = heavy and rehearsal
 	_build(false)
 
 func _begin_sling() -> void:
@@ -1442,6 +1474,7 @@ func _pad_event(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_UP: _key(KEY_UP)
 				JOY_BUTTON_DPAD_DOWN: _key(KEY_DOWN)
 				JOY_BUTTON_Y: _key(KEY_ESCAPE)
+				JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER: _key(KEY_PAGEDOWN)
 			return
 		if menu:
 			match event.button_index:
@@ -1535,10 +1568,11 @@ func _key(key: int) -> void:
 			KEY_ESCAPE,KEY_I:
 				show_stunt_board = false
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8:
-				_launch_stunt_board_job(key-KEY_1)
+				_launch_stunt_board_job(stunt_page()*STUNT_PAGE_SIZE+key-KEY_1)
 			KEY_ENTER: _launch_stunt_board_job(stunt_cursor)
-			KEY_UP: stunt_cursor=posmod(stunt_cursor-2,STUNT_BOARD.size())
-			KEY_DOWN: stunt_cursor=posmod(stunt_cursor+2,STUNT_BOARD.size())
+			KEY_UP: _shift_stunt_row(-2)
+			KEY_DOWN: _shift_stunt_row(2)
+			KEY_PAGEUP,KEY_PAGEDOWN: _shift_stunt_page()
 			KEY_LEFT,KEY_RIGHT: stunt_cursor=stunt_cursor ^ 1
 		hud.queue_redraw()
 		return
