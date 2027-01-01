@@ -61,9 +61,11 @@ func go() -> void:
 	pad_tap(JOY_BUTTON_DPAD_RIGHT)
 	check(g.stunt_cursor==15,"Other column stays on page two")
 	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
-	check(g.stunt_cursor==7 and g.stunt_page()==0,"Shoulder returns to first page, retaining slot")
+	check(g.stunt_cursor==17 and g.stunt_page()==2,"Shoulder clamps to final populated card")
 	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(g.stunt_cursor==15 and g.stunt_page()==1,"Other shoulder flips back")
+	check(g.stunt_cursor==1 and g.stunt_page()==0,"Shoulder wraps to first page, retaining valid slot")
+	pad_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(g.stunt_cursor==9 and g.stunt_page()==1,"Shoulder returns to second page")
 	for slot in range(8):
 		tap(KEY_1+slot)
 		var flags: Array = [g.cargo_run and not g.lee_tow,g.cargo_run and g.lee_tow,
@@ -99,12 +101,16 @@ func go() -> void:
 		check(g.menu and g.show_stunt_board and g.stunt_cursor==slot+8 and Vector2i(g.route,g.boat)==chosen,
 			"Job %d abort restores page and original dock"%slot)
 	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(g.stunt_cursor==7,"Return to first page")
+	check(g.stunt_cursor==17,"Last slot clamps on third page")
+	pad_tap(JOY_BUTTON_LEFT_SHOULDER)
+	check(g.stunt_cursor==1,"Return to first page")
 	tap(KEY_1)
 	check(g.heroic_run and not g.cargo_run and not g.heavy_crew_run,"Original first-page numeric job unchanged")
 	tap(KEY_ESCAPE)
 	tap(KEY_ESCAPE)
 	check(g.menu and not g.show_stunt_board and Vector2i(g.route,g.boat)==chosen and FileAccess.get_file_as_bytes(SLOT)==seed,
 		"Leave board without touching ranked data or original selection")
+	g.queue_free()
+	await process_frame
 	print("DISPATCH EXPANSION CHECKS ",checks-failures,"/",checks)
 	quit(int(failures>0))
