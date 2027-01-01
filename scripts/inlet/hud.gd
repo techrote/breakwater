@@ -871,7 +871,7 @@ func _card() -> void:
 		_text(x+10,y+58,"DOCK %d / %d MAX"%[roundi(ui.moor_arrival_speed),int(ui.MOOR_ARRIVAL_SPEED)],LEMON)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
-		_text(x+10,y+97,"NO CAMPAIGN RECORD",ICE)
+		_text(x+10,y+97,"RELAY DELIVERED / UNRANKED" if ui.still_mooring_relay_delivered() else "RELAY NOT DELIVERED / UNRANKED" if ui.moor_relay_tick>=0 else "NO CAMPAIGN RECORD",ICE)
 		return
 	if ui.cape_reserve_run:
 		var reserve: String = ui.cape_reserve_result()

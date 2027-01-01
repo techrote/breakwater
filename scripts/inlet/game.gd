@@ -87,6 +87,9 @@ const STILL_MOOR_ROUTE := 5
 const MOOR_SPEED := 48.0
 const MOOR_ARRIVAL_SPEED := 60.0
 const MOOR_HOLD := 24
+const MOOR_RELAY_BEGIN := 920.0
+const MOOR_RELAY_END := 1055.0
+const MOOR_RELAY_HOLD := 30
 const MOOR_OVERRUN_LIMIT := 260.0
 var moor_wash_tick := -1
 var moor_rebank_tick := -1
@@ -109,6 +112,9 @@ func _begin_cinder_sample() -> void:
 	cinder_sample_run = true
 	_build(false)
 var moor_dwell := 0
+var moor_relay_dwell := 0
+var moor_relay_tick := -1
+var moor_relay_speed := -1.0
 var moor_bank_tick := -1
 var moor_bank_speed := -1.0
 var moor_arrival_speed := -1.0
@@ -184,7 +190,7 @@ const STUNT_BOARD := [
 	["BLACK SLUICE", "LOST MOORING", "Jet to dive beneath the gate.", "Late dive? Stand off and call the lock."],
 	["OUTER BAR", "SQUALL LINE", "Trim and brace through the return.", "A rider overboard can still be towed."],
 	["HEAVY CREW", "SQUALL LINE", "Four riders, a longer stock barge.", "Brace early. Bring all four home."],
-	["STILL MOORING", "STILL REACH", "Settle at the berth, ease home.", "Overrun? Reverse before the far float."],
+	["STILL MOORING", "STILL REACH", "Optional white relay, then amber berth.", "Overrun? Reverse before the far float."],
 	["CREW SLING", "STILL REACH", "Match speed with the floating vest.", "Brace to secure it; manage the tow."],
 	["CARGO RECOVERY", "STILL REACH", "Secure the crate at low speed.", "Keep the tow intact to the berth."],
 	["LEE TOW", "STILL REACH", "Take exposed cargo into shelter.", "Recover a parted line before home."],
@@ -476,7 +482,31 @@ func _still_mooring_home_gate() -> bool:
 		return true
 	return false
 
+func still_mooring_relay_delivered() -> bool:
+	return still_mooring_run and moor_relay_tick>=0 and still_mooring_result() in ["MOORING CLEARED","ASTERN RECOVERY CLEARED"]
+
+func _step_mooring_relay() -> void:
+	# An independent optional berth: the same stock native hull must actually
+	# remain supported and slow through a sustained braced stop.
+	if moor_relay_tick>=0: return
+	var hull: RigidBody2D = run.hull
+	var x := hull.position.x
+	var speed := absf(hull.linear_velocity.x)
+	var settled: bool = run.launched and x>=MOOR_RELAY_BEGIN and x<=MOOR_RELAY_END and speed<=MOOR_SPEED and hull.get("wet")>=0.22 and hull.get("stern_supported") and run.braced and run.crew.aboard()==run.crew.total()
+	moor_relay_dwell = moor_relay_dwell+1 if settled else 0
+	if moor_relay_dwell>=MOOR_RELAY_HOLD:
+		moor_relay_tick = run.tick
+		moor_relay_speed = speed
+		sound.cue("gate",0.75)
+		run.say("RELAY BANKED / FINAL BERTH AHEAD",1.2)
+
 func still_mooring_cue() -> String:
+	var position_x: float = run.hull.position.x
+	if moor_relay_tick<0 and position_x>=MOOR_RELAY_BEGIN-360.0 and position_x<=MOOR_RELAY_END:
+		if position_x<MOOR_RELAY_BEGIN: return "OPTIONAL RELAY / EASE AT WHITE FLOATS"
+		if absf(run.hull.linear_velocity.x)>MOOR_SPEED: return "OPTIONAL RELAY / SLOW TO %d"%int(MOOR_SPEED)
+		if not run.braced or not run.hull.stern_supported or run.hull.wet<0.22: return "OPTIONAL RELAY / BRACE AND SETTLE"
+		return "OPTIONAL RELAY / STEADY %02d/%02d"%[moor_relay_dwell,MOOR_RELAY_HOLD]
 	if moor_wash_tick>=0 and moor_rebank_tick<0 and run.hull.position.x>still_mooring_bounds().y:
 		return "OVERRUN / ASTERN TO BERTH"
 	if moor_rebank_tick>=0 or (moor_wash_tick<0 and moor_bank_tick>=0): return "EASE HOME / %d MAX"%int(MOOR_ARRIVAL_SPEED)
@@ -503,6 +533,8 @@ func _step_still_mooring() -> void:
 	if not run.done.is_empty():
 		run.stars = 0
 		if moor_arrival_speed<0.0: moor_arrival_speed = absf(run.hull.linear_velocity.x)
+	else:
+		_step_mooring_relay()
 	if moor_rebank_tick>=0 or (moor_wash_tick<0 and moor_bank_tick>=0): return
 	var b := still_mooring_bounds()
 	var x: float = run.hull.position.x
@@ -944,6 +976,11 @@ func _draw() -> void:
 	if route==Sea.MOORING_ROUTE and not menu and is_instance_valid(run): _draw_mooring_marks()
 	if palm_bell_active(): _draw_palm_bell()
 	if still_mooring_run and not menu and is_instance_valid(run):
+		# White relay floats are an optional earlier stop; amber is the original berth.
+		var relay_tint := Color("7ce6c5") if moor_relay_tick>=0 else Color("e1f3ff")
+		for relay_x in [MOOR_RELAY_BEGIN,MOOR_RELAY_END]:
+			if absf(run.hull.position.x-relay_x)<=440.0:
+				_draw_intercept_gate(relay_x,relay_tint,0 if relay_x==MOOR_RELAY_BEGIN else 1)
 		var moor := still_mooring_bounds()
 		var tint := Color("7ce6c5") if moor_bank_tick>=0 else Color("ffbd7e")
 		_draw_intercept_gate(moor.x,Color("ffbd7e") if moor_wash_tick>=0 and moor_rebank_tick<0 else tint,0)
@@ -1112,6 +1149,9 @@ func _build(dock: bool) -> void:
 	_palm_jump_dry = false
 	_palm_jump_landed = false
 	moor_dwell = 0
+	moor_relay_dwell = 0
+	moor_relay_tick = -1
+	moor_relay_speed = -1.0
 	moor_wash_tick = -1
 	moor_rebank_tick = -1
 	moor_wash_failed = false
