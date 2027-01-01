@@ -122,6 +122,7 @@ const CapeBeacon := preload("res://scripts/inlet/cape_beacon.gd")
 var cape_beacon: CapeBeacon
 var _cape_return_boat := 0
 var heavy_crew_run := false
+var heavy_lee_rehearsal := false
 var _bar_return_route := 0
 var _bar_return_boat := 0
 var fume_wing_run := false
@@ -346,6 +347,7 @@ func _begin_outer_bar(heavy := false) -> void:
 	practice_run = false
 	outer_bar_run = true
 	heavy_crew_run = heavy
+	heavy_lee_rehearsal = false
 	_build(false)
 
 func _begin_sling() -> void:
@@ -494,6 +496,7 @@ func _leave_outer_bar() -> void:
 	boat = _bar_return_boat
 	outer_bar_run = false
 	heavy_crew_run = false
+	heavy_lee_rehearsal = false
 
 func _begin_fume_wing() -> void:
 	if not menu or route!=Hazard.FUME_BANK: return
@@ -865,6 +868,7 @@ func heavy_lee_hint() -> String:
 	var x: float = run.hull.position.x
 	var brace_key: String = ("RB" if pad_swap_shoulders else "LB") if pad_prompt else "SPACE"
 	var brace_now: String = ("TAP " if brace_toggle_active() else "HOLD ")+brace_key+" TO BRACE"
+	if heavy_lee_rehearsal and x<Sea.HEAVY_LEE_IN-285.0: return "LEE DRILL / EASE POWER + BRACE"
 	if x>=Sea.HEAVY_LEE_IN-285.0 and x<Sea.HEAVY_LEE_IN:
 		return "AMBER / "+("BRACED - ENTER LEE" if run.braced else brace_now)
 	if x>=Sea.HEAVY_LEE_IN and x<Sea.HEAVY_LEE_OUT-180.0:
@@ -1154,7 +1158,7 @@ func _build(dock: bool) -> void:
 	run = Course.new()
 	run.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(run)
-	run.prepare(route,boat,practice_slot if practice_run else 0,outer_bar_run,heavy_crew_run,lee_tow)
+	run.prepare(route,boat,2 if heavy_lee_rehearsal else (practice_slot if practice_run else 0),outer_bar_run,heavy_crew_run,lee_tow)
 	if still_mooring_run: run.home_gate = _still_mooring_home_gate
 	if cinder_sample_run:
 		run.hazards.sampler_enabled = true
@@ -1251,6 +1255,10 @@ func cleared_count() -> int:
 
 func sector() -> int:
 	return route / PER_SECTOR
+
+# Fast native rehearsal of the sheltered approach; normal retry keeps current choice.
+func heavy_rehearsal_available() -> bool:
+	return not menu and heavy_crew_run and is_instance_valid(run) and not run.done.is_empty() and not result_inspect and _finish_wait<=0.0
 
 func next_dock_available() -> bool:
 	return not menu and run.done=="HOME" and _campaign_course_run() and not result_inspect and _finish_wait<=0.0
@@ -1693,6 +1701,10 @@ func _key(key: int) -> void:
 		elif key == KEY_TAB:
 			pilot = ""
 			_build(true)
+		elif key == KEY_N and heavy_rehearsal_available():
+			heavy_lee_rehearsal = not heavy_lee_rehearsal
+			pilot = ""
+			_build(false)
 		elif key == KEY_N and deep_retake_available():
 			_resume_deep_retake()
 		elif key == KEY_N and next_survey_available():

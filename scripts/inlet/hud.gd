@@ -410,7 +410,7 @@ func _draw() -> void:
 		if ui.practice_run: badge = "PRACTICE / NO RECORD"
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		if ui.dive_survey_run: badge = "DEEP SURVEY / UNRANKED" if ui.deep_survey_run else "SURVEY / UNRANKED"
-		if ui.outer_bar_run: badge = "BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED"
+		if ui.outer_bar_run: badge = "LEE DRILL / UNRANKED" if ui.heavy_lee_rehearsal else ("BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED")
 		if ui.cargo_run: badge = "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
 		if ui.fume_wing_run: badge = "FUME WING / UNRANKED"
 		elif ui.intercept_run: badge = "HEROIC / UNRANKED" if ui.heroic_run else "FOWL / UNRANKED"
@@ -822,7 +822,7 @@ func _card() -> void:
 	if ui.outer_bar_run:
 		var towed: bool = ui.outer_sling_home()
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if home and (n==capacity or towed) else RED)
-		_text(x+10,y+9,"SQUALL LINE / HEAVY CREW" if ui.heavy_crew_run else "SQUALL LINE / OUTER BAR TRIAL",ICE)
+		_text(x+10,y+9,"SQUALL LINE / LEE DRILL" if ui.heavy_lee_rehearsal else ("SQUALL LINE / HEAVY CREW" if ui.heavy_crew_run else "SQUALL LINE / OUTER BAR TRIAL"),ICE)
 		_text(x+10,y+22,"SLING RESCUE" if towed else phrase,PAPER,2)
 		_text(x+10,y+43,"1 ON DECK + 1 IN TOW  /  SLAM %.2f"%r.worst if towed else "CREW %d/%d  /  PEAK SLAM %.2f"%[n,capacity,r.worst],ICE)
 		var detail := outer_bar_detail(r)
@@ -832,6 +832,9 @@ func _card() -> void:
 			_text(x+10,y+68,bonus,CYAN if bonus=="SOFT SPLIT CLEARED" else LEMON)
 		_button(x+10,y+79,92,"ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,"TAB DOCK",KEY_TAB,ICE,true)
+		if ui.heavy_rehearsal_available():
+			var switch_label := "FULL RUN" if ui.heavy_lee_rehearsal else "LEE DRILL"
+			_button(x+204,y+79,92,("D> " if ui.pad_prompt else "N ")+switch_label,KEY_N,CYAN,true)
 		_text(x+10,y+97,"UNRANKED / NORMAL HELM AND JET",ICE)
 		return
 	if ui.cinder_sample_run:
