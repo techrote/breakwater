@@ -17,6 +17,7 @@ const LEE_TOW_LIMIT := 115.0
 const BERTH_REHOOK_CATCHMENT := 62.0
 const BERTH_REHOOK_DELAY := 12
 var lee_tow := false
+var spawn_x := SPAWN_X
 var berth_left := BERTH_LEFT
 var berth_right := BERTH_RIGHT
 var breakwater := BREAKWATER
@@ -58,16 +59,21 @@ class Crate extends RigidBody2D:
 		draw_line(Vector2(-8,5),Vector2(8,-5),Color("d29b57"),2)
 		draw_rect(Rect2(-10,-7,20,14),Color("20292b"),false,1.0)
 
-func setup(hull: RigidBody2D, sea, exposed := false) -> void:
+func setup(hull: RigidBody2D, sea, exposed := false, second_stop := false) -> void:
 	lee_tow = exposed
 	if lee_tow:
 		berth_left = LEE_LEFT
 		berth_right = LEE_RIGHT
 		breakwater = LEE_BREAKWATER
+	if second_stop:
+		spawn_x = 660.0
+		berth_left = 810.0
+		berth_right = 910.0
+		breakwater = 990.0
 	ship = hull
 	_sea = sea
 	crate = Crate.new()
-	crate.position = Vector2(SPAWN_X,sea.height(SPAWN_X)+1.0)
+	crate.position = Vector2(spawn_x,sea.height(spawn_x)+1.0)
 	crate.mass = 9.0
 	crate.gravity_scale = G / float(ProjectSettings.get_setting("physics/2d/default_gravity",980.0))
 	crate.can_sleep = false
@@ -146,7 +152,7 @@ func _water(sea) -> void:
 		crate.apply_force(crate.mass*Vector2(-0.78*v.x,-0.5*G*pressure),arm)
 	if not picked:
 		# Soft breakaway mooring, not freeze or teleport. Pickup removes tension.
-		crate.apply_central_force(Vector2(clampf((SPAWN_X-crate.position.x)*32.0-crate.linear_velocity.x*6.0,-660.0,660.0),0.0))
+		crate.apply_central_force(Vector2(clampf((spawn_x-crate.position.x)*32.0-crate.linear_velocity.x*6.0,-660.0,660.0),0.0))
 
 func _level_enough() -> bool:
 	# The lee contract hauls sealed freight: either broad face can rest
@@ -203,6 +209,27 @@ func _can_rescue_berth_release(sea) -> bool:
 
 func _recoverable_release(tick: int) -> bool:
 	return loose and berth_release_tick>=0 and tick-berth_release_tick>=BERTH_REHOOK_DELAY and berth_rehooks==0 and settle_ticks==0 and not _unload_wait.is_empty()
+
+# A second authored freight body is present from launch, but no secure
+# action or outcome is admitted until the first receiver has custody.
+func idle_step(sea) -> void:
+	_water(sea)
+	queue_redraw()
+
+
+func custody_valid(sea) -> bool:
+	return outcome == "CARGO DELIVERED" and is_instance_valid(berth_latch) and crate.get_rid()==cargo_id and _receiver_has_cargo(crate) and _in_berth(sea)
+
+
+# The second leg passes the first docked load in the pier's adjacent
+# lane (the side-on world has no lateral navigation). Only this one
+# already secured hull/crate pair is exempt; receiver and body remain live.
+func berth_lane_clearance(sea) -> bool:
+	if not custody_valid(sea): return false
+	crate.add_collision_exception_with(ship)
+	ship.add_collision_exception_with(crate)
+	return true
+
 
 func step(sea, tick: int, request: bool) -> bool:
 	_approach_tick = tick

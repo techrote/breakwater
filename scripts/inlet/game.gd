@@ -163,6 +163,9 @@ var intercept_run := false
 var intercept_job: InterceptJob
 var _intercept_return := Vector2i.ZERO
 var cargo_run := false
+var twin_freight_run := false
+var twin_freight_first: CargoJob
+var twin_freight_second: CargoJob
 var lee_tow := false
 var cargo_job: CargoJob
 var _want_cargo := false
@@ -295,6 +298,8 @@ func _capture_stunt_debrief() -> void:
 			if outer_sling_home(): label="SLING RESCUE"
 		6: label=still_mooring_result()
 		7: label=("STERN / " if stern_sling_run else "BOW / ")+(sling.outcome if not sling.outcome.is_empty() else run.done)
+		8:
+			if twin_freight_run: label="TWIN / "+run.done
 		12,13: label=cinder_sample.result(run)
 		16: label=palm_trial_result()
 		17: label=null_trial_result()
@@ -783,6 +788,7 @@ func _begin_cargo(exposed := false) -> void:
 	pilot = ""
 	practice_run = false
 	cargo_run = true
+	twin_freight_run = false
 	lee_tow = exposed
 	_build(false)
 
@@ -791,6 +797,7 @@ func _leave_cargo() -> void:
 	route = _cargo_return.x
 	boat = _cargo_return.y
 	cargo_run = false
+	twin_freight_run = false
 	lee_tow = false
 
 func _begin_sluice() -> void:
@@ -1375,6 +1382,10 @@ func _build(dock: bool) -> void:
 	_close()
 	_want_cargo = false
 	if is_instance_valid(cargo_job): cargo_job.release_for_exit()
+	if is_instance_valid(twin_freight_first) and twin_freight_first!=cargo_job: twin_freight_first.release_for_exit()
+	if is_instance_valid(twin_freight_second) and twin_freight_second!=cargo_job: twin_freight_second.release_for_exit()
+	twin_freight_first = null
+	twin_freight_second = null
 	cargo_job = null
 	if is_instance_valid(run):
 		remove_child(run)
@@ -1433,6 +1444,11 @@ func _build(dock: bool) -> void:
 		cargo_job = CargoJob.new()
 		run.add_child(cargo_job)
 		cargo_job.setup(run.hull,run.sea,lee_tow)
+		if twin_freight_run:
+			twin_freight_first = cargo_job
+			twin_freight_second = CargoJob.new()
+			run.add_child(twin_freight_second)
+			twin_freight_second.setup(run.hull,run.sea,false,true)
 	run.hull.sync_stern_boost_input(_raw_boost())
 	_reference_splits = [] if null_trial_run or palm_trial_run or sling_run or still_mooring_run or cinder_sample_run or cape_reserve_run or dive_survey_run or sluice_run or outer_bar_run or cargo_run or intercept_run else _valid_reference_splits()
 	run.hull.helm.mode = mode
@@ -1530,7 +1546,7 @@ func next_dock_available() -> bool:
 	return not menu and run.done=="HOME" and _campaign_course_run() and not result_inspect and _finish_wait<=0.0
 
 func next_cargo_job_available() -> bool:
-	return not menu and cargo_run and not lee_tow and run.done=="CARGO DELIVERED" and not result_inspect and _finish_wait<=0.0
+	return not menu and cargo_run and not lee_tow and not twin_freight_run and run.done=="CARGO DELIVERED" and not result_inspect and _finish_wait<=0.0
 
 func sheltered_cargo_available() -> bool:
 	return not menu and cargo_run and lee_tow and run.done in ["TOW LINE PARTED", "SPARE LINE PARTED", "CARGO LOST", "CRATE NOT RECOVERED", "BERTH MISSED"] and not result_inspect and _finish_wait<=0.0
@@ -1741,7 +1757,7 @@ func _pad_event(event: InputEvent) -> void:
 		elif frozen and event.button_index==JOY_BUTTON_X: _key(KEY_R)
 		elif event.button_index==JOY_BUTTON_START: _key(KEY_P)
 		elif not frozen:
-			if event.button_index==JOY_BUTTON_DPAD_RIGHT and (sling_run or heroic_run) and not run.launched:
+			if event.button_index==JOY_BUTTON_DPAD_RIGHT and (sling_run or heroic_run or (cargo_run and not lee_tow)) and not run.launched:
 				_key(KEY_N)
 				return
 			if event.button_index==JOY_BUTTON_Y and (dive_survey_run or sluice_run) and not survey_tap_helm:
@@ -2013,6 +2029,9 @@ func _key(key: int) -> void:
 			route = next_course()
 			pilot = ""
 			_build(true)
+	elif cargo_run and not lee_tow and not run.launched and key==KEY_N:
+		twin_freight_run = not twin_freight_run
+		_build(false)
 	elif heroic_run and not run.launched and key==KEY_N:
 		heroic_dual_run = not heroic_dual_run
 		_build(false)
@@ -2098,7 +2117,9 @@ func _physics_process(delta: float) -> void:
 			run.hull.sail(run.sea,delta,0,0,false)
 			run.crew.tick(delta,false)
 			if is_instance_valid(sling): sling.hold_line()
-			if cargo_run: cargo_job.step(run.sea,run.tick,false)
+			if cargo_run:
+				cargo_job.step(run.sea,run.tick,false)
+				if twin_freight_run and cargo_job!=twin_freight_first: twin_freight_first.idle_step(run.sea)
 			run.splash = run.crew.splash_positions()
 			spray.tick(delta)
 			outboard_gibs.tick(delta)
@@ -2196,10 +2217,20 @@ func _physics_process(delta: float) -> void:
 	elif not menu and heroic_run: _step_heroic()
 	elif not menu and intercept_run: _step_intercept()
 	if not menu and cargo_run:
+		if twin_freight_run:
+			var waiting = twin_freight_second if cargo_job==twin_freight_first else twin_freight_first
+			waiting.idle_step(run.sea)
 		if cargo_job.step(run.sea,run.tick,_want_cargo): sound.cue("gate",0.75)
 		_want_cargo = false
-		if not cargo_job.outcome.is_empty() or not run.done.is_empty():
+		if twin_freight_run and cargo_job==twin_freight_first and run.done.is_empty() and cargo_job.berth_lane_clearance(run.sea):
+			# Keep both original rigid bodies alive. Only the active control
+			# target changes; the first berth stays physically latched.
+			cargo_job = twin_freight_second
+			run.say("FIRST CRATE HELD / SECOND STOP",1.0)
+		elif not cargo_job.outcome.is_empty() or not run.done.is_empty():
 			run.done = cargo_job.outcome if not cargo_job.outcome.is_empty() else "JOB ABORTED"
+			if twin_freight_run and run.done=="CARGO DELIVERED":
+				run.done = "TWIN FREIGHT DELIVERED" if twin_freight_first.custody_valid(run.sea) and twin_freight_second.custody_valid(run.sea) and run.crew.aboard()==2 else "TWIN FREIGHT INCOMPLETE"
 			run.stars = 0
 	if not boost_allowed:
 		run.hull.sync_stern_boost_input(raw_boost)

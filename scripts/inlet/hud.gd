@@ -387,7 +387,7 @@ func _draw_route_progress(r: Node, b: Node) -> void:
 	_bar(239,14,215,3,NAVY)
 	var progress: float = r.distance
 	var course_progress: bool = not (ui.cargo_run or (ui.intercept_run and not ui.heroic_run and not ui.fume_wing_run) or ui.dive_survey_run)
-	if ui.cargo_run: progress = 1.0 if r.done=="CARGO DELIVERED" else clampf((b.position.x-TRACK_START)/(ui.cargo_job.berth_right-158.0),0,1)
+	if ui.cargo_run: progress = 1.0 if r.done in ["CARGO DELIVERED","TWIN FREIGHT DELIVERED"] else clampf((b.position.x-TRACK_START)/(ui.cargo_job.berth_right-158.0),0,1)
 	elif ui.intercept_run and not ui.heroic_run and not ui.fume_wing_run: progress = 1.0 if r.done=="INTERCEPT COMPLETE" else clampf((b.position.x-Intercept.START_X)/(Intercept.LIMIT_X-Intercept.START_X),0,1)
 	elif ui.dive_survey_run: progress = ui.dive_survey_progress()
 	var tip := roundi(215*progress)
@@ -438,7 +438,7 @@ func _draw() -> void:
 		if ui.sandbox_run: badge = "SANDBOX / UNRANKED"
 		if ui.dive_survey_run: badge = "DEEP SURVEY / UNRANKED" if ui.deep_survey_run else "SURVEY / UNRANKED"
 		if ui.outer_bar_run: badge = "LEE DRILL / UNRANKED" if ui.heavy_lee_rehearsal else ("BAR 4 / UNRANKED" if ui.heavy_crew_run else "OUTER BAR / UNRANKED")
-		if ui.cargo_run: badge = "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
+		if ui.cargo_run: badge = ("FREIGHT %d/2 / UNRANKED"% (1 if ui.cargo_job==ui.twin_freight_first else 2)) if ui.twin_freight_run else "LEE TOW / UNRANKED" if ui.lee_tow else "CARGO / UNRANKED"
 		if ui.fume_wing_run: badge = "FUME WING / UNRANKED"
 		elif ui.intercept_run: badge = ("DOUBLE FLIGHT / UNRANKED" if ui.heroic_dual_run else "HEROIC / UNRANKED") if ui.heroic_run else "FOWL / UNRANKED"
 		_text(18,40,badge,LEMON)
@@ -631,7 +631,7 @@ func _draw() -> void:
 		if ui.sluice_run: tip = "RT POWER / BRACE / KEEP BOTH ABOARD" if ui.pad_prompt else "W POWER / BRACE / DELIVER BOTH CREW"
 		if ui.dive_survey_run and ui.pad_prompt and not ui.survey_tap_helm: tip = "HOLD L3 + RT + STICK RIGHT"
 		elif ui.dive_survey_run: tip = ("TAP CTRL, W, D / AIM FOR DIAMOND" if ui.survey_tap_helm else "CTRL+W+D  /  AIM FOR THE DIAMOND") if ui.deep_survey_run else "CTRL+W+D  /  AIM FOR THE AMBER BUOY"
-		if ui.cargo_run: tip = "L3+RT / %s SECURE"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "CTRL+W TO THE CRATE / E TO SECURE"
+		if ui.cargo_run: tip = ("D> SINGLE" if ui.pad_prompt else "N SINGLE CARGO") if ui.twin_freight_run else (("D> TWIN FREIGHT" if ui.pad_prompt else "N TWIN FREIGHT") if not ui.lee_tow else ("L3+RT / %s SECURE"%ui.face_caption(JOY_BUTTON_X) if ui.pad_prompt else "CTRL+W TO THE CRATE / E TO SECURE"))
 		if ui.intercept_run: tip = ("SWAT TWICE / D> SINGLE" if ui.pad_prompt else "SWAT TWICE / N SINGLE") if ui.heroic_dual_run else (("SWAT / D> DOUBLE FLIGHT" if ui.pad_prompt else "SWAT / N DOUBLE FLIGHT") if ui.heroic_run else "APPROACH AMBER / KEEP BOTH CREW")
 		if ui.outer_bar_run: tip = "TRIM EARLY  /  BRACE THROUGH CRESTS"
 		_text(186,75,tip,PAPER)
@@ -721,6 +721,10 @@ func dispatch_pause_lines() -> PackedStringArray:
 	elif index==7 and ui.stern_sling_run:
 		title = "STERN SLING"
 		intent = "Match the vest from the stern."
+	elif index==8 and ui.twin_freight_run:
+		title = "TWIN FREIGHT"
+		intent = "Deliver both original crates."
+		recovery = "Slow and unload at each berth."
 	return PackedStringArray(["JOB / "+title, intent.to_upper(), recovery.to_upper()])
 
 func _pause_guide() -> PackedStringArray:
@@ -857,11 +861,11 @@ func _card() -> void:
 		_text(x+10,y+97,"UNRANKED / NO MEDALS OR BEST TIMES",ICE)
 		return
 	if ui.cargo_run:
-		var delivered: bool = r.done=="CARGO DELIVERED"
+		var delivered: bool = r.done in ["CARGO DELIVERED","TWIN FREIGHT DELIVERED"]
 		_panel(x,y,rect.size.x,rect.size.y,CYAN if delivered else RED)
-		_text(x+10,y+9,"STILL REACH / LEE TOW" if ui.lee_tow else "STILL REACH / CARGO RECOVERY",ICE)
+		_text(x+10,y+9,"STILL REACH / TWIN FREIGHT" if ui.twin_freight_run else "STILL REACH / LEE TOW" if ui.lee_tow else "STILL REACH / CARGO RECOVERY",ICE)
 		_text(x+10,y+22,r.done,PAPER,2)
-		_text(x+10,y+43,"RECOVERED WITH THE SPARE LINE" if delivered and ui.cargo_job.spare_used else cargo_result_hint(r.done),LEMON)
+		_text(x+10,y+43,"RECOVERED WITH THE SPARE LINE" if delivered and ui.cargo_job.spare_used else ("BOTH ORIGINAL CRATES HELD" if r.done=="TWIN FREIGHT DELIVERED" else cargo_result_hint(r.done)),LEMON)
 		_text(x+10,y+58,"TIME %sS ACTIVE"%_time(r.tick),ICE)
 		_button(x+10,y+79,92,ui.face_caption(JOY_BUTTON_A)+" RETRY" if ui.pad_prompt else "ENTER RETRY",KEY_ENTER,LEMON,true)
 		_button(x+107,y+79,92,ui.face_caption(JOY_BUTTON_B)+" DOCK" if ui.pad_prompt else "TAB DOCK",KEY_TAB,ICE,true)
